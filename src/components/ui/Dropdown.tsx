@@ -74,6 +74,7 @@ export function Dropdown<T extends string | number = string>({
           '--m3e-form-field-line-height': '24px',
           '--m3e-form-field-width': '100%',
           marginTop: '4px',
+          fontFamily: "'Google Sans Flex', system-ui, sans-serif",
         } as React.CSSProperties
       }
     >

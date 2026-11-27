@@ -51,7 +51,7 @@ export const LiveBriefCard: React.FC<LiveBriefCardProps> = ({
   );
 
   return (
-    <div className="w-full flex overflow-x-auto snap-x snap-mandatory gap-3 hide-scrollbar pb-1">
+    <div className="w-full h-[188px] shrink-0 flex overflow-x-auto snap-x snap-mandatory gap-3 hide-scrollbar pb-1">
       <button
         type="button"
         onClick={() => onNavigate(brief.nav)}

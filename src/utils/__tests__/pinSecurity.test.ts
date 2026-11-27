@@ -15,7 +15,52 @@ mock.module('idb-keyval', () => ({
   clear: async () => idbStore.clear(),
 }));
 
+// Bypass the chrome.storage / IndexedDB tiers and always use localStorage so
+// tests are hermetic across environments (happy-dom registers indexedDB which
+// would otherwise intercept storageAdapter writes before localStorage).
+mock.module('../storageAdapter', () => ({
+  getStorageData: async (keys: string[]) => {
+    const result: Record<string, any> = {};
+    for (const k of keys) {
+      const item = localStorage.getItem(k);
+      if (item !== null) {
+        try {
+          result[k] = JSON.parse(item);
+        } catch {
+          result[k] = item;
+        }
+      }
+    }
+    return result;
+  },
+  setStorageData: async (data: Record<string, any>) => {
+    for (const [k, v] of Object.entries(data)) {
+      localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    }
+  },
+  removeStorageKeys: async (keys: string[]) => {
+    for (const k of keys) localStorage.removeItem(k);
+  },
+  getAllStorageData: async () => {
+    const result: Record<string, any> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      const item = localStorage.getItem(k);
+      if (item !== null) {
+        try {
+          result[k] = JSON.parse(item);
+        } catch {
+          result[k] = item;
+        }
+      }
+    }
+    return result;
+  },
+}));
+
 const {
+  _resetMigratedPhotosForTest,
   decryptUserData,
   encryptUserData,
   getUserPinRecord,
@@ -75,6 +120,7 @@ describe('PIN records and migration', () => {
   beforeEach(() => {
     localStorage.clear();
     idbStore.clear();
+    _resetMigratedPhotosForTest();
   });
 
   it('verifies a legacy SHA-256 record and upgrades it with the same salt', async () => {
@@ -123,6 +169,7 @@ describe('photo encryption', () => {
   beforeEach(() => {
     localStorage.clear();
     idbStore.clear();
+    _resetMigratedPhotosForTest();
   });
 
   it('decrypts a legacy envelope and rewraps it under the account key', async () => {

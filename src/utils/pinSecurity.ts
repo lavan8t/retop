@@ -63,6 +63,10 @@ const GLOBAL_PHOTO_KEY = 'retop_profileImage';
 const CACHED_USERS_KEY = 'retop_cached_users';
 const migratedScopedPhotos = new Set<string>();
 
+/** @internal Only for use in tests: clears the migration-marker cache. */
+export const _resetMigratedPhotosForTest = (): void =>
+  migratedScopedPhotos.clear();
+
 const derivePinBits = async (pin: string, salt: Uint8Array) => {
   const baseKey = await crypto.subtle.importKey(
     'raw',

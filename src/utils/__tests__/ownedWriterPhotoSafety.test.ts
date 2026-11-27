@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -19,9 +19,6 @@ mock.module('../storageAdapter', () => ({
   removeStorageKeys: async (keys: string[]) => {
     keys.forEach((k) => delete stored[k]);
   },
-}));
-mock.module('../pinSecurity', () => ({
-  saveUserProfileImage: async () => {},
 }));
 mock.module('idb-keyval', () => ({
   get: async () => undefined,
@@ -55,6 +52,10 @@ const client = {
 } as any;
 
 describe('owned writer photo safety', () => {
+  afterAll(() => {
+    mock.restore();
+  });
+
   beforeEach(() => {
     for (const key of Object.keys(stored)) delete stored[key];
     localStorage.clear();

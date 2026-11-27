@@ -26,3 +26,27 @@ A faculty group's role in the course-page presentation. `isAssignedFaculty` matc
 
 ### Selectable row
 A course-material row rendered with a checkbox. Only rows whose category is downloadable become `downloadableSelections`, which drive the Select all and Download selected bulk downloads.
+
+### Home Timeline
+The Home surface's vertical day-by-day academic feed, grouped under month and semester headers, showing classes, exams, holidays and leaves.
+_Avoid_: Lazy calendar, day list, agenda feed
+
+### Live Brief Card
+The primary card on the Home surface that surfaces one highest-priority academic state — ongoing class, due assignment, exam, upcoming class, holiday or all clear — and expands into an action sheet.
+_Avoid_: Brief card, hero card, greeting card
+
+### Academic Stat Cards
+The companion metric tiles showing CGPA, earned credits and attendance beside the Live Brief Card, reordered by the CGPA threshold.
+_Avoid_: Mini cards, companion cards, stat tiles
+
+### Dedicated App Calendar
+A secondary Google Calendar owned exclusively by Retop for academic data, separate from the student's personal calendars.
+_Avoid_: Primary calendar, personal calendar
+
+### Sync Anchor Date
+The calendar date from which Retop synchronises schedule items into the Dedicated App Calendar, without backfilling earlier history.
+_Avoid_: Backfill cutoff, start-of-semester date
+
+### Authoritative One-Way Sync
+The contract in which Retop is the sole source of truth for the Dedicated App Calendar and external edits are reverted on the next sync.
+_Avoid_: Two-way sync, bidirectional sync, calendar mirror

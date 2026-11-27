@@ -1,26 +1,46 @@
 # App-parity research findings
 
-This document is the review target for the Wayfinder map `lavan8t/retop#18`. It brings together two research reports written before any implementation:
+**Status:** research input to the Wayfinder map `lavan8t/retop#18`, not an implementation plan. The executable spec and implementation are recorded on that map and in ticket `lavan8t/retop#27`.
+
+This document brings together two research reports written before any implementation:
 
 - [App style translation sheet](./app-style-translation-sheet.md) — what the app's current UI uses, and which extension token or web mechanism can carry each part.
 - [Extension capability audit](./extension-capability-audit.md) — what the extension already has, and what it cannot do today.
 
-The map's destination is to port four slices from the Android app into the browser extension: the Calendar screen, the Home timeline (including the Live Brief Card and Academic Stat Cards), theming and motion, and Google Calendar sync. Every ported surface must work across phone and tablet widths and must respect reduced motion.
+"Wayfinder" is a planning method that charts decisions as issues on the repo's tracker before work starts. The map's scope is to port four surfaces from the Android app into the browser extension: the Calendar screen, the Home timeline (including the Live Brief Card and Academic Stat Cards), theming and motion, and Google Calendar sync behaviour where it does not require a destructive change.
+
+## Canonical references and scope boundary
+
+- **Fidelity rule:** [ADR 0001](../adr/0001-translate-app-ui-into-extension-tokens.md) governs. Fidelity is judged against the stored [translation sheet](./app-style-translation-sheet.md), not against `p1-home.png`, which is illustrative only. The app working tree is uncommitted and is not a separate authority.
+- **Smallest shippable unit:** the four surfaces rendered against existing storage and the existing Google Calendar write path.
+- **Explicitly out of this effort:** App Events, Quiz Placement, Merged Class Slots, Class Overrides, multi-semester timeline continuity, academic leave, peer-calendar selection, the Dedicated App Calendar rewrite, shared-element motion, haptics, wallpaper colours, and the rest of the app's feature set.
+- **Alternatives considered:** pixel-copying Compose markup and approximating with existing components were rejected in ADR 0001. For sync, the alternative to the rewrite is keeping the current write-only `calendars/primary/events` path; the rewrite itself is a separately approved decision because of the conflict below.
 
 ## What the reports establish
 
-The extension already has all the Material 3 colour roles it needs. They are generated from one chosen accent colour and written into CSS variables at runtime. The app's roles map onto them directly. The gaps are in radii, a few small type sizes, alpha tints, and motion: the app uses expressive spring motion and shared-element transitions, while the extension has simple crossfades and no shared-element code.
+The extension generates the standard M3 colour roles at runtime from one seed accent, and most app roles map directly. The translation sheet lists four exceptions: no token for transparent fills, no named alpha tints, no `surfaceTint` equivalent, and attendance roles that only approximate the app's roles. It also lists ten type sizes without tokens, no Title font family, no radius or space tokens, and component geometry the extension lacks — the Live Brief Card and Academic Stat Cards do not exist in `src/`. The remaining fidelity gap is token work plus two new components, not a rebuild of the colour system.
 
-Google Calendar sync is the largest gap. The extension asks only for permission to write events, writes to the user's main calendar, and lets Google assign event IDs. The app's accepted design uses a separate calendar owned by Retop, fixed event IDs, a start date for syncing, and a rule that Retop wins any conflict. Getting there needs a wider permission, user re-consent, new stored data, and a one-time cleanup of old events. That decision is hard to reverse.
+Motion in the extension is crossfades plus a home-item stagger; there is no shared-element code. The app uses spring-based spatial transitions. The declared Firefox baseline (142) lacks same-document View Transitions, though later Firefox versions may support them; that claim needs verification against current browser documentation before it is relied on.
 
-Four app ideas have no stored form in the extension yet: App Events, Class Overrides, Merged Class Slots, and multi-semester timeline continuity. Adding them means new storage and parsing, not only new screens.
+Google Calendar sync currently requests only `calendar.events`, writes to `calendars/primary/events` and uses server-assigned event IDs. The app's accepted design in ADR 0013 uses a Retop-owned dedicated calendar, deterministic IDs, a sync anchor date and one-way reconciliation. The current [calendar sync agreement](/home/lavan/Documents/projects/retop-app/docs/CALENDAR_SYNC_AGREEMENT.md) forbids `extendedProperties` in the payload while ADR 0013 requires them; the extension keeps the agreement's path until a separate decision resolves the conflict. This matters because the rewrite includes deleting old events from the primary calendar, reverting user edits made in Google Calendar and broadening to a restricted OAuth scope with re-consent from a non-interactive token flow.
 
-## Points that need stress-testing
+Four app concepts — App Event, Class Override, Merged Class Slot and Timeline Continuity — have no stored form in the extension, and the capability audit also lists academic leave and peer-calendar selection. None is in this map's scope.
 
-1. The app working tree is uncommitted and differs from both the accepted decision documents and the saved screenshot. The reports disagree about which reference wins.
-2. "Exact style" is being translated into a different toolkit. Some Compose details, such as wallpaper colours and haptics, cannot exist in a browser extension.
-3. Firefox is supported by the extension but does not support the View Transitions API, so a second motion path is needed.
-4. The app's calendar day cells use connected shapes and a popup with drag-to-dismiss. The extension's day cells are plain coloured boxes with a tooltip. The reports do not yet say whether the popup behaviour is part of the port.
-5. The Live Brief Card needs seven states. Several depend on data the extension does not have, and the reports do not settle the fallback behaviour.
-6. The second research report says one unchecked item in the calendar sync agreement is already satisfied. The first report does not address it.
-7. Neither report proposes a test strategy for visual fidelity, responsive breakpoints, or the sync rewrite.
+## Architecture and reuse
+
+Existing pieces to reuse: `applyTheme()` and `--md-sys-color-*`, motion helpers and the global reduced-motion rule, `LazyCalendarDay`, `SolidStatCard`, `SyncManager`, the snap-x pager on Home, ICS adjacent-block merging and `semesterContinuity.ts`. Genuinely new pieces are a few CSS tokens, two Home components (Live Brief Card and Academic Stat Cards), and a resolver for the card states. Sync storage is unchanged in this map.
+
+## Acceptance checks
+
+- Token and colour-role assertions for the values listed in the translation sheet.
+- One responsive check per ported surface using 88% below 380dp, 90% below 600dp and min(70%, 440dp) above 600dp.
+- One reduced-motion assertion per new animation; reuse the existing global rule.
+- Unit tests for the Live Brief state resolver, including the All Clear fallback.
+- Deterministic-ID and diff tests belong to the separate sync decision, not this map.
+
+## Resolved points from the original review
+
+- The two research reports do not disagree on reference precedence: the translation sheet says "port roles, not screenshot literals" and the capability audit takes no position. The real problem was an unpinned app tree; the stored sheet is now the pin.
+- The Live Brief Card has seven states — Ongoing Class, Assignment Due Today, Upcoming Class, Upcoming Exam, Future Assignment, Holiday and All Clear — enumerated in the app's `AcademicPriorityResolver.kt:19-123`; the two reports did not enumerate them.
+- The popup mechanism is documented in the translation sheet (pointer events plus WAAPI/FLIP); only its inclusion in this map was undecided, and it is now out of scope.
+- The stale checkbox at `CALENDAR_SYNC_AGREEMENT.md:88` is satisfied for description order and the extension's own ID namespace, but the agreement as a whole is governed for the extension until the separate sync decision is made.

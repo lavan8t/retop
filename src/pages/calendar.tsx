@@ -568,64 +568,50 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
                                 new Date().toDateString() ===
                                 new Date(day.dateObj).toDateString();
 
-                              let cardStyle: React.CSSProperties = {};
                               let bgClass =
-                                'bg-(--bg-surface) hover:bg-(--bg-highlight)';
+                                'bg-(--md-sys-color-surface-variant) text-(--md-sys-color-on-surface-variant)';
                               let textClass = 'opacity-95 font-bold';
-                              let numberClass = 'text-(--text-main)';
+                              let numberClass =
+                                'text-(--md-sys-color-on-surface-variant)';
 
                               if (day.isHoliday) {
-                                cardStyle = {
-                                  backgroundColor: holidayBg,
-                                  color: holidayFg,
-                                };
-                                bgClass = 'border-0 hover:opacity-90';
-                                textClass = 'opacity-95 font-extrabold';
-                                numberClass = 'font-black';
+                                bgClass =
+                                  'bg-(--md-sys-color-error-container) text-(--md-sys-color-on-error-container)';
+                                numberClass =
+                                  'text-(--md-sys-color-on-error-container)';
                               } else if (day.isExam) {
-                                cardStyle = {
-                                  backgroundColor: examBg,
-                                  color: examFg,
-                                };
-                                bgClass = 'border-0 hover:opacity-90';
-                                textClass = 'opacity-95 font-extrabold';
-                                numberClass = 'font-black';
+                                bgClass =
+                                  'bg-(--md-sys-color-tertiary-container) text-(--md-sys-color-on-tertiary-container)';
+                                numberClass =
+                                  'text-(--md-sys-color-on-tertiary-container)';
                               } else if (day.isInstructional) {
-                                cardStyle = {
-                                  backgroundColor: classBg,
-                                  color: classFg,
-                                };
-                                bgClass = 'border-0 hover:opacity-90';
-                                textClass = 'opacity-95 font-bold';
-                                numberClass = 'font-black';
+                                bgClass =
+                                  'bg-(--md-sys-color-primary-container) text-(--md-sys-color-on-primary-container)';
+                                numberClass =
+                                  'text-(--md-sys-color-on-primary-container)';
                               } else if (day.info) {
-                                cardStyle = {
-                                  backgroundColor: eventBg,
-                                  color: eventFg,
-                                };
-                                bgClass = 'border-0 hover:opacity-90';
-                                textClass = 'opacity-95 font-bold';
-                                numberClass = 'font-black';
+                                bgClass =
+                                  'bg-(--md-sys-color-secondary-container) text-(--md-sys-color-on-secondary-container)';
+                                numberClass =
+                                  'text-(--md-sys-color-on-secondary-container)';
                               }
 
                               if (isToday) {
-                                bgClass +=
-                                  ' z-10 shadow-md ring-2 ring-(--accent-base)';
+                                bgClass += ' z-10 ring-1 ring-(--md-sys-color-outline)';
                                 numberClass =
-                                  'text-(--text-inverse) bg-(--accent-base) w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center font-black text-xs sm:text-sm sm:-ml-1 sm:-mt-1';
+                                  'text-(--md-sys-color-on-primary) bg-(--md-sys-color-primary) w-8 h-8 rounded-full flex items-center justify-center font-black text-sm';
                               }
 
                               return (
                                 <div
                                   key={idx}
                                   ref={isToday ? todayRef : null}
-                                  style={cardStyle}
                                   title={
                                     day.info
                                       ? `${day.info}${day.subInfo ? ` (${day.subInfo})` : ''}`
                                       : undefined
                                   }
-                                  className={`relative p-1 sm:p-2.5 md:p-3.5 flex flex-col transition-all group rounded-xl sm:rounded-2xl md:rounded-3xl ${bgClass}`}
+                                  className={`relative p-1 sm:p-2.5 md:p-3.5 flex flex-col transition-all group rounded-2xl ${bgClass}`}
                                 >
                                   {/* Mobile: Centered day number */}
                                   <div className="flex sm:hidden items-center justify-center my-auto">

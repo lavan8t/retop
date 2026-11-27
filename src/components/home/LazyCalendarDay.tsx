@@ -233,9 +233,9 @@ export const LazyCalendarDay = React.memo(
         {/* Left Date Column */}
         <div className="flex flex-col items-center shrink-0 w-8 sm:w-12 pt-0.5 sm:pt-1 sticky top-4 h-fit z-10 select-none">
           <div
-            className={`flex items-center justify-center font-medium transition-all w-7 h-7 sm:w-10 sm:h-10 rounded-full text-xs sm:text-[clamp(0.85rem,3cqw,1.125rem)] ${
+            className={`flex items-center justify-center font-bold transition-all w-8 h-8 rounded-full text-sm ${
               isToday
-                ? 'bg-(--accent-base) text-(--text-inverse)'
+                ? 'bg-(--md-sys-color-tertiary-container) text-(--md-sys-color-on-tertiary-container)'
                 : 'bg-transparent text-(--text-main)'
             }`}
           >
@@ -243,7 +243,7 @@ export const LazyCalendarDay = React.memo(
           </div>
           <div
             className={`text-[8px] sm:text-[9px] font-expanded font-medium uppercase mt-0.5 ${
-              isToday ? 'text-(--accent-base)' : 'text-(--text-muted)'
+              isToday ? 'text-(--md-sys-color-tertiary)' : 'text-(--text-muted)'
             }`}
           >
             {d.toLocaleDateString('en-US', { weekday: 'short' })}

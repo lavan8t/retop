@@ -19,6 +19,8 @@ import { LazyCalendarDay } from '../components/home/LazyCalendarDay';
 import { QuickLinksMenu } from '../components/home/QuickLinksMenu';
 import { EmptyState } from '../components/EmptyState';
 import { HomeWidgets } from '../components/home/HomeWidgets';
+import { LiveBriefCard } from '../components/home/LiveBriefCard';
+import { resolveLiveBrief } from '../utils/liveBrief';
 import { SpotlightSection } from '../components/home/SpotlightSection';
 import { getClassesForDate } from '../utils/timetable-slots';
 import { mergeAssignmentStatuses } from '../utils/daStatus';
@@ -323,6 +325,45 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return { text: base, semName };
   }, [calendarDays, calSemesters, calSelectedSem]);
 
+  const attendancePercent = useMemo(() => {
+    const withTotal = attendance.filter((c) => (c.total ?? 0) > 0);
+    if (withTotal.length === 0) return '--';
+    const average =
+      withTotal.reduce(
+        (sum, c) => sum + (Number.parseFloat(c.attendance) || 0),
+        0,
+      ) / withTotal.length;
+    return `${Math.round(average)}%`;
+  }, [attendance]);
+
+  const todayHolidays = useMemo(() => {
+    const todayKey = new Date().toDateString();
+    const found: string[] = [];
+    for (const month of calGridData) {
+      for (const day of month.days || []) {
+        if (
+          (day as any).isHoliday &&
+          day.dateObj &&
+          new Date(day.dateObj).toDateString() === todayKey
+        ) {
+          found.push((day as any).info || 'Holiday');
+        }
+      }
+    }
+    return found;
+  }, [calGridData]);
+
+  const liveBrief = useMemo(
+    () =>
+      resolveLiveBrief({
+        classes: upcoming,
+        assignments: assignmentsWithStatus,
+        exams: examGroups,
+        holidays: todayHolidays,
+      }),
+    [upcoming, assignmentsWithStatus, examGroups, todayHolidays],
+  );
+
   const todayRef = useRef<HTMLDivElement | null>(null);
   const nowRef = useRef<HTMLDivElement | null>(null);
 
@@ -432,6 +473,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onScroll={handleCalendarScroll}
           className="h-auto lg:h-full lg:flex-1 lg:min-h-0 overflow-visible lg:overflow-y-auto lg:overflow-x-hidden custom-scrollbar flex flex-col gap-4 pr-3 pb-8 mt-0 relative z-0 pointer-events-auto w-full max-w-full"
         >
+          {/* Live Brief Card + Academic Stat Cards (app-faithful adaptive carousel). */}
+          <LiveBriefCard
+            brief={liveBrief}
+            stats={{ cgpa: stats.cgpa, credits: stats.credits }}
+            attendancePercent={attendancePercent}
+            onNavigate={onNavigate}
+          />
+
           {/* MOBILE FEED HEADER (< lg screens): 1. Carousel Row (Attendance & Upcoming Assignments) -> 2. Merged CGPA/Credits Card -> 3. Month & Sem Title */}
           <div className="flex lg:hidden flex-col gap-3 w-full max-w-full pt-1 pb-2 px-0 overflow-x-hidden">
             {/* 1. Carousel Row: Attendance Card & Upcoming Assignments Card */}

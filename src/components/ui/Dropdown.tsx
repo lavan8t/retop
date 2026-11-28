@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { formatSemesterShorthand } from '../../utils/formatting';
 import { M3eFormField, M3eOption, M3eSelect } from '../attendance/m3eTags';
 
@@ -53,11 +53,28 @@ export function Dropdown<T extends string | number = string>({
         ]
       : normalizedOptions;
 
-  const handleChange = (e: any) => {
-    const next = e.target.value as string;
-    const match = normalizedOptions.find((o) => String(o.id) === next);
-    if (match) onChange(match.id);
-  };
+  const selectRef = useRef<any>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // M3E upgrades tags in the main world while React lives in the content
+  // script's isolated world. React's synthetic change handler can be missed
+  // there, so listen for the native event on the host as well.
+  useEffect(() => {
+    const host = selectRef.current;
+    if (!host) return;
+    const handleNativeChange = (e: Event) => {
+      const raw =
+        (e.target as any)?.value ?? (host as any).value ?? (host as any).selected;
+      const next = Array.isArray(raw) ? raw[0] : raw;
+      const match = normalizedOptions.find(
+        (o) => String(o.id) === String(next),
+      );
+      if (match) onChangeRef.current(match.id);
+    };
+    host.addEventListener('change', handleNativeChange, true);
+    return () => host.removeEventListener('change', handleNativeChange, true);
+  }, [normalizedOptions]);
 
   return (
     <M3eFormField
@@ -80,9 +97,9 @@ export function Dropdown<T extends string | number = string>({
     >
       <label slot="label">{placeholder}</label>
       <M3eSelect
+        ref={selectRef}
         disabled={disabled}
         value={activeId === undefined ? '' : String(activeId)}
-        onChange={handleChange}
         style={
           {
             '--m3e-select-container-shape': '9999px',

@@ -22,6 +22,7 @@ import {
   setCachedData,
 } from '../../utils/cache';
 import { currentCampus } from '../../utils/campus';
+import { readLastCoursePageSemester } from '../../utils/coursePageSemester';
 import { isSameSemester } from '../../utils/semesterIdentity';
 import { detailedToCourseSummary } from '../../utils/attendanceHome';
 import {
@@ -430,11 +431,11 @@ export const createDashboardSlice: StateCreator<
                 ? savedAttSem
                 : ttDefault;
 
-            const savedCpSem = get().cpSelectedSem;
             const cpDefault =
-              sems.some((s: any) => isSameSemester(s.id, savedCpSem))
-                ? savedCpSem
-                : ttDefault;
+              [readLastCoursePageSemester(authId), get().cpSelectedSem].find(
+                (id) =>
+                  id && sems.some((s: any) => isSameSemester(s.id, id)),
+              ) || ttDefault;
 
             set({
               ttSemesters: sems,
@@ -610,11 +611,11 @@ export const createDashboardSlice: StateCreator<
                 ? savedAttSem
                 : ttDefault;
 
-            const savedCpSem = get().cpSelectedSem;
             const cpDefault =
-              sems.some((s: any) => isSameSemester(s.id, savedCpSem))
-                ? savedCpSem
-                : ttDefault;
+              [readLastCoursePageSemester(authId), get().cpSelectedSem].find(
+                (id) =>
+                  id && sems.some((s: any) => isSameSemester(s.id, id)),
+              ) || ttDefault;
 
             set({
               ttSemesters: sems,

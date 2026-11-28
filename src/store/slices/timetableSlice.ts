@@ -4,6 +4,10 @@ import { parseTimetable } from '../../parsers/timetable';
 import { Semester, TimetableCourse } from '../../types/vtop';
 import { getUpcomingClasses } from '../../utils/timetable-slots';
 import { scopedPreferenceKey } from '../../utils/attendanceSemester';
+import {
+  readLastCoursePageSemester,
+  writeLastCoursePageSemester,
+} from '../../utils/coursePageSemester';
 import { DataState } from '../dataStore';
 
 const LEGACY_TT_SEM_KEY = 'retop-tt-selected-sem';
@@ -123,8 +127,11 @@ export const createTimetableSlice: StateCreator<
       }
     },
 
-    cpSelectedSem: '',
-    setCpSelectedSem: (semId) => set({ cpSelectedSem: semId }),
+    cpSelectedSem: readLastCoursePageSemester() || '',
+    setCpSelectedSem: (semId) => {
+      writeLastCoursePageSemester(semId);
+      set({ cpSelectedSem: semId });
+    },
     cpSemesters: [],
     setCpSemesters: (sems) => set({ cpSemesters: sems }),
   };

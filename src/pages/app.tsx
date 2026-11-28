@@ -38,7 +38,10 @@ import {
 import { currentCampus } from '../utils/campus';
 
 import { TopBar } from '../components/layout/TopBar';
-import { TopBarSearch } from '../components/layout/TopBarSearch';
+import {
+  TopBarSearch,
+  OMNIBOX_FOCUS_EVENT,
+} from '../components/layout/TopBarSearch';
 import { AppNavRail } from '../components/layout/AppNavRail';
 import { ensureM3eComponents } from '../utils/m3e';
 import { ContentRouter } from '../components/layout/ContentRouter';
@@ -810,13 +813,7 @@ export const DashboardApp = () => {
         isOmniboxOpenRef.current = true;
         setOmniboxInitial('');
         setIsOmniboxOpen(true);
-        setTimeout(() => {
-          const sr = document.getElementById('retop-host')?.shadowRoot;
-          const input = sr?.querySelector(
-            'm3e-form-field input',
-          ) as HTMLInputElement | null;
-          input?.focus();
-        }, 120);
+        window.dispatchEvent(new Event(OMNIBOX_FOCUS_EVENT));
       }
     };
     window.addEventListener('keydown', handleKeys, true);

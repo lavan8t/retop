@@ -43,7 +43,7 @@ describe('semester dropdown styling', () => {
 
   it('preserves selection behavior and option ids', () => {
     expect(source).toContain('String(o.id) === next');
-    expect(source).toContain('onChange(match.id)');
+    expect(source).toContain('onChangeRef.current(match.id)');
     expect(source).toContain('value={String(opt.id)}');
     expect(source).toContain('formatSemesterShorthand(sem.label || sem.id)');
   });

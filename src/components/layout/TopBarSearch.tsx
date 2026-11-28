@@ -1,4 +1,10 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, {
+  useState,
+  useRef,
+  useMemo,
+  useEffect,
+  useCallback,
+} from 'react';
 import {
   Error,
   Search,
@@ -22,6 +28,9 @@ import {
 } from '../../utils/routes';
 import { currentCampus } from '../../utils/campus';
 import { selectableRowProps } from '../ui/SelectableRow';
+
+/** Dispatched by the global hotkey handler so the search owns its own focus. */
+export const OMNIBOX_FOCUS_EVENT = 'retop-omnibox-focus';
 
 interface TopBarSearchProps {
   currentView: string;
@@ -312,6 +321,75 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
   };
 
   const isExpanded = isOmniboxOpen;
+  const isExpandedRef = useRef(isExpanded);
+  isExpandedRef.current = isExpanded;
+  const focusRetryRef = useRef<{ cancel: () => void } | null>(null);
+
+  /**
+   * Focus whichever search input is actually mounted and visible, retrying
+   * across frames because opening renders the mobile overlay asynchronously.
+   */
+  const focusSearchInput = useCallback(() => {
+    focusRetryRef.current?.cancel();
+    let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const retry = {
+      cancel: () => {
+        stopped = true;
+        if (frame) cancelAnimationFrame(frame);
+        if (timer) clearTimeout(timer);
+      },
+    };
+    focusRetryRef.current = retry;
+
+    const attempt = (n: number) => {
+      if (stopped) return;
+      if (isExpandedRef.current) {
+        const isDesktop =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(min-width: 1024px)').matches;
+        const primary = isDesktop ? inputRef : mobileInputRef;
+        const fallback = isDesktop ? mobileInputRef : inputRef;
+        const candidates = [primary.current, fallback.current].filter(
+          (el): el is HTMLInputElement => !!el && el.isConnected,
+        );
+        const visible = candidates.find(
+          (el) => el.getClientRects?.().length > 0 || el.offsetParent !== null,
+        );
+        const target = visible ?? candidates[0];
+        if (target) {
+          target.focus();
+          // Re-assert if focus landed elsewhere (e.g. M3E moved it).
+          if (document.activeElement === target) {
+            focusRetryRef.current = null;
+            return;
+          }
+        }
+      }
+      if (n >= 6) {
+        focusRetryRef.current = null;
+        return;
+      }
+      if (n % 2 === 0 && typeof requestAnimationFrame === 'function') {
+        frame = requestAnimationFrame(() => attempt(n + 1));
+      } else {
+        timer = setTimeout(() => attempt(n + 1), 20);
+      }
+    };
+    attempt(0);
+  }, []);
+
+  useEffect(() => {
+    const handleFocus = () => focusSearchInput();
+    window.addEventListener(OMNIBOX_FOCUS_EVENT, handleFocus);
+    return () => {
+      window.removeEventListener(OMNIBOX_FOCUS_EVENT, handleFocus);
+      focusRetryRef.current?.cancel();
+      focusRetryRef.current = null;
+    };
+  }, [focusSearchInput]);
 
   // M3E owns the field's shadow DOM; force a pill shape on all four corners.
   useEffect(() => {
@@ -336,27 +414,17 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
 
   useEffect(() => {
     if (isExpanded) {
-      setTimeout(() => {
-        const isDesktop =
-          typeof window !== 'undefined' &&
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(min-width: 1024px)').matches;
-        if (isDesktop && inputRef.current) {
-          inputRef.current.focus();
-        } else if (
-          mobileInputRef.current &&
-          mobileInputRef.current.offsetParent !== null
-        ) {
-          mobileInputRef.current.focus();
-        } else if (inputRef.current) {
-          inputRef.current.focus();
-        }
-      }, 50);
+      focusSearchInput();
     } else {
+      focusRetryRef.current?.cancel();
+      focusRetryRef.current = null;
       setQuery('');
       setActiveMenu(null);
+      setSelectedIndex(0);
+      setCategoryIndex(0);
+      setOpenCats(new Set());
     }
-  }, [isExpanded]);
+  }, [isExpanded, focusSearchInput]);
 
   // STRICT HIERARCHY RULE ENFORCEMENT:
   // 1 = Search Bar (isExpanded)

@@ -66,10 +66,8 @@ export function Dropdown<T extends string | number = string>({
     const handleNativeChange = (e: Event) => {
       const raw =
         (e.target as any)?.value ?? (host as any).value ?? (host as any).selected;
-      const next = Array.isArray(raw) ? raw[0] : raw;
-      const match = normalizedOptions.find(
-        (o) => String(o.id) === String(next),
-      );
+      const next = String(Array.isArray(raw) ? raw[0] : raw);
+      const match = normalizedOptions.find((o) => String(o.id) === next);
       if (match) onChangeRef.current(match.id);
     };
     host.addEventListener('change', handleNativeChange, true);

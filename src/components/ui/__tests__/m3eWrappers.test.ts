@@ -135,7 +135,7 @@ describe('M3E shared control wrappers', () => {
     expect(source).toContain('<M3eSelect');
     expect(source).toContain('<M3eOption');
     expect(source).toContain('String(o.id) === next');
-    expect(source).toContain('onChange(match.id)');
+    expect(source).toContain('onChangeRef.current(match.id)');
     for (const removed of [
       'createPortal',
       'getAppRoot',

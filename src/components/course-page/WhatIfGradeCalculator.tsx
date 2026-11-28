@@ -3,10 +3,53 @@ import { VTOPNetwork } from '../../utils/network';
 import { CourseMarks } from '../../types/vtop';
 import { parseStudentMarks } from '../../parsers/marks';
 import {
-  Calculate,
   Error,
   CheckCircle,
 } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import {
+  M3eCard,
+  M3eChip,
+  M3eFormField,
+  M3eList,
+  M3eListItem,
+} from '../attendance/m3eTags';
+
+const CARD_STYLE = {
+  '--m3e-card-padding': '0px',
+  '--m3e-card-shape': '20px',
+  '--m3e-filled-card-container-color': 'var(--md-sys-color-surface-container)',
+} as React.CSSProperties;
+
+const RESULT_CARD_STYLE = (passing: boolean) =>
+  ({
+    ...CARD_STYLE,
+    '--m3e-filled-card-container-color': passing
+      ? 'var(--md-sys-color-success-container)'
+      : 'var(--md-sys-color-error-container)',
+  }) as React.CSSProperties;
+
+const CHIP_STYLE = {
+  '--m3e-chip-container-height': '20px',
+  '--m3e-chip-container-shape': '6px',
+  '--m3e-chip-label-text-font-size': '10px',
+  '--m3e-chip-label-text-font-weight': '700',
+} as React.CSSProperties;
+
+const FIELD_STYLE = {
+  '--m3e-outlined-form-field-container-shape': '12px',
+  '--m3e-form-field-container-color': 'var(--md-sys-color-surface-container)',
+  '--m3e-form-field-outline-color': 'var(--md-sys-color-outline)',
+  '--m3e-form-field-color': 'var(--md-sys-color-on-surface)',
+  '--m3e-form-field-width': '100%',
+} as React.CSSProperties;
+
+const CHECK_LIST_STYLE = {
+  '--m3e-list-item-padding-block': '0.25rem',
+  '--m3e-list-item-padding-inline': '0px',
+  '--m3e-list-item-between-space': '0.5rem',
+  '--m3e-list-item-label-text-color': 'var(--md-sys-color-on-surface)',
+  '--m3e-list-item-trailing-color': 'var(--md-sys-color-on-surface)',
+} as React.CSSProperties;
 
 interface WhatIfGradeCalculatorProps {
   network: VTOPNetwork;
@@ -148,108 +191,155 @@ export const WhatIfGradeCalculator: React.FC<WhatIfGradeCalculatorProps> = ({
   if (!isLatestSem || hasFatScore) return null;
 
   return (
-    <div className="bg-(--bg-highlight) rounded-4xl p-6 shadow-none flex flex-col gap-6 shrink-0 mt-4 transition-all duration-300 animate-in fade-in slide-in-from-bottom-2">
+    <M3eCard
+      variant="filled"
+      style={CARD_STYLE}
+      className="flex shrink-0 flex-col gap-5 mt-4 transition-all duration-300 animate-in fade-in slide-in-from-bottom-2"
+    >
       {loading ? (
-        <div className="h-24 animate-pulse bg-(--bg-main) rounded-2xl"></div>
+        <div
+          slot="content"
+          className="h-24 animate-pulse rounded-2xl bg-(--md-sys-color-surface-container-highest)"
+        />
       ) : errorMsg || (!courseMarks && marksData.length > 0) ? (
-        <div className="p-4 rounded-2xl bg-(--att-danger-container) flex items-start gap-3">
-          <Error className="w-5 h-5 text-(--att-danger) shrink-0" />
-          <p className="text-sm font-bold text-(--att-danger)">
+        <div
+          slot="content"
+          className="flex items-start gap-3 rounded-2xl p-4 bg-(--md-sys-color-error-container) text-(--md-sys-color-on-error-container)"
+        >
+          <Error className="w-5 h-5 shrink-0" />
+          <p className="text-sm font-bold">
             {errorMsg || 'Marks not available for this course yet.'}
           </p>
         </div>
       ) : (
-        <div className="flex flex-col lg:flex-row gap-6">
-          <div className="flex-1 flex flex-col gap-4">
-            <div className="bg-(--bg-main) p-4 rounded-2xl flex justify-between items-center">
-              <span className="text-sm font-bold text-content-muted uppercase">
-                Current Internal Marks
-              </span>
-              <span className="font-black text-(--color-info) text-xl font-mono">
-                {internalScoreStr}{' '}
-                <span className="text-sm text-(--text-muted)">/ 60</span>
-              </span>
-            </div>
-
-            {totalInternalWeightage >= 60 ? (
-              <div className="bg-(--bg-main) p-4 rounded-2xl flex flex-col gap-3">
-                <div className="flex justify-between items-center">
-                  <label
-                    htmlFor={fatInputId}
-                    className="text-sm font-bold text-(--text-muted) uppercase"
-                  >
-                    Hypothetical FAT Score{' '}
-                    <span className="text-xs font-medium normal-case">
-                      (Required)
-                    </span>
-                  </label>
-                  <span className="text-xs font-bold text-(--text-muted) bg-(--bg-surface) px-2 py-1 rounded border border-(--border-dim)">
-                    Out of 100
+        <div slot="content" className="flex flex-col gap-5 p-5 lg:flex-row">
+          <div className="flex flex-1 flex-col gap-4">
+            <M3eCard variant="filled" style={CARD_STYLE}>
+              <div
+                slot="content"
+                className="flex items-center justify-between p-4"
+              >
+                <span className="text-sm font-bold uppercase text-(--md-sys-color-on-surface-variant)">
+                  Current Internal Marks
+                </span>
+                <span className="font-mono text-xl font-black text-(--md-sys-color-primary)">
+                  {internalScoreStr}{' '}
+                  <span className="text-sm text-(--md-sys-color-on-surface-variant)">
+                    / 60
                   </span>
-                </div>
-                <input
-                  id={fatInputId}
-                  type="number"
-                  min="0"
-                  max="100"
-                  aria-invalid={fatInvalid}
-                  aria-describedby={fatInvalid ? fatErrorId : undefined}
-                  placeholder="Enter FAT Score (e.g. 75)"
-                  className={`w-full min-h-12 bg-(--bg-surface) rounded-xl px-4 py-3 font-mono text-(--text-main) text-lg outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) transition-all placeholder:text-(--text-dim) placeholder:text-sm ${
-                    fatInvalid ? 'border-2 border-(--md-sys-color-error)' : ''
-                  }`}
-                  value={hypotheticalFAT}
-                  onChange={(e) => setHypotheticalFAT(e.target.value)}
-                />
-                {fatInvalid && (
-                  <p
-                    id={fatErrorId}
-                    role="alert"
-                    className="text-xs font-medium text-(--md-sys-color-error)"
-                  >
-                    Enter a score between 0 and 100.
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="bg-(--bg-main) p-4 rounded-2xl flex items-center justify-center text-center border-2 border-dashed border-border-dim">
-                <span className="text-sm font-bold text-content-dim uppercase tracking-widest">
-                  Internals not finalized (Weightage: {totalInternalWeightage}
-                  /60)
                 </span>
               </div>
+            </M3eCard>
+
+            {totalInternalWeightage >= 60 ? (
+              <M3eCard variant="filled" style={CARD_STYLE}>
+                <div slot="content" className="flex flex-col gap-3 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={fatInputId}
+                      className="text-sm font-bold uppercase text-(--md-sys-color-on-surface-variant)"
+                    >
+                      Hypothetical FAT Score{' '}
+                      <span className="text-xs font-medium normal-case">
+                        (Required)
+                      </span>
+                    </label>
+                    <M3eChip variant="elevated" style={CHIP_STYLE}>
+                      Out of 100
+                    </M3eChip>
+                  </div>
+                  <M3eFormField
+                    style={
+                      fatInvalid
+                        ? {
+                            ...FIELD_STYLE,
+                            '--m3e-form-field-outline-color':
+                              'var(--md-sys-color-error)',
+                          }
+                        : FIELD_STYLE
+                    }
+                  >
+                    <input
+                      id={fatInputId}
+                      type="number"
+                      min="0"
+                      max="100"
+                      aria-invalid={fatInvalid}
+                      aria-describedby={fatInvalid ? fatErrorId : undefined}
+                      placeholder="Enter FAT Score (e.g. 75)"
+                      className="font-mono text-lg"
+                      value={hypotheticalFAT}
+                      onChange={(e) => setHypotheticalFAT(e.target.value)}
+                    />
+                  </M3eFormField>
+                  {fatInvalid && (
+                    <p
+                      id={fatErrorId}
+                      role="alert"
+                      className="text-xs font-medium text-(--md-sys-color-error)"
+                    >
+                      Enter a score between 0 and 100.
+                    </p>
+                  )}
+                </div>
+              </M3eCard>
+            ) : (
+              <M3eCard
+                variant="filled"
+                style={{
+                  ...CARD_STYLE,
+                  border: '2px dashed var(--md-sys-color-outline-variant)',
+                }}
+              >
+                <div slot="content" className="p-4 text-center">
+                  <span className="text-sm font-bold uppercase tracking-widest text-(--md-sys-color-on-surface-variant)">
+                    Internals not finalized (Weightage: {totalInternalWeightage}
+                    /60)
+                  </span>
+                </div>
+              </M3eCard>
             )}
           </div>
           {totalInternalWeightage >= 60 && hypotheticalFAT !== '' && (
-            <div
-              className={`w-full lg:w-48 shrink-0 rounded-3xl p-5 flex flex-col items-center justify-center text-center transition-all duration-fast ${
+            <M3eCard
+              variant="filled"
+              style={RESULT_CARD_STYLE(isPass)}
+              className={`w-full shrink-0 lg:w-48 ${
                 isPass
-                  ? 'bg-(--md-sys-color-success-container) text-(--md-sys-color-on-success-container)'
-                  : 'bg-(--md-sys-color-error-container) text-(--md-sys-color-on-error-container)'
-              } shadow-none border-2 border-(--border-main)`}
+                  ? 'text-(--md-sys-color-on-success-container)'
+                  : 'text-(--md-sys-color-on-error-container)'
+              }`}
             >
-              <div className="mt-4 flex flex-col gap-1 w-full text-left">
-                <div className="text-xs font-bold uppercase flex justify-between items-center">
-                  <span>FAT &gt;= 40</span>
-                  {isPassingFAT ? (
-                    <CheckCircle className="w-3 h-3" />
-                  ) : (
-                    <Error className="w-3 h-3" />
-                  )}
-                </div>
-                <div className="text-xs font-bold uppercase flex justify-between items-center">
-                  <span>Total &gt;= 50</span>
-                  {isPassingTotal ? (
-                    <CheckCircle className="w-3 h-3" />
-                  ) : (
-                    <Error className="w-3 h-3" />
-                  )}
-                </div>
-              </div>
-            </div>
+              <M3eList style={CHECK_LIST_STYLE} className="p-4">
+                <M3eListItem>
+                  <span className="text-xs font-bold uppercase">
+                    FAT &gt;= 40
+                  </span>
+                  <span slot="trailing">
+                    {isPassingFAT ? (
+                      <CheckCircle className="w-3 h-3" />
+                    ) : (
+                      <Error className="w-3 h-3" />
+                    )}
+                  </span>
+                </M3eListItem>
+                <M3eListItem>
+                  <span className="text-xs font-bold uppercase">
+                    Total &gt;= 50
+                  </span>
+                  <span slot="trailing">
+                    {isPassingTotal ? (
+                      <CheckCircle className="w-3 h-3" />
+                    ) : (
+                      <Error className="w-3 h-3" />
+                    )}
+                  </span>
+                </M3eListItem>
+              </M3eList>
+            </M3eCard>
           )}
         </div>
       )}
-    </div>
+    </M3eCard>
   );
 };

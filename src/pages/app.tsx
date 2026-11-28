@@ -192,8 +192,6 @@ export const DashboardApp = () => {
     ttSelectedSem,
     ttCourses,
     ttLoading,
-    cpSelectedSem,
-    setCpSelectedSem,
     calSemesters,
     setCalSemesters,
     calSelectedSem,

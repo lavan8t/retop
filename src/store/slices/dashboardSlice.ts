@@ -22,6 +22,7 @@ import {
   setCachedData,
 } from '../../utils/cache';
 import { currentCampus } from '../../utils/campus';
+import { isSameSemester } from '../../utils/semesterIdentity';
 import { detailedToCourseSummary } from '../../utils/attendanceHome';
 import {
   currentCacheAccount,
@@ -429,10 +430,16 @@ export const createDashboardSlice: StateCreator<
                 ? savedAttSem
                 : ttDefault;
 
+            const savedCpSem = get().cpSelectedSem;
+            const cpDefault =
+              sems.some((s: any) => isSameSemester(s.id, savedCpSem))
+                ? savedCpSem
+                : ttDefault;
+
             set({
               ttSemesters: sems,
               ttSelectedSem: ttDefault,
-              cpSelectedSem: ttDefault,
+              cpSelectedSem: cpDefault,
               calSemesters: calSems,
               calSelectedSem: calDefault,
               attSelectedSem: attDefault,
@@ -603,10 +610,16 @@ export const createDashboardSlice: StateCreator<
                 ? savedAttSem
                 : ttDefault;
 
+            const savedCpSem = get().cpSelectedSem;
+            const cpDefault =
+              sems.some((s: any) => isSameSemester(s.id, savedCpSem))
+                ? savedCpSem
+                : ttDefault;
+
             set({
               ttSemesters: sems,
               ttSelectedSem: ttDefault,
-              cpSelectedSem: ttDefault,
+              cpSelectedSem: cpDefault,
               calSemesters: calSems,
               calSelectedSem: calDefault,
               attSelectedSem: attDefault,

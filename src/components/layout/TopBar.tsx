@@ -135,10 +135,6 @@ export const TopBar: React.FC<TopBarProps> = ({
     setCalViewMode,
     cpSelectedCourseId,
     setCpSelectedCourseId,
-    cpOptions,
-    setCpOptions,
-    cpSearchTerm,
-    setCpSearchTerm,
     marksSemesters,
     marksSelectedSem,
     setMarksSelectedSem,
@@ -206,8 +202,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   const handleCoursePageSemChange = (sem: string) => {
     setCpSelectedSem(sem);
     setCpSelectedCourseId('');
-    // Force useCoursePage to refetch options for the new semester.
-    setCpOptions([]);
+    // cpOptions is the all-semesters list from CoursePageConsolidated; keep it so
+    // the page can filter it for the newly selected semester.
   };
 
   const isLoading =

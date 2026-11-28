@@ -39,6 +39,12 @@ const optionFor = (sem: string): CoursePageOption => ({
 const coursePageHtml = (sem: string) =>
   `<select id="courseId"><option value="x" data-courseid="${sem}X1" data-semestr="${sem}" data-crstype="TH">0 - CSE1001 - Course One - 4</option></select>`;
 
+// The consolidated VTOP page carries every semester in one dropdown.
+const allSemHtml = `<select id="courseId">
+  <option value="a" data-courseid="${OLD_SEM}X1" data-semestr="${OLD_SEM}" data-crstype="TH">0 - CSE1001 - Old - 4</option>
+  <option value="b" data-courseid="${NEW_SEM}X1" data-semestr="${NEW_SEM}" data-crstype="TH">1 - CSE2002 - New - 4</option>
+</select>`;
+
 type MockNetwork = {
   getCoursePage: (sem?: string) => Promise<string>;
   fetchFragment: (
@@ -140,10 +146,9 @@ const flush = async () => {
   });
 };
 
-/** TopBar clears options/selection before writing the newly selected semester. */
+/** TopBar keeps the all-semesters list and clears only the selected course id. */
 const switchSem = async (sem: string) => {
   await act(async () => {
-    controller.current!.setOptions([]);
     controller.current!.setSelected('');
     controller.current!.setSem(sem);
   });
@@ -176,32 +181,55 @@ afterEach(async () => {
 });
 
 describe('course page semester propagation', () => {
-  it('refetches non-AP options for the selected semester and drops a stale selection', async () => {
+  it('loads the all-semester list without a semester argument and does not refetch on switch', async () => {
     const calls: (string | undefined)[] = [];
     const network = makeNetwork({
       getCoursePage: async (sem) => {
         calls.push(sem);
-        return coursePageHtml(sem || OLD_SEM);
+        return coursePageHtml(OLD_SEM);
       },
     });
-    await render(network, OLD_SEM, [optionFor(OLD_SEM)], `${OLD_SEM}X1`);
+    await render(network, OLD_SEM, [], '');
+
+    expect(calls).toEqual([undefined]);
 
     await switchSem(NEW_SEM);
 
-    expect(calls).toContain(NEW_SEM);
+    expect(calls).toEqual([undefined]);
     expect(controller.current!.options.map((o) => o.semester)).toEqual([
-      NEW_SEM,
+      OLD_SEM,
     ]);
-    expect(controller.current!.selected).toBe(`${NEW_SEM}X1`);
+    expect(controller.current!.selected).toBe('');
   });
 
-  it('does not relabel timetable courses when the new semester fetch is empty', async () => {
+  it('selects the new semester course immediately from an all-semester list', async () => {
+    const network = makeNetwork({ getCoursePage: async () => allSemHtml });
+    await render(network, OLD_SEM, [], '');
+
+    expect(controller.current!.options.map((o) => o.semester)).toEqual([
+      OLD_SEM,
+      NEW_SEM,
+    ]);
+    expect(controller.current!.selected).toBe(`${OLD_SEM}X1`);
+
+    await switchSem(NEW_SEM);
+
+    expect(controller.current!.selected).toBe(`${NEW_SEM}X1`);
+    expect(controller.current!.options.map((o) => o.semester)).toContain(
+      NEW_SEM,
+    );
+    expect(controller.current!.options.map((o) => o.semester)).toContain(
+      OLD_SEM,
+    );
+  });
+
+  it('never relabels timetable courses when the new semester has no options', async () => {
     const network = makeNetwork({ getCoursePage: async () => '<html></html>' });
     await render(network, OLD_SEM, [optionFor(OLD_SEM)], `${OLD_SEM}X1`);
 
     await switchSem(NEW_SEM);
 
-    expect(controller.current!.options).toEqual([]);
+    expect(controller.current!.options).toEqual([optionFor(OLD_SEM)]);
     expect(controller.current!.selected).toBe('');
   });
 
@@ -225,11 +253,11 @@ describe('course page semester propagation', () => {
 
     await switchSem(AP_NEW_SEM);
 
-    expect(controller.current!.options).toEqual([]);
+    expect(controller.current!.options).toEqual([optionFor(AP_OLD_SEM)]);
     expect(controller.current!.selected).toBe('');
   });
 
-  it('uses a per-semester cache key and sends semesterSubId on the wire', async () => {
+  it('uses a single consolidated cache key and sends no semesterSubId', async () => {
     const net = new VTOPNetwork('csrf', 'reg');
     let key = '';
     let body = '';
@@ -245,10 +273,7 @@ describe('course page semester propagation', () => {
       return { ok: true, text: async () => '<html></html>' };
     };
 
-    await net.getCoursePage(NEW_SEM);
-    expect(key).toBe(`course_page_${NEW_SEM}`);
-    expect(body).toContain(`semesterSubId=${NEW_SEM}`);
-
+    expect(net.getCoursePage.length).toBe(0);
     await net.getCoursePage();
     expect(key).toBe('course_page_consolidated');
     expect(body).not.toContain('semesterSubId=');

@@ -86,27 +86,6 @@ export const useCoursePageData = (
   useEffect(() => {
     let isMounted = true;
 
-    const fallbackFromTimetable = (sem = selectedSem) => {
-      // A fallback is not fresh data: never replace options already on screen.
-      if (cpOptions.length > 0) return;
-      // shortcut: ttCourses belongs to ttSelectedSem only; upgrade when timetable is per-semester cached
-      if (!isSameSemester(ttSelectedSem, sem)) return;
-      if (ttCourses && ttCourses.length > 0 && isMounted) {
-        const fallbackOpts: CoursePageOption[] = ttCourses.map((tc) => ({
-          code: tc.code,
-          title: tc.title,
-          classId: tc.classId || tc.code,
-          semester: sem || ttSelectedSem || 'VL20262701',
-          type: tc.type,
-          credits: tc.credits || '0',
-          rawText: `${tc.code} - ${tc.title} - ${tc.type}`,
-        }));
-        if (fallbackOpts.length > 0) {
-          setCpOptions(fallbackOpts);
-        }
-      }
-    };
-
     const fetchOptions = async () => {
       if (isAp) {
         try {
@@ -125,34 +104,20 @@ export const useCoursePageData = (
           if (!isMounted) return;
           const options = parseApCourseOptions(html, effectiveSem);
           if (options.length > 0) setCpOptions(options);
-          else fallbackFromTimetable(effectiveSem);
         } catch (err) {
           console.warn('Failed to load VIT-AP course options:', err);
-          fallbackFromTimetable();
         }
         return;
       }
+      // The consolidated page lists every semester; refetching it on a semester
+      // switch cannot add options and risks replacing the good list.
+      if (cpOptions.length > 0) return;
       try {
-        let html = await network.getCoursePage(selectedSem);
-        let parsed = parseCoursePage(html);
-        if (parsed.options.length === 0) {
-          html = await network.fetchFragment(
-            'academics/CoursePageConsolidated/CoursePage',
-          );
-          parsed = parseCoursePage(html);
-        }
+        const parsed = parseCoursePage(await network.getCoursePage());
         if (!isMounted) return;
-        if (parsed.options.length > 0) {
-          setCpOptions(parsed.options);
-        } else {
-          fallbackFromTimetable();
-        }
+        if (parsed.options.length > 0) setCpOptions(parsed.options);
       } catch (err) {
-        console.warn(
-          'Failed to load course options from network, falling back to timetable courses:',
-          err,
-        );
-        fallbackFromTimetable();
+        console.warn('Failed to load course options from network:', err);
       }
     };
     fetchOptions();
@@ -162,14 +127,14 @@ export const useCoursePageData = (
   }, [
     network,
     setCpOptions,
-    ttCourses,
     selectedSem,
-    ttSelectedSem,
+    cpOptions.length,
     setCpSelectedSem,
     setCpSemesters,
   ]);
 
   useEffect(() => {
+    setData(null);
     if (!selectedOptionId || !selectedSem || cpOptions.length === 0) return;
     const opt = cpOptions.find(
       (o) =>
@@ -242,9 +207,14 @@ export const useCoursePageData = (
     };
   }, [selectedOptionId, selectedSem, cpOptions]);
 
-  const currentOption = cpOptions.find((o) => o.classId === selectedOptionId);
+  const currentOption = cpOptions.find(
+    (o) =>
+      o.classId === selectedOptionId && isSameSemester(o.semester, selectedSem),
+  );
 
   useEffect(() => {
+    setCourseMarks(null);
+    setCourseGrade(null);
     if (!currentOption) return;
     let isMounted = true;
     const fetchMarksAndGrades = async () => {

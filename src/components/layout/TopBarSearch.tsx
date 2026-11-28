@@ -1,10 +1,4 @@
-import React, {
-  useState,
-  useRef,
-  useMemo,
-  useEffect,
-  useDeferredValue,
-} from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   Error,
   Search,
@@ -263,7 +257,6 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
     currentView === 'dashboard' || currentView === 'home' || !currentView;
   const [isLogoHovered, setIsLogoHovered] = useState(false);
   const [query, setQuery] = useState(initialQuery);
-  const deferredQuery = useDeferredValue(query);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [categoryIndex, setCategoryIndex] = useState(0);
   const [openCats, setOpenCats] = useState<Set<string>>(new Set());
@@ -344,8 +337,20 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
   useEffect(() => {
     if (isExpanded) {
       setTimeout(() => {
-        if (mobileInputRef.current) mobileInputRef.current.focus();
-        else if (inputRef.current) inputRef.current.focus();
+        const isDesktop =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(min-width: 1024px)').matches;
+        if (isDesktop && inputRef.current) {
+          inputRef.current.focus();
+        } else if (
+          mobileInputRef.current &&
+          mobileInputRef.current.offsetParent !== null
+        ) {
+          mobileInputRef.current.focus();
+        } else if (inputRef.current) {
+          inputRef.current.focus();
+        }
       }, 50);
     } else {
       setQuery('');
@@ -416,7 +421,7 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
       .filter((link) =>
         isViewAvailableOnCampus(getDestinationView(link), campus),
       );
-    const lowerQ = deferredQuery.toLowerCase().trim();
+    const lowerQ = query.toLowerCase().trim();
 
     if (!lowerQ) {
       const seen = new Set<string>();
@@ -470,7 +475,7 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
       .sort((a, b) => b.score - a.score)
       .map((s) => s.link)
       .slice(0, 15);
-  }, [deferredQuery, allCategories]);
+  }, [query, allCategories]);
 
   const searchRetopLinks = useMemo(() => {
     const seen = new Set<string>();
@@ -520,27 +525,36 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
       if (searchResults.length === 0) {
         if (e.key === 'Escape') {
           e.preventDefault();
+          e.stopPropagation();
           setIsOmniboxOpen(false);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
         }
         return;
       }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
+        e.stopPropagation();
         setSelectedIndex((prev) => (prev + 1) % searchResults.length);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        e.stopPropagation();
         setSelectedIndex(
           (prev) => (prev - 1 + searchResults.length) % searchResults.length,
         );
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        const selLink = searchResults[selectedIndex];
+        e.stopPropagation();
+        const selLink = searchResults[selectedIndex] ?? searchResults[0];
+        if (!selLink) return;
         const isVtopOnly = !hasRetopPage(selLink);
         onNavigate(selLink, e.shiftKey || isVtopOnly, e.shiftKey || isVtopOnly);
         setIsOmniboxOpen(false);
         setQuery('');
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         setIsOmniboxOpen(false);
       }
     };
@@ -549,6 +563,7 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
   }, [
     query,
     flattenedLinks,
+    searchResults,
     selectedIndex,
     categoryIndex,
     allCategories,

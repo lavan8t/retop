@@ -1076,8 +1076,10 @@ export class VTOPNetwork {
     });
   }
 
-  async getCoursePage(): Promise<string> {
-    const cacheKey = 'course_page_consolidated';
+  async getCoursePage(semesterSubId?: string): Promise<string> {
+    const cacheKey = semesterSubId
+      ? `course_page_${semesterSubId}`
+      : 'course_page_consolidated';
 
     return this.fetchWithCache(cacheKey, async () => {
       const body = new URLSearchParams();
@@ -1085,6 +1087,7 @@ export class VTOPNetwork {
       body.append('authorizedID', this.authorizedID);
       body.append('verifyMenu', 'true');
       body.append('nocache', '@(new Date().getTime())');
+      if (semesterSubId) body.append('semesterSubId', semesterSubId);
 
       const response = await this.rateLimitedFetch(
         '/vtop/academics/common/CoursePageConsolidated',

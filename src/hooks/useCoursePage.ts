@@ -73,16 +73,14 @@ export const useCoursePageData = (
   }, [isAp, ttSemesters, setCpSemesters]);
 
   useEffect(() => {
-    if (!selectedSem || cpOptions.length === 0) return;
+    if (!selectedSem) return;
     const coursesInSem = cpOptions.filter((o) =>
       isSameSemester(o.semester, selectedSem),
     );
     const isCurrentValid = coursesInSem.some(
       (c) => c.classId === selectedOptionId,
     );
-    if (!isCurrentValid && coursesInSem.length > 0) {
-      setSelectedOptionId(coursesInSem[0].classId);
-    }
+    if (!isCurrentValid) setSelectedOptionId(coursesInSem[0]?.classId ?? '');
   }, [selectedSem, cpOptions, selectedOptionId, setSelectedOptionId]);
 
   useEffect(() => {
@@ -91,6 +89,8 @@ export const useCoursePageData = (
     const fallbackFromTimetable = (sem = selectedSem) => {
       // A fallback is not fresh data: never replace options already on screen.
       if (cpOptions.length > 0) return;
+      // shortcut: ttCourses belongs to ttSelectedSem only; upgrade when timetable is per-semester cached
+      if (!isSameSemester(ttSelectedSem, sem)) return;
       if (ttCourses && ttCourses.length > 0 && isMounted) {
         const fallbackOpts: CoursePageOption[] = ttCourses.map((tc) => ({
           code: tc.code,
@@ -133,7 +133,7 @@ export const useCoursePageData = (
         return;
       }
       try {
-        let html = await network.getCoursePage();
+        let html = await network.getCoursePage(selectedSem);
         let parsed = parseCoursePage(html);
         if (parsed.options.length === 0) {
           html = await network.fetchFragment(

@@ -55,7 +55,7 @@ if (
   (document.head || document.documentElement).appendChild(link);
 }
 
-import { get as idbGet, entries as idbEntries } from 'idb-keyval';
+import { get as idbGet } from 'idb-keyval';
 
 const AUTH_ROUTES = ['/vtop/content', '/vtop/main', '/vtop/process'];
 
@@ -74,41 +74,6 @@ const matches = (routes: string[]) => routes.some((r) => path.includes(r));
 
 const isAuthRoute = matches(AUTH_ROUTES);
 const isLoginRoute = matches(LOGIN_ROUTES);
-
-// Mirror IndexedDB cache to chrome.storage.local for offline tab access.
-// Cache writes already go there, so this is only a safety net for old IDB-only
-// entries; running it on every VTOP navigation duplicated megabytes per page.
-const MIRROR_STAMP_KEY = 'retop_idb_mirrored_at';
-const MIRROR_INTERVAL_MS = 5 * 60 * 1000;
-
-let lastMirror = Date.now();
-try {
-  lastMirror = Number(localStorage.getItem(MIRROR_STAMP_KEY) || 0);
-} catch {}
-
-if (
-  Date.now() - lastMirror > MIRROR_INTERVAL_MS &&
-  typeof chrome !== 'undefined' &&
-  chrome.storage &&
-  chrome.storage.local &&
-  typeof indexedDB !== 'undefined'
-) {
-  idbEntries()
-    .then((entries) => {
-      if (entries && entries.length > 0) {
-        const payload: Record<string, any> = {};
-        for (const [k, v] of entries) {
-          if (typeof k === 'string') payload[k] = v;
-        }
-        return chrome.storage.local.set(payload).then(() => {
-          try {
-            localStorage.setItem(MIRROR_STAMP_KEY, String(Date.now()));
-          } catch {}
-        });
-      }
-    })
-    .catch(() => {});
-}
 
 const vtopContext = {
   csrf: '',

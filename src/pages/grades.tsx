@@ -176,14 +176,23 @@ export const GradesPage: React.FC<GradesPageProps> = ({
       predictedGrades[course.code];
     return Boolean(value && value !== course.grade);
   };
+  const gradeRows = [
+    ...(gradesData?.courses ?? []).map((c) => currentGradeOf(c)),
+    ...historySemesters.flatMap((sem) => sem.courses.map((c) => c.grade)),
+  ];
+  const allGradesUnpublished =
+    gradeRows.length > 0 && gradeRows.every((g) => !g || g.trim() === '-');
 
+  const publishedCgpa = historyData?.cgpa?.cgpa ?? '';
+  const hasPublishedCgpa =
+    publishedCgpa !== '' && publishedCgpa !== '0.00' && publishedCgpa !== '0';
   const heroCgpa = selectedPoint?.cgpa
     ? selectedPoint.cgpa.toFixed(2)
     : hasPredictions && predictedCgpa
       ? predictedCgpa
-      : selectedPoint
-        ? '0.00'
-        : historyData?.cgpa?.cgpa || '0.00';
+      : hasPublishedCgpa
+        ? publishedCgpa
+        : '—';
   const heroLabel = selectedPoint
     ? `${selectedPoint.semShort} · Cgpa`
     : hasPredictions
@@ -195,9 +204,9 @@ export const GradesPage: React.FC<GradesPageProps> = ({
       : undefined
     : hasPredictions
       ? 'Based on your predicted grades'
-      : historyData?.cgpa
-        ? `${historyData.cgpa.creditsEarned} credits earned`
-        : undefined;
+      : hasPublishedCgpa
+        ? `${historyData!.cgpa!.creditsEarned} credits earned`
+        : 'CGPA not published for this semester';
 
   const toggleSemester = (key: string) =>
     setExpandedSemesters((prev) => {
@@ -400,6 +409,13 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                   variant="connected"
                   size="medium"
                   aria-label="Grade view"
+                  style={
+                    {
+                      '--m3e-connected-button-group-medium-inner-shape': '0px',
+                      '--m3e-connected-button-group-medium-inner-pressed-shape':
+                        '0px',
+                    } as React.CSSProperties
+                  }
                 >
                   <M3eButton
                     toggle
@@ -421,6 +437,15 @@ export const GradesPage: React.FC<GradesPageProps> = ({
 
                 {view === 'history' ? (
                   <div className="flex flex-col gap-2">
+                    {allGradesUnpublished && (
+                      <p
+                        role="status"
+                        className="rounded-2xl bg-(--md-sys-color-surface-container) px-4 py-3 text-xs text-(--md-sys-color-on-surface-variant)"
+                      >
+                        Grades are not published for these semesters. A '-'
+                        means the result has not been declared yet.
+                      </p>
+                    )}
                     {gradesData && gradesData.courses.length > 0 && (
                       <SemesterSection
                         number={currentSemNumber}

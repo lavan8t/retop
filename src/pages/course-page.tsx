@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useId } from 'react';
+import React, { useEffect, useState, useId, useRef } from 'react';
 import {
   Search,
   Language,
@@ -151,6 +151,24 @@ export const CoursePage = ({
   const searchInputId = `${uid}-search`;
   const clearSearchId = `${uid}-clear-search`;
 
+  const courseSelectRef = useRef<any>(null);
+  const setSelectedOptionIdRef = useRef(setSelectedOptionId);
+  setSelectedOptionIdRef.current = setSelectedOptionId;
+
+  // M3E upgrades tags in the main world while React runs in the isolated world,
+  // so a native change event can bypass React's synthetic onChange entirely.
+  useEffect(() => {
+    const host = courseSelectRef.current;
+    if (!host) return;
+    const handleNativeChange = (e: Event) => {
+      const raw = (e.target as any)?.value ?? (host as any).value;
+      const next = String(Array.isArray(raw) ? raw[0] : raw);
+      if (next) setSelectedOptionIdRef.current(next);
+    };
+    host.addEventListener('change', handleNativeChange, true);
+    return () => host.removeEventListener('change', handleNativeChange, true);
+  }, [selectedOptionId]);
+
   const activeSearchTerm = localSearchTerm || searchTerm;
 
   const {
@@ -219,6 +237,7 @@ export const CoursePage = ({
                         Choose course
                       </label>
                       <M3eSelect
+                        ref={courseSelectRef}
                         id="course-selector"
                         aria-label="Courses"
                         value={selectedOptionId}

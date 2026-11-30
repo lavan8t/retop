@@ -131,7 +131,7 @@ describe('M3E shared control wrappers', () => {
   it('Dropdown uses m3e-form-field/m3e-select and emits the original option ids', () => {
     const source = read('src/components/ui/Dropdown.tsx');
     expect(source).toContain('<M3eFormField');
-    expect(source).toContain('<label slot="label">');
+    expect(source).toContain('aria-label={placeholder}');
     expect(source).toContain('<M3eSelect');
     expect(source).toContain('<M3eOption');
     expect(source).toContain('String(o.id) === next');
@@ -148,7 +148,7 @@ describe('M3E shared control wrappers', () => {
 
     expect(source).toContain('className={className}');
     expect(source).toContain(
-      "'--m3e-outlined-form-field-container-shape': '9999px'",
+      "'--m3e-outlined-form-field-container-shape': '16px'",
     );
     expect(source).not.toContain("'--m3e-form-field-container-shape'");
     expect(source).toContain('export const SemesterDropdown');

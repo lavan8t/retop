@@ -405,7 +405,7 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
       }
       if (style) return;
       style = document.createElement('style');
-      style.textContent = `.outline{display:none!important}.base{border:1px solid var(--md-sys-color-outline,var(--border-dim))!important;border-radius:999px!important}.base:focus-within{border-color:var(--md-sys-color-primary,var(--accent-base))!important}`;
+      style.textContent = `.outline{display:none!important}.base{border:1px solid var(--md-sys-color-outline,var(--border-dim))!important;border-radius:16px!important}.base:focus-within{border-color:var(--md-sys-color-primary,var(--accent-base))!important}`;
       sr.appendChild(style);
     };
     attach();
@@ -706,8 +706,8 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
           className="w-full"
           style={
             {
-              '--m3e-form-field-container-shape': '999px',
-              '--m3e-outlined-form-field-container-shape': '999px',
+              '--m3e-form-field-container-shape': '16px',
+              '--m3e-outlined-form-field-container-shape': '16px',
             } as React.CSSProperties
           }
         >

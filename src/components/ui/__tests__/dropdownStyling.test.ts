@@ -16,13 +16,19 @@ describe('semester dropdown styling', () => {
     expect(source).not.toContain("'--m3e-form-field-line-height': '20px'");
   });
 
-  it('uses the outlined form-field pill shape token', () => {
+  it('uses one consistent 16px radius on every field segment', () => {
     expect(source).toContain(
-      "'--m3e-outlined-form-field-container-shape': '9999px'",
+      "'--m3e-outlined-form-field-container-shape': '16px'",
     );
+    expect(source).toContain("'--m3e-select-container-shape': '16px'");
     // Filled-variant token does not style the default outlined field.
     expect(source).not.toContain("'--m3e-form-field-container-shape'");
-    expect(source).toContain("'--m3e-select-container-shape': '9999px'");
+    expect(source).not.toMatch(/'9(?:99|999)px'/);
+  });
+
+  it('does not lift a floating label out of the top bar', () => {
+    expect(source).not.toContain('<label slot="label">');
+    expect(source).toContain('aria-label={placeholder}');
   });
 
   it('keeps a small top gap from the top bar', () => {

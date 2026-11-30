@@ -80,7 +80,7 @@ export function Dropdown<T extends string | number = string>({
       style={
         {
           // Outlined is the default variant; its shape token is the one that applies here.
-          '--m3e-outlined-form-field-container-shape': '9999px',
+          '--m3e-outlined-form-field-container-shape': '16px',
           '--m3e-form-field-container-color':
             'var(--md-sys-color-surface-container)',
           '--m3e-form-field-outline-color': 'var(--md-sys-color-outline)',
@@ -93,14 +93,14 @@ export function Dropdown<T extends string | number = string>({
         } as React.CSSProperties
       }
     >
-      <label slot="label">{placeholder}</label>
       <M3eSelect
         ref={selectRef}
         disabled={disabled}
+        aria-label={placeholder}
         value={activeId === undefined ? '' : String(activeId)}
         style={
           {
-            '--m3e-select-container-shape': '9999px',
+            '--m3e-select-container-shape': '16px',
             '--m3e-select-icon-size': '16px',
           } as React.CSSProperties
         }

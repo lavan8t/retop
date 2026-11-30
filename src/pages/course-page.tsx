@@ -240,6 +240,11 @@ export const CoursePage = ({
                         ref={courseSelectRef}
                         id="course-selector"
                         aria-label="Courses"
+                        style={
+                          {
+                            '--m3e-select-container-shape': '9999px',
+                          } as React.CSSProperties
+                        }
                         value={selectedOptionId}
                         onChange={(e: any) =>
                           setSelectedOptionId(String(e.target.value))

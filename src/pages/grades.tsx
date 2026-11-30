@@ -180,8 +180,8 @@ export const GradesPage: React.FC<GradesPageProps> = ({
     ...(gradesData?.courses ?? []).map((c) => currentGradeOf(c)),
     ...historySemesters.flatMap((sem) => sem.courses.map((c) => c.grade)),
   ];
-  const allGradesUnpublished =
-    gradeRows.length > 0 && gradeRows.every((g) => !g || g.trim() === '-');
+  const hasUnpublishedGrades =
+    gradeRows.length > 0 && gradeRows.some((g) => !g || g.trim() === '-');
 
   const publishedCgpa = historyData?.cgpa?.cgpa ?? '';
   const hasPublishedCgpa =
@@ -437,7 +437,7 @@ export const GradesPage: React.FC<GradesPageProps> = ({
 
                 {view === 'history' ? (
                   <div className="flex flex-col gap-2">
-                    {allGradesUnpublished && (
+                    {hasUnpublishedGrades && (
                       <p
                         role="status"
                         className="rounded-2xl bg-(--md-sys-color-surface-container) px-4 py-3 text-xs text-(--md-sys-color-on-surface-variant)"

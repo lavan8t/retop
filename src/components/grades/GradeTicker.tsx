@@ -59,7 +59,7 @@ export const GradeTicker: React.FC<GradeTickerProps> = ({
     ) {
       e.preventDefault();
       handlePrev();
-    } else if (e.key === 'Backspace' || e.key === 'Delete') {
+    } else if (e.key === 'Delete') {
       e.preventDefault();
       onChange('-');
     } else if (e.key === ' ' || e.key === 'Enter') {

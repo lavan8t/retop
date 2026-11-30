@@ -779,6 +779,8 @@ export const DashboardApp = () => {
 
       if (e.key === 'Backspace') {
         if (isOmniboxOpenRef.current) return;
+        // A focused control owns this key: navigating back must not also edit it.
+        if (isControlActivationEvent(e)) return;
         const currentV = useAppStore.getState().currentView;
         if (currentV !== 'dashboard') {
           e.preventDefault();

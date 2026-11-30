@@ -1,6 +1,7 @@
 import {
   setCachedData,
   getCachedDataWithTimestamp,
+  removeCacheKey,
   scopedCacheKey,
 } from './cache';
 import { useAppStore } from '../store/appStore';
@@ -552,11 +553,13 @@ export class VTOPNetwork {
               setCachedData(userScopedKey, forCache(parsed));
               return parsed;
             } catch (err) {
+              // Raw HTML is not a valid parsed value: cache it and reads would
+              // keep retrying the broken parser for days.
               console.warn(
                 `[retop] Parsing before cache failed for ${key}:`,
                 err,
               );
-              if (!isProfileKey) setCachedData(userScopedKey, data);
+              throw err;
             }
           } else {
             setCachedData(userScopedKey, forCache(data));
@@ -612,7 +615,13 @@ export class VTOPNetwork {
         try {
           resolvedData = parser(resolvedData);
           setCachedData(userScopedKey, forCache(resolvedData));
-        } catch {}
+        } catch (err) {
+          // A previously poisoned (or now incompatible) entry must not be
+          // served as raw HTML or left to fail again on the next read.
+          console.warn(`[retop] Cached parse failed for ${key}:`, err);
+          await removeCacheKey(userScopedKey);
+          throw err;
+        }
       }
 
       if (isOffline) {

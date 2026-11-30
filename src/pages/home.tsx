@@ -344,7 +344,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="hidden lg:flex flex-col items-center px-2 w-full relative z-95 pointer-events-auto">
           <div className="flex flex-col items-center w-full">
             {/* Desktop Header: Unchanged */}
-            <div className="flex justify-between w-full items-center px-1">
+            <div className="flex flex-wrap justify-between w-full items-center gap-y-1 px-1">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -354,7 +354,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     category: 'Academics',
                   });
                 }}
-                className="text-base md:text-lg font-bold text-(--text-main) hover:text-(--accent-hover) cursor-pointer transition-colors text-left flex justify-start focus:outline-none"
+                className="text-base md:text-lg font-bold text-(--text-main) hover:text-(--accent-hover) cursor-pointer transition-colors text-left flex justify-start shrink-0 whitespace-nowrap focus:outline-none"
               >
                 {monthDisplay.text}
               </button>

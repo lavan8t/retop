@@ -24,21 +24,24 @@ interface DropdownProps<T extends string | number = string> {
 }
 
 /**
- * M3E upgrades in the page's main world, so React's isolated world only sees
- * light-DOM attributes. The chosen option's `value` attribute is the reliable
- * source; the property reads are a fallback for an upgraded/test DOM.
+ * At `change` time the event target already holds the new value while light
+ * DOM's `selected` attribute still marks the old option. In the earlier
+ * cross-world case the target property is absent, so fall back to the
+ * attribute.
  */
 export function readNativeSelectValue(
   host: Element | null | undefined,
   target?: Element | null,
 ): string | undefined {
+  const live = (target as any)?.value;
+  if (typeof live === 'string' && live !== 'undefined') return live;
+
   const fromAttribute = host
     ?.querySelector('m3e-option[selected], option:checked')
     ?.getAttribute('value');
   if (fromAttribute != null) return fromAttribute;
 
-  const raw =
-    (target as any)?.value ?? (host as any)?.value ?? (host as any)?.selected;
+  const raw = (host as any)?.value ?? (host as any)?.selected;
   if (raw == null) return undefined;
   return String(Array.isArray(raw) ? raw[0] : raw);
 }

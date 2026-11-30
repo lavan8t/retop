@@ -43,7 +43,7 @@ export function parseStudentAttendance(
 
     // col[7] is Attendance Percentage
     const percStr = cols[7]?.textContent?.trim().replace('%', '') || '0';
-    const percentage = parseInt(percStr, 10);
+    const percentage = Math.round(parseFloat(percStr)) || 0;
 
     // col[8] is Debar Status (usually "-")
     const debarStatus = cols[8]?.textContent?.trim() || '-';

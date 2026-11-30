@@ -682,8 +682,21 @@ export default function DigitalAssignments({
                 );
               })
             ) : (
-              <div className="p-6 text-center text-xs text-(--text-muted) bg-(--bg-surface)/30 rounded-2xl border border-(--border-dim)/20">
-                No matching courses found.
+              <div className="p-6 text-center text-xs text-(--text-muted) bg-(--bg-surface)/30 rounded-2xl border border-(--border-dim)/20 flex flex-col items-center gap-3">
+                <span>
+                  No courses for this semester. Refresh the list or switch
+                  semesters in the top bar.
+                </span>
+                <button
+                  onClick={() =>
+                    daSelectedSem
+                      ? fetchDACourses(network, daSelectedSem, true)
+                      : fetchDASemesters(network, true)
+                  }
+                  className="px-3 py-1.5 rounded-full border border-(--border-dim)/40 bg-(--bg-main)/40 text-(--text-main) font-bold cursor-pointer"
+                >
+                  Retry
+                </button>
               </div>
             )}
           </div>
@@ -1030,13 +1043,13 @@ export default function DigitalAssignments({
                 )}
               </div>
             </>
-          ) : (
+          ) : filteredCourses.length > 0 ? (
             <EmptyState
               icon={Assignment}
               msg="No course selected"
               subMsg="Select a course from the left menu to view and submit digital assignments."
             />
-          )}
+          ) : null}
         </div>
       </div>
 

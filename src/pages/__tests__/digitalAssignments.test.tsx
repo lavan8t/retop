@@ -149,6 +149,28 @@ describe('digital assignments page presentation', () => {
     expect(html).toContain('--md-sys-color-on-surface-variant');
     expect(html).not.toMatch(/uppercase|\.h-20|\.h-24/);
   });
+
+  it('shows one actionable empty state when the semester has no courses', async () => {
+    const fetchCourses = mock(async (..._args: unknown[]) => {});
+    useDataStore.setState({
+      daCourses: [],
+      daSelectedSem: 'FALL26',
+      fetchDACourses: fetchCourses,
+    });
+    await mount();
+
+    const text = host.textContent || '';
+    expect(text).toContain('No courses for this semester');
+    expect(text).not.toContain('No course selected');
+    expect(text).not.toContain('No matching courses found');
+
+    const retry = Array.from(host.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Retry',
+    );
+    expect(retry).toBeDefined();
+    await click(retry!);
+    expect(fetchCourses).toHaveBeenCalledWith(network, 'FALL26', true);
+  });
 });
 
 describe('digital assignments page interactions are preserved', () => {

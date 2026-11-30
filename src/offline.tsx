@@ -591,6 +591,7 @@ const OfflineApp = () => {
         name,
         profileImgBase64,
         lastActive,
+        campus: rawUser.campus || existing?.campus,
       });
     }
     users = Array.from(cleanUsersMap.values());

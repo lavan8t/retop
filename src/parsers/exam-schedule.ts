@@ -131,15 +131,29 @@ export function parseExamScheduleData(html: string): {
     }
   });
 
-  const table = doc.querySelector('.customTable, table');
-  if (!table) {
+  const tables = Array.from(doc.querySelectorAll('table'));
+  // A selector list would pick the first table in document order, which may
+  // be a layout table rather than the exam table.
+  const examTable =
+    tables.find(
+      (candidate) =>
+        /\b(?:FAT|CAT\d*|Exam)\b/i.test(candidate.textContent || '') ||
+        Array.from(candidate.querySelectorAll('tr')).some((row) => {
+          const cells = row.querySelectorAll('td');
+          return (
+            cells.length >= 10 ||
+            parseInt(cells[0]?.getAttribute('colspan') || '1', 10) >= 10
+          );
+        }),
+    ) || tables[0];
+  if (!examTable) {
     return wrapWithSchemaVersion(
       { groups: validateParsed([], 'examSchedule'), reportingNote },
       'examSchedule',
     );
   }
 
-  const rows = table.querySelectorAll('tr');
+  const rows = examTable.querySelectorAll('tr');
   const groups: ExamGroup[] = [];
   let currentGroup: ExamGroup | null = null;
 

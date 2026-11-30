@@ -331,6 +331,12 @@ const precacheAssets = [
   "./login.css",
   "./manifest.webmanifest",
   ...(distManifest.icons ?? []).map((icon) => icon.src),
+  ...[...new Bun.Glob("*").scanSync(fontsDir)]
+    .sort()
+    .map((file) => `./fonts/${file}`),
+  ...[...new Bun.Glob("*").scanSync(pdfjsDistDir)]
+    .sort()
+    .map((file) => `./pdf.js/${file}`),
 ];
 
 const missingAssets = precacheAssets.filter(

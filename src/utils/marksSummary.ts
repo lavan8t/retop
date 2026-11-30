@@ -78,7 +78,7 @@ export const groupMarksByCourse = (
   courses: CourseMarks[],
 ): MarksCourseGroup[] => {
   const groups = new Map<string, CourseMarks[]>();
-  for (const course of [...(courses || [])].sort((a, b) => {
+  for (const course of (courses || []).toSorted((a, b) => {
     const baseA = marksBaseCode(a.code);
     const baseB = marksBaseCode(b.code);
     if (baseA !== baseB) return baseA < baseB ? -1 : 1;

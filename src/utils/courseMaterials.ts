@@ -86,7 +86,7 @@ export function buildCourseMaterialGroups(
 
   return Array.from(grouped.entries())
     .map(([key, mats]) => {
-      const sorted = [...mats].sort((a, b) => {
+      const sorted = mats.toSorted((a, b) => {
         if (sort === 'module') {
           const modA = a.module ? parseInt(a.module) : 999;
           const modB = b.module ? parseInt(b.module) : 999;

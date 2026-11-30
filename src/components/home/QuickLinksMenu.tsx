@@ -193,7 +193,7 @@ export const QuickLinksMenu: React.FC<QuickLinksMenuProps> = ({
 
   const sortedAttendance = useMemo(() => {
     const activeCourses = matchRegisteredAttendance(attendance, ttCourses);
-    return [...activeCourses].sort((a, b) => {
+    return activeCourses.toSorted((a, b) => {
       const valA = parseFloat(a.attendance) || 0;
       const valB = parseFloat(b.attendance) || 0;
       return valA - valB;

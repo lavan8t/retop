@@ -200,7 +200,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const sortedAttendance = useMemo(() => {
     if (!attendance) return [];
-    return [...attendance].sort((a, b) => {
+    return attendance.toSorted((a, b) => {
       const valA = parseFloat(a.attendance);
       const valB = parseFloat(b.attendance);
       if (isNaN(valA) && isNaN(valB)) return 0;

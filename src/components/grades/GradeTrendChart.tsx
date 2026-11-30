@@ -110,7 +110,7 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
         return startYear >= joinYear;
       });
 
-      const sortedSems = [...candidateSems].sort((a, b) => {
+      const sortedSems = candidateSems.toSorted((a, b) => {
         const pA = extractYearAndTerm(a.label, a.id);
         const pB = extractYearAndTerm(b.label, b.id);
         if (pA.startYear !== pB.startYear) {

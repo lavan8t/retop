@@ -394,8 +394,8 @@ export const buildCalendarDrafts = ({
 export const computeSourceHash = async (
   drafts: CalendarDraft[],
 ): Promise<string> => {
-  const canonical = [...drafts]
-    .sort((a, b) =>
+  const canonical = drafts
+    .toSorted((a, b) =>
       a.vtopEventId < b.vtopEventId
         ? -1
         : a.vtopEventId > b.vtopEventId
@@ -437,7 +437,7 @@ export const planSync = async (
     if (!wanted.has(vtopId))
       ops.push({ kind: 'delete', googleEventId: googleId });
   }
-  for (const draft of [...drafts].sort((a, b) =>
+  for (const draft of drafts.toSorted((a, b) =>
     a.vtopEventId < b.vtopEventId ? -1 : a.vtopEventId > b.vtopEventId ? 1 : 0,
   )) {
     const googleId = idMap[draft.vtopEventId];

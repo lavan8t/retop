@@ -330,7 +330,7 @@ export default function DigitalAssignments({
   const currentAssignments = useMemo(() => {
     if (!activeCourse) return [];
     const list = daAssignments[activeCourse.classId] || [];
-    return [...list].sort((a, b) => {
+    return list.toSorted((a, b) => {
       const aSubmitted = Boolean(a.lastUpdated && a.lastUpdated.trim() !== '');
       const bSubmitted = Boolean(b.lastUpdated && b.lastUpdated.trim() !== '');
       if (aSubmitted !== bSubmitted) return aSubmitted ? 1 : -1;

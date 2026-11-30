@@ -127,8 +127,8 @@ export const LazyCalendarDay = React.memo(
     }
     if (eventFilter === 'all' || eventFilter === 'assignments') {
       if (isToday) {
-        [...assignments]
-          .sort((a: any, b: any) => {
+        assignments
+          .toSorted((a: any, b: any) => {
             const parseDate = (dStr: string) => {
               const d = parseVtopDate(dStr);
               return d ? d.getTime() : NaN;

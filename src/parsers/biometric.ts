@@ -81,7 +81,7 @@ const toMinutes = (time: string): number => {
 };
 
 const sortPunches = (punches: BiometricPunch[]): BiometricPunch[] =>
-  [...punches].sort(
+  punches.toSorted(
     (a, b) =>
       sortableDate(a.punchDate).localeCompare(sortableDate(b.punchDate)) ||
       toMinutes(a.punchTime) - toMinutes(b.punchTime),

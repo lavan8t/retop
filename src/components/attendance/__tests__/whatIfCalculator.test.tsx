@@ -9,7 +9,7 @@ import type { DetailedAttendanceCourse } from '../../../types/vtop';
 
 const course = (
   attended: number,
-  total: number,
+  total: number | null | undefined,
 ): DetailedAttendanceCourse => ({
   slNo: '1',
   courseCode: 'CSE101',
@@ -19,8 +19,8 @@ const course = (
   classDetail: 'A1',
   faculty: 'F',
   attended,
-  total,
-  percentage: total > 0 ? (attended / total) * 100 : 0,
+  total: total as number,
+  percentage: total && total > 0 ? (attended / total) * 100 : 0,
   debarStatus: '-',
   semesterSubId: 'S1',
   courseId: 'C1',
@@ -69,6 +69,18 @@ describe('what-if forecast advice', () => {
     expect(text).toContain('No classes conducted yet');
     expect(text).not.toContain('0 / 0 classes');
     expect(text).not.toContain('Can skip');
+  });
+
+  it('treats a missing or null total as no classes', async () => {
+    for (const total of [undefined, null]) {
+      await mount(course(0, total));
+      const text = host.textContent || '';
+      expect(text).toContain('No classes conducted yet');
+      expect(text).not.toContain('0 / 0 classes');
+      expect(text).not.toContain('Can skip');
+      await act(async () => root!.unmount());
+      root = undefined;
+    }
   });
 
   it('still shows forecast advice when classes exist', async () => {

@@ -86,14 +86,15 @@ export const WhatIfCalculator = ({
 
   const weight = isLabCourse(course) ? 2 : 1;
   const remainingClasses = forecast?.futureScheduledClasses ?? 20;
+  const total = course.total || 0;
   const projection = projectAttendance({
     attended: course.attended || 0,
-    conducted: course.total || 0,
+    conducted: total,
     attend: attendCount,
     bunk: bunkCount,
     weight,
   });
-  const noClasses = course.total <= 0;
+  const noClasses = total <= 0;
   const tone = noClasses
     ? 'na'
     : attendanceTone(

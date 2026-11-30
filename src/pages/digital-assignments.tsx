@@ -803,6 +803,11 @@ export default function DigitalAssignments({
                           onKeyDown={(e) => {
                             e.stopPropagation();
                             if (
+                              e.nativeEvent.isComposing ||
+                              e.nativeEvent.keyCode === 229
+                            )
+                              return;
+                            if (
                               e.key === 'Enter' &&
                               otpState.otpVal.length >= 4 &&
                               !isUploading

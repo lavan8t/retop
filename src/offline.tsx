@@ -319,6 +319,7 @@ const StarPinInput: React.FC<StarPinInputProps> = ({
         onChange(value.slice(0, -1));
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        if (e.isComposing || e.keyCode === 229) return;
         if (value.length >= 4 && onSubmit) {
           onSubmit(value);
         }

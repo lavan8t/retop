@@ -133,44 +133,61 @@ const ListRows = ({ items, large }: { items: RowItem[]; large?: boolean }) =>
     />
   ));
 
-const ProctorCard = ({
+export const ProctorCard = ({
   data,
   shape,
 }: {
   data: StudentProfile['proctor'];
   shape: string;
-}) => (
-  <div
-    className={`flex min-h-27 items-center gap-3.5 bg-(--bg-surface) px-3.5 py-3 ${shape}`}
-  >
-    {isValid(data.photoUrl) ? (
-      <img
-        src={data.photoUrl}
-        alt={data.name || 'Proctor photo'}
-        className="h-14 w-14 shrink-0 rounded-full bg-(--bg-surface) px-0.5 object-cover object-top"
-      />
-    ) : (
-      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-(--bg-highlight)">
-        <Person className="h-7 w-7 text-(--accent-base)" />
-      </div>
-    )}
-    <div className="min-w-0 flex-1">
-      <div className="break-words text-base font-bold leading-[22px] text-(--text-main)">
-        {isValid(data.name) ? data.name : 'Proctor'}
-      </div>
-      {isValid(data.designation) && (
-        <div className="mt-0.5 break-words text-xs font-medium leading-4 text-(--text-muted)">
-          {data.designation}
+}) => {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const initials = (data.name || '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+
+  return (
+    <div
+      className={`flex min-h-27 items-center gap-3.5 bg-(--bg-surface) px-3.5 py-3 ${shape}`}
+    >
+      {isValid(data.photoUrl) && !photoFailed ? (
+        <img
+          src={data.photoUrl}
+          alt={data.name || 'Proctor photo'}
+          className="h-14 w-14 shrink-0 rounded-full bg-(--bg-surface) px-0.5 object-cover object-top"
+          onError={() => setPhotoFailed(true)}
+        />
+      ) : (
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-(--bg-highlight)">
+          {initials ? (
+            <span className="text-sm font-bold text-(--accent-base)">
+              {initials}
+            </span>
+          ) : (
+            <Person className="h-7 w-7 text-(--accent-base)" />
+          )}
         </div>
       )}
-      {(isValid(data.school) || isValid(data.dept)) && (
-        <div className="mt-[3px] whitespace-pre-line break-words text-[13px] leading-4 text-(--text-muted) opacity-85">
-          {[data.school, data.dept].filter(isValid).join('\n')}
+      <div className="min-w-0 flex-1">
+        <div className="break-words text-base font-bold leading-[22px] text-(--text-main)">
+          {isValid(data.name) ? data.name : 'Proctor'}
         </div>
-      )}
+        {isValid(data.designation) && (
+          <div className="mt-0.5 break-words text-xs font-medium leading-4 text-(--text-muted)">
+            {data.designation}
+          </div>
+        )}
+        {(isValid(data.school) || isValid(data.dept)) && (
+          <div className="mt-[3px] whitespace-pre-line break-words text-[13px] leading-4 text-(--text-muted) opacity-85">
+            {[data.school, data.dept].filter(isValid).join('\n')}
+          </div>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const AddressRow = ({
   title,

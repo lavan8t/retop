@@ -1,4 +1,3 @@
-import { getExtUrl } from './utils/url';
 import { entries as idbEntries, set as idbSet } from 'idb-keyval';
 import { type PlannedDownload } from './utils/courseDownloads';
 import {
@@ -247,34 +246,6 @@ const openOfflineHandler: MessageHandler = (
   return true;
 };
 
-const fetchBarcodeHandler: MessageHandler = (
-  message,
-  _sender,
-  sendResponse,
-) => {
-  // The digital ID card renders its barcode from the TEC-IT service. The page
-  // origin cannot reach it, so the request goes through the worker, which
-  // holds the host permission.
-  const url = String(message.url || '');
-  if (!url.startsWith('https://barcode.tec-it.com/')) {
-    sendResponse({ error: 'not allowed' });
-    return true;
-  }
-  fetch(url)
-    .then(async (res) => {
-      if (!res.ok) throw new Error(`barcode ${res.status}`);
-      const buffer = await res.arrayBuffer();
-      const bytes = new Uint8Array(buffer);
-      let binary = '';
-      for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      sendResponse({ base64: btoa(binary) });
-    })
-    .catch((err) => sendResponse({ error: String(err) }));
-  return true;
-};
-
 const googleCalendarStatusHandler: MessageHandler = (
   _message,
   _sender,
@@ -477,30 +448,6 @@ const injectM3eHandler: MessageHandler = (_message, sender, sendResponse) => {
   return true;
 };
 
-const getStorageHandler: MessageHandler = (message, _sender, sendResponse) => {
-  const keys = message.keys;
-  if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-    chrome.storage.local.get(keys || null, (items) => {
-      sendResponse({ success: true, data: items || {} });
-    });
-  } else {
-    sendResponse({ success: false, data: {} });
-  }
-  return true;
-};
-
-const setStorageHandler: MessageHandler = (message, _sender, sendResponse) => {
-  const data = message.data;
-  if (data && typeof chrome !== 'undefined' && chrome.storage?.local) {
-    chrome.storage.local.set(data, () => {
-      sendResponse({ success: true });
-    });
-  } else {
-    sendResponse({ success: false });
-  }
-  return true;
-};
-
 // Thin dispatch adapter: each action group registers its handler once.
 // Downloads are the first focused module; the remaining one-off actions keep
 // their original payloads and behaviour.
@@ -515,14 +462,11 @@ register(['IS_DISABLED'], isDisabledHandler);
 register(['CLEAR_DISABLED'], clearDisabledHandler);
 register(['OPEN_DISABLE'], openDisableHandler);
 register(['OPEN_OFFLINE'], openOfflineHandler);
-register(['FETCH_BARCODE'], fetchBarcodeHandler);
 register(['GOOGLE_CALENDAR_STATUS'], googleCalendarStatusHandler);
 register(['GOOGLE_CALENDAR_CONNECT'], googleCalendarConnectHandler);
 register(['GOOGLE_CALENDAR_SYNC'], googleCalendarSyncHandler);
 register(['PORTAL_SCRAPED_DATA'], portalScrapedDataHandler);
 register(['GET_ALL_SYNC_DATA'], getAllSyncDataHandler);
-register(['GET_STORAGE'], getStorageHandler);
-register(['SET_STORAGE'], setStorageHandler);
 register(['INJECT_M3E'], injectM3eHandler);
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

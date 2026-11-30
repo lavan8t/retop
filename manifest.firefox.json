@@ -25,7 +25,6 @@
     "https://vtopcc.vit.ac.in/*",
     "https://vtop.vitap.ac.in/*",
     "https://getretop.web.app/*",
-    "https://barcode.tec-it.com/*",
     "https://www.googleapis.com/*"
   ],
   "content_scripts": [

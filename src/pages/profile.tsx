@@ -61,12 +61,14 @@ const Section = ({
   title: string;
   children: React.ReactNode;
 }) => (
-  <>
+  <section className="flex h-full flex-col">
     <h2 className="pb-1.5 pl-1.5 text-sm font-bold tracking-[0.2px] text-(--accent-base)">
       {title}
     </h2>
-    <div className="flex flex-col gap-0.5">{children}</div>
-  </>
+    <div className="flex flex-1 flex-col gap-0.5 [&>*:last-child]:flex-1">
+      {children}
+    </div>
+  </section>
 );
 
 const SkeletonSection = ({ title, rows }: { title: string; rows: number }) => (
@@ -884,7 +886,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
             )}
           </div>
         </div>
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
           <div className="min-w-0">
             {academicItems.length > 0 && (
               <Section title="Academic Information">

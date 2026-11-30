@@ -56,7 +56,10 @@ export const createTimetableSlice: StateCreator<
     },
 
     loadTimetable: async (network, csrf, authId, semId, forceFetch = false) => {
-      set({ ttLoading: true, ttSelectedSem: semId });
+      // Every load is a semester choice (user pick or continuity default), so
+      // persist it; otherwise the next sync restores a stale remembered value.
+      get().setTtSelectedSem(semId);
+      set({ ttLoading: true });
       try {
         const cacheKey = `tt_${semId}`;
         console.log(

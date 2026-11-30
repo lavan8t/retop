@@ -3,6 +3,7 @@ import {
   CalendarEvent,
   CalendarMonthPreview,
 } from '../types/vtop';
+import { parseVtopDate } from './formatting';
 import { CAMPUS_SLOTS, CAMPUS_SLOT_TIMINGS, DAYS } from './timetable-slots';
 import { ExamGroup } from '../parsers/exam-schedule';
 
@@ -465,8 +466,8 @@ export function generateICalFile(options: ICalExportOptions): string {
     for (const group of examGroups) {
       for (const entry of group.entries) {
         if (!entry.examDate) continue;
-        const dObj = new Date(entry.examDate);
-        if (isNaN(dObj.getTime())) continue;
+        const dObj = parseVtopDate(entry.examDate);
+        if (!dObj || isNaN(dObj.getTime())) continue;
 
         let startTimeHour = 9;
         let startTimeMin = 0;

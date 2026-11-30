@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'bun:test';
+import { parseCalendarDays } from '../calendar';
+
+const GRID = `
+  <table class="calendar-table"><tbody>
+    <tr><td><span>2</span> No instructional day (Rain)</td></tr>
+    <tr><td><span>3</span> Non-Instructional Day</td></tr>
+    <tr><td><span>4</span> Instructional day</td></tr>
+  </tbody></table>`;
+
+describe('parseCalendarDays instructional flag', () => {
+  it('does not mark negated instructional days as instructional', () => {
+    const days = parseCalendarDays(GRID, 'JUL 2026');
+    expect(days.map((d) => d.isInstructional)).toEqual([false, false, true]);
+  });
+});

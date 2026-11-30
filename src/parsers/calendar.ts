@@ -133,7 +133,10 @@ export function parseCalendarDays(
     // Status heuristics based on standard VTOP nomenclature
     const isHoliday =
       lowerInfo.includes('holiday') || lowerInfo.includes('sunday');
-    const isInstructional = lowerInfo.includes('instructional');
+    // "No instructional day" / "Non-Instructional Day" are not instructional.
+    const isInstructional =
+      lowerInfo.includes('instructional') &&
+      !/\b(?:no|non)[\s-]*instructional/i.test(info);
     const isExam =
       lowerInfo.includes('exam') ||
       lowerInfo.includes('fat') ||

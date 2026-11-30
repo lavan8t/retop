@@ -615,9 +615,16 @@ const OfflineApp = () => {
     if (users.length === 0) {
       finishLoading(() => setStep('NO_CACHE'));
     } else {
-      const activeRegNo =
-        (res.retop_active_user as string) || lastAuthId || users[0].regNo;
-      const targetUser = users.find((u) => u.regNo === activeRegNo) || users[0];
+      // Backup imports persist the active user in lowercase while cached users
+      // keep the original case; match case-insensitively or the wrong student
+      // is selected and then persisted as active.
+      const activeRegNo = (
+        (res.retop_active_user as string) ||
+        lastAuthId ||
+        users[0].regNo
+      ).toUpperCase();
+      const targetUser =
+        users.find((u) => u.regNo.toUpperCase() === activeRegNo) || users[0];
 
       let isUnlocked = false;
       try {

@@ -43,7 +43,7 @@ export const AttendanceRow = React.memo(
           className="shrink-0 flex items-center gap-3 text-(--text-muted)"
         >
           {course.type && (
-            <span className="w-5 text-center text-[10px] font-medium">
+            <span className="w-5 text-center text-[11px] font-medium">
               {course.type}
             </span>
           )}

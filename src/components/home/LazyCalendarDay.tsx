@@ -242,7 +242,7 @@ export const LazyCalendarDay = React.memo(
             {d.getDate()}
           </div>
           <div
-            className={`text-[8px] sm:text-[9px] font-expanded font-medium uppercase mt-0.5 ${
+            className={`text-[11px] sm:text-[12px] font-expanded font-medium uppercase mt-0.5 ${
               isToday ? 'text-(--md-sys-color-tertiary)' : 'text-(--text-muted)'
             }`}
           >

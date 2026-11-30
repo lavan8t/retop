@@ -491,7 +491,7 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
                   x={chartData.padLeft - 6}
                   y={y + 3}
                   textAnchor="end"
-                  className="fill-(--md-sys-color-on-surface-variant) text-[9px] opacity-60"
+                  className="fill-(--md-sys-color-on-surface-variant) text-[11px] opacity-60"
                 >
                   {gridVal}
                 </text>
@@ -655,7 +655,7 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
                   x={pt.x}
                   y={chartData.height - 8}
                   textAnchor="middle"
-                  className={`text-[9.5px] ${
+                  className={`text-[11px] ${
                     isSelected
                       ? 'fill-(--md-sys-color-primary) font-bold'
                       : isHovered

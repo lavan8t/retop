@@ -216,19 +216,22 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const path = e.composedPath ? e.composedPath() : [e.target as Node];
+      // Check the whole composed path: at document level a mousedown inside the
+      // top bar's shadow root is retargeted to the host, hiding the real button.
+      const onTrigger = path.some(
+        (node) =>
+          node instanceof Element &&
+          typeof node.closest === 'function' &&
+          !!node.closest(
+            '#topbar-profile-btn, [data-profile-trigger], [aria-label="Toggle profile menu"]',
+          ),
+      );
       if (
         menuRef.current &&
         !menuRef.current.contains(e.target as Node) &&
-        !path.includes(menuRef.current)
+        !path.includes(menuRef.current) &&
+        !onTrigger
       ) {
-        const target = e.target as HTMLElement | null;
-        if (
-          target &&
-          typeof target.closest === 'function' &&
-          target.closest('#topbar-profile-btn, [data-profile-trigger]')
-        ) {
-          return;
-        }
         onClose();
       }
     };

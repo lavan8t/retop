@@ -15,9 +15,18 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: "1.4.3", cache: true }
       - run: bun install --frozen-lockfile
+      - name: Assert tag matches manifest version
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version manifest.json)"
       - run: bun run build:prod --archive=zip
+      - run: bun run build.ts --prod --archive=xpi
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: retop-release-${{ github.ref_name }}
-          path: retop-v*.zip
+          path: |
+            retop-v*.zip
+            retop-v*.xpi
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" retop-v*.zip retop-v*.xpi --generate-notes

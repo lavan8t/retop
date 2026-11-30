@@ -63,9 +63,13 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
       const html = await network.getDASemesters(force);
       const sems = typeof html === 'string' ? parseDASemesters(html) : html;
       set({ daSemesters: sems });
-      if (sems.length > 0 && !get().daSelectedSem) {
-        set({ daSelectedSem: sems[0].id });
-        get().fetchDACourses(network, sems[0].id, force);
+      if (sems.length > 0) {
+        const remembered = get().daSelectedSem;
+        if (!remembered || !sems.some((sem) => sem.id === remembered)) {
+          // A remembered id from a past VTOP term has no courses to fetch.
+          get().setDaSelectedSem(sems[0].id);
+          get().fetchDACourses(network, sems[0].id, force);
+        }
       }
     } catch (e: any) {
       if (e.message !== 'OFFLINE_CACHE_MISS') {

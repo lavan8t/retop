@@ -7,10 +7,10 @@ import {
   selectPwaSyncData,
 } from './utils/pwaSyncAllowlist';
 import {
+  gcalHashKey,
+  gcalIdMapKey,
   GCAL_ACCOUNT_KEY,
   GCAL_ENABLED_KEY,
-  GCAL_HASH_KEY,
-  GCAL_ID_MAP_KEY,
   GOOGLE_CALENDAR_SCOPE,
   syncDraftsToGoogleCalendar,
 } from './utils/google-calendar';
@@ -349,9 +349,13 @@ const googleCalendarSyncHandler: MessageHandler = (
   (async () => {
     try {
       const token = await getGoogleAccessToken(false);
+      const regNo = String(message.regNo || '').trim().toUpperCase();
+      if (!regNo) throw new Error('Sign in to VTOP first.');
+      const idMapKey = gcalIdMapKey(regNo);
+      const hashKey = gcalHashKey(regNo);
       const stored = await gcalStorageGet([
-        GCAL_ID_MAP_KEY,
-        GCAL_HASH_KEY,
+        idMapKey,
+        hashKey,
         GCAL_ACCOUNT_KEY,
         GCAL_ENABLED_KEY,
       ]);
@@ -362,12 +366,12 @@ const googleCalendarSyncHandler: MessageHandler = (
       const result = await syncDraftsToGoogleCalendar({
         token,
         drafts,
-        idMap: stored[GCAL_ID_MAP_KEY] || {},
-        storedHash: String(stored[GCAL_HASH_KEY] || ''),
+        idMap: stored[idMapKey] || {},
+        storedHash: String(stored[hashKey] || ''),
       });
       await gcalStorageSet({
-        [GCAL_ID_MAP_KEY]: result.idMap,
-        [GCAL_HASH_KEY]: result.sourceHash,
+        [idMapKey]: result.idMap,
+        [hashKey]: result.sourceHash,
       });
       sendResponse({ success: true, ...result });
     } catch (err: any) {

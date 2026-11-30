@@ -1,11 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
+  gcalHashKey,
+  gcalIdMapKey,
   GCAL_ACCOUNT_KEY,
   GCAL_ENABLED_KEY,
-  GCAL_HASH_KEY,
-  GCAL_ID_MAP_KEY,
   type CalendarDraft,
 } from '../google-calendar';
+
+const TEST_REG = '21BCE0001';
 
 /**
  * End-to-end check of the Calendar sync: the real background worker drives the
@@ -178,6 +182,7 @@ describe('background worker Google Calendar sync', () => {
     tokenCalls.length = 0;
     const blocked = await sendMessage(listeners, {
       action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: TEST_REG,
       drafts: [draft('a')],
     });
     expect(blocked.success).toBe(false);
@@ -223,6 +228,7 @@ describe('background worker Google Calendar sync', () => {
     calls = [];
     const res = await sendMessage(listeners, {
       action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: TEST_REG,
       drafts: [draft('a'), draft('b')],
     });
 
@@ -247,14 +253,15 @@ describe('background worker Google Calendar sync', () => {
     });
     expect(insert?.body.reminders).toBeUndefined();
     expect(insert?.body.extendedProperties).toBeUndefined();
-    expect(Object.keys(store[GCAL_ID_MAP_KEY])).toHaveLength(2);
-    expect(store[GCAL_HASH_KEY]).toMatch(/^[a-f0-9]{64}$/);
+    expect(Object.keys(store[gcalIdMapKey(TEST_REG)])).toHaveLength(2);
+    expect(store[gcalHashKey(TEST_REG)]).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('skips a repeated sync with an unchanged source hash', async () => {
     calls = [];
     const res = await sendMessage(listeners, {
       action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: TEST_REG,
       drafts: [draft('a'), draft('b')],
     });
     expect(res.success).toBe(true);
@@ -267,16 +274,17 @@ describe('background worker Google Calendar sync', () => {
 
   it('patches changed events and deletes stale ones without duplicating', async () => {
     calls = [];
-    const knownId = Object.values(store[GCAL_ID_MAP_KEY])[0] as string;
+    const knownId = Object.values(store[gcalIdMapKey(TEST_REG)])[0] as string;
     const res = await sendMessage(listeners, {
       action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: TEST_REG,
       drafts: [draft('a', 'Renamed class')],
     });
 
     expect(res.success).toBe(true);
     expect(res.updated).toBe(1);
     expect(res.removed).toBe(1);
-    expect(Object.keys(store[GCAL_ID_MAP_KEY])).toHaveLength(1);
+    expect(Object.keys(store[gcalIdMapKey(TEST_REG)])).toHaveLength(1);
 
     const patch = calls.find((c) => c.method === 'PATCH');
     expect(patch?.path).toContain(knownId);
@@ -292,6 +300,7 @@ describe('background worker Google Calendar sync', () => {
     };
     const res = await sendMessage(listeners, {
       action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: TEST_REG,
       drafts: [draft('a')],
     });
     expect(res.success).toBe(false);
@@ -299,5 +308,61 @@ describe('background worker Google Calendar sync', () => {
     chromeStub.manifest = {
       oauth2: { client_id: '123.apps.googleusercontent.com' },
     };
+  });
+
+  it('scopes the event map and hash per VTOP account', async () => {
+    const otherReg = '21BCE9999';
+    for (const key of Object.keys(store)) delete store[key];
+    await sendMessage(listeners, { action: 'GOOGLE_CALENDAR_CONNECT' });
+
+    calls = [];
+    const first = await sendMessage(listeners, {
+      action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: '21bce0001',
+      drafts: [draft('a'), draft('b')],
+    });
+    expect(first.success).toBe(true);
+    const mapA = { ...store[gcalIdMapKey(TEST_REG)] };
+    const hashA = store[gcalHashKey(TEST_REG)];
+    const idsA = new Set(Object.values(mapA) as string[]);
+
+    const second = await sendMessage(listeners, {
+      action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: otherReg,
+      drafts: [draft('c'), draft('d')],
+    });
+    expect(second.success).toBe(true);
+    expect(second.created).toBe(2);
+    expect(second.removed).toBe(0);
+    expect(store[gcalIdMapKey(TEST_REG)]).toEqual(mapA);
+    expect(store[gcalHashKey(TEST_REG)]).toBe(hashA);
+    expect(
+      Object.values(store[gcalIdMapKey(otherReg)]).every(
+        (id) => !idsA.has(id as string),
+      ),
+    ).toBe(true);
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0);
+
+    calls = [];
+    const repeat = await sendMessage(listeners, {
+      action: 'GOOGLE_CALENDAR_SYNC',
+      regNo: TEST_REG,
+      drafts: [draft('a'), draft('b')],
+    });
+    expect(repeat.changed).toBe(false);
+    expect(calls).toHaveLength(0);
+
+    const noReg = await sendMessage(listeners, {
+      action: 'GOOGLE_CALENDAR_SYNC',
+      drafts: [draft('a')],
+    });
+    expect(noReg.success).toBe(false);
+    expect(noReg.error).toContain('VTOP');
+
+    const settings = readFileSync(
+      resolve(import.meta.dir, '../../pages/settings.tsx'),
+      'utf-8',
+    );
+    expect(settings).toContain('regNo: currentRegNo');
   });
 });

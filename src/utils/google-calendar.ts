@@ -24,8 +24,12 @@ export const MAX_EVENTS_PER_SYNC = 250;
 
 // Storage keys are namespaced: the Android app owns its own id map on-device,
 // and this map must never patch or delete events that the app created.
-export const GCAL_ID_MAP_KEY = 'ext_google_calendar_event_ids';
-export const GCAL_HASH_KEY = 'ext_google_calendar_source_hash';
+// Each VTOP account gets its own map/hash so a second account's sync cannot
+// delete or overwrite events created for the first one on the same calendar.
+export const gcalIdMapKey = (regNo: string): string =>
+  `ext_google_calendar_event_ids_${regNo}`;
+export const gcalHashKey = (regNo: string): string =>
+  `ext_google_calendar_source_hash_${regNo}`;
 export const GCAL_ENABLED_KEY = 'ext_google_calendar_sync_enabled';
 export const GCAL_ACCOUNT_KEY = 'ext_google_calendar_account';
 

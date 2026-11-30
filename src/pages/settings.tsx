@@ -141,6 +141,7 @@ export function SettingsPage({ settings, updateSetting }: SettingsPageProps) {
       });
       const res: any = await chrome.runtime.sendMessage({
         action: 'GOOGLE_CALENDAR_SYNC',
+        regNo: currentRegNo,
         drafts,
       });
 

@@ -85,7 +85,11 @@ export const getParserForKey = (
     key === 'grades_semester_list'
   )
     return parseGradesSemesters;
-  if (key === 'grade_history_data' || key === 'student_grade_history')
+  if (
+    key === 'grade_history_data' ||
+    key === 'grade_history_data_v2' ||
+    key === 'student_grade_history'
+  )
     return parseGradeHistory;
   if (key === 'curriculum_dashboard' || key === 'curriculum')
     return parseCurriculumDashboard;
@@ -1023,7 +1027,8 @@ export class VTOPNetwork {
   }
 
   async getStudentGradeHistory(): Promise<string> {
-    const cacheKey = 'grade_history_data';
+    // New key so the previously cached (CGPA-less) parse stops being served.
+    const cacheKey = 'grade_history_data_v2';
 
     return this.fetchWithCache(cacheKey, async () => {
       const url = 'examinations/examGradeView/StudentGradeHistory';

@@ -335,13 +335,10 @@ export function parseGradeHistory(
 
   // 6. CGPA Details
   // table inside <div class="box-header"> -> CGPA Details
-  const cgpaHeader = doc.evaluate(
-    "//h3[contains(text(), 'CGPA Details')]",
-    doc,
-    null,
-    XPathResult.FIRST_ORDERED_NODE_TYPE,
-    null,
-  ).singleNodeValue;
+  // VTOP wraps the words across a newline, so XPath text() never matches.
+  const cgpaHeader = Array.from(doc.querySelectorAll('h3')).find((h) =>
+    h.textContent?.replace(/\s+/g, ' ').trim().includes('CGPA Details'),
+  );
   if (cgpaHeader) {
     const table =
       cgpaHeader.parentElement?.nextElementSibling?.querySelector('table');

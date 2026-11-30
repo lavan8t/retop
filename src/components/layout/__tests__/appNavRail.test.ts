@@ -78,6 +78,38 @@ describe('M3E nav source contract', () => {
     expect(css).toContain('--m3e-nav-item-spacing: 0px');
   });
 
+  test('short viewports compact the rail so all destinations fit without scrolling', () => {
+    const source = read('src/components/layout/AppNavRail.tsx');
+    const css = read('src/input.css');
+    // Inline tokens would beat any media query, so spacing is set in CSS.
+    for (const token of [
+      '--m3e-nav-rail-top-space',
+      '--m3e-nav-rail-button-item-space',
+      '--m3e-nav-rail-expanded-item-height',
+    ]) {
+      expect(source).not.toContain(`'${token}'`);
+      expect(css).toContain(token);
+    }
+    expect(source).toContain('style={navColorTokens}');
+    expect(source).toContain("'--m3e-nav-bar-container-color'");
+
+    expect(css).toContain('@media (max-height: 700px)');
+    const height = Number(
+      css
+        .match(/--m3e-nav-rail-expanded-item-height: (\d+)px/g)
+        ?.at(-1)
+        ?.match(/\d+/)?.[0],
+    );
+    const itemSpace = Number(
+      css.match(/--m3e-nav-rail-button-item-space: (\d+)px/g)?.at(-1)?.match(/\d+/)?.[0],
+    );
+    const topSpace = Number(
+      css.match(/--m3e-nav-rail-top-space: (\d+)px/g)?.at(-1)?.match(/\d+/)?.[0],
+    );
+    // 10 items, ~140px of rail chrome, and 638px of viewport at 150% zoom.
+    expect(140 + 10 * height + 10 * itemSpace + topSpace).toBeLessThan(638);
+  });
+
   test('compact rail centres chrome and icons on the rail centre line', () => {
     const css = read('src/input.css');
     const source = read('src/components/layout/AppNavRail.tsx');

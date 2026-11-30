@@ -824,6 +824,23 @@ a:active,
   justify-content: center;
 }
 
+/* Rail spacing is CSS (not an inline style) so short viewports can compact it. */
+#retop-root m3e-nav-rail#app-nav-rail {
+  --m3e-nav-rail-top-space: 4px;
+  --m3e-nav-rail-button-item-space: 2px;
+  --m3e-nav-rail-expanded-item-height: 48px;
+  --m3e-nav-rail-expanded-inline-padding: 8px;
+}
+
+/* Ten destinations plus rail chrome overflow 638px at 150% zoom. */
+@media (max-height: 700px) {
+  #retop-root m3e-nav-rail#app-nav-rail {
+    --m3e-nav-rail-top-space: 0px;
+    --m3e-nav-rail-button-item-space: 1px;
+    --m3e-nav-rail-expanded-item-height: 44px;
+  }
+}
+
 /* --- 3. FONTS --- */
 /* Fixed 500 body weight; card text uses font-medium to match. */
 #retop-root {

@@ -23,7 +23,8 @@ export interface AppNavRailProps {
   onVtop: () => void;
 }
 
-/** M3E tokens bound to Material 3 color roles (see the nav-rail color roles). */
+/** M3E tokens bound to Material 3 color roles (see the nav-rail color roles).
+ *  Spacing tokens live in input.css so short viewports can compact the rail. */
 const navColorTokens = {
   '--m3e-nav-bar-container-color': 'var(--md-sys-color-surface-container)',
   '--m3e-nav-item-active-container-color':
@@ -36,10 +37,6 @@ const navColorTokens = {
     'var(--md-sys-color-on-surface-variant)',
   '--m3e-nav-item-inactive-label-text-color':
     'var(--md-sys-color-on-surface-variant)',
-  '--m3e-nav-rail-top-space': '4px',
-  '--m3e-nav-rail-button-item-space': '2px',
-  '--m3e-nav-rail-expanded-item-height': '48px',
-  '--m3e-nav-rail-expanded-inline-padding': '8px',
 } as React.CSSProperties;
 
 const DestinationItem = ({

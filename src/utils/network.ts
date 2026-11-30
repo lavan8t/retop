@@ -573,7 +573,10 @@ export class VTOPNetwork {
       }
     };
 
-    const cachedInfo = await getCachedDataWithTimestamp<any>(userScopedKey);
+    const cachedInfo = await getCachedDataWithTimestamp<any>(
+      userScopedKey,
+      customExpiryMs,
+    );
 
     if (
       cachedInfo &&

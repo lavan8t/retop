@@ -92,6 +92,7 @@ const removeLegacyGeneric = async (scopedKey: string): Promise<void> => {
 
 export const getCachedDataWithTimestamp = async <T>(
   key: string,
+  ttlMs: number = CACHE_TTL,
 ): Promise<{ data: T; timestamp: number } | null> => {
   try {
     const scope = currentCacheAccount();
@@ -109,7 +110,9 @@ export const getCachedDataWithTimestamp = async <T>(
         stored.data !== undefined
       ) {
         const age = Date.now() - stored.timestamp;
-        if (stored.timestamp > 0 && age > CACHE_TTL) return null;
+        // An infinite TTL (past semesters) must not be capped by the default.
+        if (stored.timestamp > 0 && Number.isFinite(ttlMs) && age > ttlMs)
+          return null;
         return { data: stored.data as T, timestamp: stored.timestamp };
       }
       return { data: stored as T, timestamp: Date.now() };

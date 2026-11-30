@@ -108,7 +108,9 @@ describe('getCaptcha tries the regular CAPTCHA endpoint before reCAPTCHA handoff
     expect(clearCookies).toHaveBeenCalledTimes(1);
     expect(data.captchaImage).toBe(CAPTCHA_URI);
     expect(execute).toHaveBeenCalledTimes(4);
-    expect(execute.mock.calls[3][0].headers.Referer).toBe(`${BASE}/vtop/login`);
+    const captchaHeaders = execute.mock.calls[3][0].headers;
+    expect(captchaHeaders.Referer).toBe(`${BASE}/vtop/open/page`);
+    expect(captchaHeaders.Accept).toContain('image/*');
   });
 
   it('jar: throws only after the endpoint fails on a reCAPTCHA page', async () => {

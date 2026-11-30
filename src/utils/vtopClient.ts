@@ -54,6 +54,27 @@ export function extractCaptchaDataUri(html: string): string | null {
   return match ? match[1] : null;
 }
 
+/**
+ * VTOP's captcha endpoint expects the prelogin Referer and accepts image bytes.
+ * All three handshake paths must send this exact header set (trap 11).
+ */
+function captchaHeaders(baseUrl: string): Record<string, string> {
+  return {
+    Referer: `${baseUrl}/vtop/open/page`,
+    Accept:
+      'text/html,application/xhtml+xml,application/xml;q=0.9,image/*,*/*;q=0.8',
+  };
+}
+
+/** The image is either inlined in HTML or returned as raw image bytes. */
+function captchaImageFrom(resp: VtopResponse): string | null {
+  const inline = extractCaptchaDataUri(resp.body);
+  if (inline) return inline;
+  return resp.isBinaryImage
+    ? `data:${resp.imageMime};base64,${resp.bodyBase64}`
+    : null;
+}
+
 export function isSessionExpiredResponse(html: string): boolean {
   return (
     html.includes('vtop/open/page') ||
@@ -377,26 +398,13 @@ export class VtopClient {
     if (!captchaImage) {
       // The captcha is never inlined in the login HTML — VTOP serves it from this
       // endpoint, which answers with a small HTML fragment wrapping the data URI.
-      // Headers match a real VTOP session (see trap 11): the Referer is the
-      // prelogin page, not the login page.
       const captchaResp = await transport.execute({
         url: `${baseUrl}/vtop/get/new/captcha`,
         method: 'GET',
-        headers: {
-          Referer: `${baseUrl}/vtop/open/page`,
-          Accept:
-            'text/html,application/xhtml+xml,application/xml;q=0.9,image/*,*/*;q=0.8',
-        },
+        headers: captchaHeaders(baseUrl),
       });
 
-      captchaImage = extractCaptchaDataUri(captchaResp.body);
-
-      // VTOP serves the CAPTCHA either inline in the login HTML or as raw image
-      // bytes with an image/* Content-Type. The latter has to be encoded here or
-      // the form renders with no image at all.
-      if (!captchaImage && captchaResp.isBinaryImage) {
-        captchaImage = `data:${captchaResp.imageMime};base64,${captchaResp.bodyBase64}`;
-      }
+      captchaImage = captchaImageFrom(captchaResp);
 
       const fallbackCsrf = extractCSRFToken(captchaResp.body);
       if (fallbackCsrf) loginCsrf = fallbackCsrf;
@@ -531,14 +539,11 @@ export class VtopClient {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
           Cookie: cookieStr,
-          Referer: `${baseUrl}/vtop/login`,
+          ...captchaHeaders(baseUrl),
         },
       });
 
-      const fallbackMatch = captchaResp.body.match(
-        /src=["'](data:image\/[^"']+)["']/i,
-      );
-      captchaImage = fallbackMatch ? fallbackMatch[1] : null;
+      captchaImage = captchaImageFrom(captchaResp);
 
       const fallbackCsrf = extractCSRFToken(captchaResp.body);
       if (fallbackCsrf) effectiveCsrf = fallbackCsrf;
@@ -588,16 +593,16 @@ export class VtopClient {
       url: `${baseUrl}/vtop/get/new/captcha`,
       method: 'GET',
       headers: live
-        ? { Referer: `${baseUrl}/vtop/login` }
+        ? captchaHeaders(baseUrl)
         : {
             'User-Agent':
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
             Cookie: cookieStr,
-            Referer: `${baseUrl}/vtop/login`,
+            ...captchaHeaders(baseUrl),
           },
     });
 
-    const captchaImage = extractCaptchaDataUri(resp.body);
+    const captchaImage = captchaImageFrom(resp);
 
     if (!captchaImage) {
       throw new Error('Unable to refresh CAPTCHA from VTOP response');

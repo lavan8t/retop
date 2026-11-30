@@ -105,9 +105,10 @@ export function parseCalendarDays(
   const cleanHtml = html.replace(/<</g, '<');
   const doc = parseHTMLFast(cleanHtml);
 
-  const cells = doc.querySelectorAll(
-    'table.calendar-table tbody td, table tbody td',
-  );
+  const calendarTable = doc.querySelector('table.calendar-table');
+  const cells = calendarTable
+    ? calendarTable.querySelectorAll('tbody td')
+    : doc.querySelectorAll('table tbody td');
   const days: CalendarEvent[] = [];
 
   cells.forEach((cell) => {

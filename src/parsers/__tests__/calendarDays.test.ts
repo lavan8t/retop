@@ -28,3 +28,27 @@ describe('parseCalendarDays instructional flag', () => {
     expect(days.map((d) => d.isInstructional)).toEqual([false, false, true]);
   });
 });
+
+describe('parseCalendarDays table selection', () => {
+  it('ignores numeric cells from a stray layout table', () => {
+    const grid = `
+      <table><tbody>
+        <tr><td><span>9</span> Layout cell</td></tr>
+      </tbody></table>
+      <table class="calendar-table"><tbody>
+        <tr><td><span>4</span> Instructional day</td></tr>
+      </tbody></table>`;
+
+    const days = parseCalendarDays(grid, 'JUL 2026');
+    expect(days).toHaveLength(1);
+    expect(days[0].dayNumber).toBe('4');
+  });
+
+  it('falls back to any table when no calendar table exists', () => {
+    const days = parseCalendarDays(
+      '<table><tbody><tr><td><span>7</span> CAT 1</td></tr></tbody></table>',
+      'JUL 2026',
+    );
+    expect(days.map((d) => d.dayNumber)).toEqual(['7']);
+  });
+});

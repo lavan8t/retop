@@ -566,9 +566,7 @@ if (shouldCopy) {
   const target = resolve(homedir(), "storage/documents/dist");
   try {
     mkdirSync(resolve(homedir(), "storage/documents"), { recursive: true });
-    if (existsSync(target)) {
-      rmSync(target, { recursive: true, force: true });
-    }
+    // Copy over: pruning the target could delete unrelated user files.
     cpSync(DIST, target, { recursive: true });
     console.log(`\x1b[32m✓ Synced dist/ -> ${target}\x1b[0m`);
   } catch (err) {

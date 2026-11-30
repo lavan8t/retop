@@ -118,85 +118,82 @@ export async function executeVtopRequest(
         url: parsed.url || options.url,
       };
     } catch (e: any) {
-      throw new Error(`[VtopNativeBridge] ${e?.message || String(e)}`);
+      throw new Error(`[VtopNativeBridge] ${e?.message || String(e)}`, {
+        cause: e,
+      });
     }
   }
 
   // 2. Web or Extension Fetch
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const signal = AbortSignal.timeout(timeoutMs);
 
-  try {
-    // Guard rail: a plain web origin cannot reach VTOP at all. Fail with an
-    // actionable message instead of an opaque CORS "TypeError: Failed to fetch".
-    if (isWebPageContext()) {
-      throw new Error(
-        'Live VTOP is not available on this page. Sign in on vtop.vit.ac.in — cached data syncs here automatically.',
-      );
+  // Guard rail: a plain web origin cannot reach VTOP at all. Fail with an
+  // actionable message instead of an opaque CORS "TypeError: Failed to fetch".
+  if (isWebPageContext()) {
+    throw new Error(
+      'Live VTOP is not available on this page. Sign in on vtop.vit.ac.in — cached data syncs here automatically.',
+    );
+  }
+
+  const ambient = isAmbientSessionContext();
+  const fetchHeaders: Record<string, string> = {
+    ...(options.headers || {}),
+  };
+  if (ambient) {
+    delete fetchHeaders['Cookie'];
+    delete fetchHeaders['User-Agent'];
+  }
+
+  const response = await fetch(options.url, {
+    method,
+    headers: fetchHeaders,
+    body: method === 'POST' ? options.body : undefined,
+    redirect: ambient || options.followRedirects ? 'follow' : 'manual',
+    credentials: ambient ? 'include' : undefined,
+    signal,
+  });
+
+  const headers: Record<string, string> = {};
+  const setCookies: string[] = [];
+
+  response.headers.forEach((val, key) => {
+    headers[key.toLowerCase()] = val;
+    if (key.toLowerCase() === 'set-cookie') {
+      setCookies.push(val);
     }
+  });
 
-    const ambient = isAmbientSessionContext();
-    const fetchHeaders: Record<string, string> = {
-      ...(options.headers || {}),
-    };
-    if (ambient) {
-      delete fetchHeaders['Cookie'];
-      delete fetchHeaders['User-Agent'];
-    }
+  const contentType = headers['content-type'] || '';
+  const isBinaryImage = contentType.startsWith('image/');
 
-    const response = await fetch(options.url, {
-      method,
-      headers: fetchHeaders,
-      body: method === 'POST' ? options.body : undefined,
-      redirect: ambient || options.followRedirects ? 'follow' : 'manual',
-      credentials: ambient ? 'include' : undefined,
-      signal: controller.signal,
-    });
-
-    const headers: Record<string, string> = {};
-    const setCookies: string[] = [];
-
-    response.headers.forEach((val, key) => {
-      headers[key.toLowerCase()] = val;
-      if (key.toLowerCase() === 'set-cookie') {
-        setCookies.push(val);
-      }
-    });
-
-    const contentType = headers['content-type'] || '';
-    const isBinaryImage = contentType.startsWith('image/');
-
-    // /vtop/get/new/captcha answers with raw image bytes on some deployments and
-    // with HTML containing a data URI on others. Decoding bytes as text corrupts
-    // the image, so branch on Content-Type and keep both representations.
-    if (isBinaryImage) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      return {
-        status: response.status,
-        headers,
-        setCookies,
-        body: '',
-        bodyBase64: bytesToBase64(bytes),
-        isBinaryImage: true,
-        imageMime: contentType.split(';')[0],
-        url: response.url || options.url,
-      };
-    }
-
-    const body = await response.text();
+  // /vtop/get/new/captcha answers with raw image bytes on some deployments and
+  // with HTML containing a data URI on others. Decoding bytes as text corrupts
+  // the image, so branch on Content-Type and keep both representations.
+  if (isBinaryImage) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
     return {
       status: response.status,
       headers,
       setCookies,
-      body,
-      bodyBase64: '',
-      isBinaryImage: false,
-      imageMime: '',
+      body: '',
+      bodyBase64: bytesToBase64(bytes),
+      isBinaryImage: true,
+      imageMime: contentType.split(';')[0],
       url: response.url || options.url,
     };
-  } finally {
-    clearTimeout(timer);
   }
+
+  const body = await response.text();
+  return {
+    status: response.status,
+    headers,
+    setCookies,
+    body,
+    bodyBase64: '',
+    isBinaryImage: false,
+    imageMime: '',
+    url: response.url || options.url,
+  };
 }
 
 function bytesToBase64(bytes: Uint8Array): string {

@@ -120,15 +120,12 @@ export async function diagnoseNetworkError(): Promise<string> {
   let hasInternet = typeof navigator !== 'undefined' ? navigator.onLine : true;
   if (hasInternet) {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2500);
       await window.fetch('https://www.google.com/generate_204', {
         method: 'HEAD',
         mode: 'no-cors',
         cache: 'no-store',
-        signal: controller.signal,
+        signal: AbortSignal.timeout(2500),
       });
-      clearTimeout(timeoutId);
       hasInternet = true;
     } catch {
       hasInternet = false;
@@ -141,14 +138,11 @@ export async function diagnoseNetworkError(): Promise<string> {
 
   // 2. Internet is working, now test VTOP server & session status
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
     const res = await window.fetch('/vtop/open/page', {
       method: 'POST',
       cache: 'no-store',
-      signal: controller.signal,
+      signal: AbortSignal.timeout(3500),
     });
-    clearTimeout(timeoutId);
 
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
@@ -387,17 +381,10 @@ export class VTOPNetwork {
     try {
       // A hung request must not leave the UI spinning forever: abort it and let
       // the caller's catch handle it like any other failure.
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
-      let response: Response;
-      try {
-        response = await window.fetch(input, {
-          ...init,
-          signal: init?.signal ?? controller.signal,
-        });
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      const signal = init?.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(30000)])
+        : AbortSignal.timeout(30000);
+      const response = await window.fetch(input, { ...init, signal });
       if (!response.ok) {
         const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
 

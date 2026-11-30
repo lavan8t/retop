@@ -63,9 +63,22 @@ export function validateParsed<T extends object>(
  * Resiliently find semester option elements across various VTOP select dropdown IDs/names.
  */
 export function findSemesterOptions(doc: Document): Element[] {
-  const select = doc.querySelector(
-    "#semesterSubId, select[name='semesterSubId'], #semSubId, select[name='semSubId'], select[id*='semester' i], select[name*='semester' i], select.form-control, select",
-  );
+  // A selector list returns the first matching element in document order,
+  // not the first selector, so an earlier unrelated <select> could win.
+  let select: Element | null = null;
+  for (const selector of [
+    '#semesterSubId',
+    "select[name='semesterSubId']",
+    '#semSubId',
+    "select[name='semSubId']",
+    "select[id*='semester' i]",
+    "select[name*='semester' i]",
+    'select.form-control',
+    'select',
+  ]) {
+    select = doc.querySelector(selector);
+    if (select) break;
+  }
   if (!select) return [];
   const options = Array.from(select.querySelectorAll('option'));
   return options.filter((opt) => {

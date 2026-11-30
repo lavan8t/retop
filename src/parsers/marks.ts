@@ -5,6 +5,7 @@ import {
   Versioned,
   findSemesterOptions,
 } from '../utils/parser-utils';
+import { isLikelyCourseCode } from './curriculum';
 
 export const MARKS_SCHEMA_VERSION = 1;
 
@@ -60,7 +61,7 @@ export function parseStudentMarks(html: string): Versioned<CourseMarks[]> {
     if (cells.length > 5) {
       const codeText = cells[2]?.textContent?.trim() || '';
 
-      const isCourseCode = /^[A-Z]{3,4}\d{3}[A-Z0-9]*$/.test(codeText);
+      const isCourseCode = isLikelyCourseCode(codeText);
 
       if (isCourseCode) {
         currentCourse = {

@@ -137,10 +137,8 @@ export function parseCalendarDays(
     const isInstructional =
       lowerInfo.includes('instructional') &&
       !/\b(?:no|non)[\s-]*instructional/i.test(info);
-    const isExam =
-      lowerInfo.includes('exam') ||
-      lowerInfo.includes('fat') ||
-      lowerInfo.includes('cat');
+    // Unanchored "cat" matches "vacation"/"educational".
+    const isExam = /\b(?:exam(?:ination)?s?|fat|cat\s*\d*)\b/i.test(info);
 
     // Clean month label for strict parsers like Firefox ("July - 2026" -> "July 2026")
     const safeMonthLabel = monthLabel

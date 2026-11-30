@@ -40,12 +40,41 @@ chrome.action.onClicked.addListener(() => {
 // ── Downloads: thin adapter over the deep course-download module ───────────
 // It receives fully planned work and only hands each POST to chrome.downloads.
 // Service workers cannot create blob URLs, so the download API posts directly.
-const runPlannedDownloads = async (plans: PlannedDownload[]) => {
+const DOWNLOAD_COMPLETION_TIMEOUT_MS = 30_000;
+
+// The download callback only means the request was accepted: a 403 page is
+// still saved with a .pdf name. Count completion, not acceptance.
+const waitForDownload = (id: number): Promise<boolean> => {
+  if (!chrome.downloads?.onChanged?.addListener) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      chrome.downloads.onChanged.removeListener(listener);
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const listener = (delta: chrome.downloads.DownloadDelta) => {
+      if (delta.id !== id) return;
+      if (delta.error?.current || delta.state?.current === 'interrupted')
+        finish(false);
+      else if (delta.state?.current === 'complete') finish(true);
+    };
+    chrome.downloads.onChanged.addListener(listener);
+    const timer = setTimeout(
+      () => finish(false),
+      DOWNLOAD_COMPLETION_TIMEOUT_MS,
+    );
+  });
+};
+
+export const runPlannedDownloads = async (plans: PlannedDownload[]) => {
   let downloaded = 0;
   let skipped = 0;
   for (const plan of plans) {
     try {
-      await new Promise<void>((resolve, reject) => {
+      const id = await new Promise<number>((resolve, reject) => {
         chrome.downloads.download(
           {
             url: plan.url,
@@ -60,16 +89,17 @@ const runPlannedDownloads = async (plans: PlannedDownload[]) => {
             filename: plan.filename,
             conflictAction: 'uniquify',
           },
-          () => {
+          (downloadId) => {
             if (chrome.runtime.lastError) {
               reject(new Error(chrome.runtime.lastError.message));
             } else {
-              resolve();
+              resolve(downloadId);
             }
           },
         );
       });
-      downloaded += 1;
+      if (await waitForDownload(id)) downloaded += 1;
+      else skipped += 1;
     } catch {
       skipped += 1;
     }

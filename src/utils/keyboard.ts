@@ -52,10 +52,12 @@ const CONTROL_ACTIVATION_SELECTOR =
   "button, a[href], [role='button'], m3e-button, m3e-icon-button";
 
 /**
- * True when a key event targets a native or Material button/link whose own
- * Space activation a global hotkey must not steal.
+ * True when a focused native/Material control owns a Space or Backspace key
+ * event. Global shortcuts such as '/' are never control activation keys.
  */
 export function isControlActivationEvent(e: KeyboardEvent): boolean {
+  if (e.key === '/') return false;
+
   const onControl = (target: EventTarget | null) =>
     target instanceof Element &&
     typeof target.closest === 'function' &&

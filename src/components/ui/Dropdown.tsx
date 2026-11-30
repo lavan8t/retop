@@ -23,6 +23,26 @@ interface DropdownProps<T extends string | number = string> {
   disabled?: boolean;
 }
 
+/**
+ * M3E upgrades in the page's main world, so React's isolated world only sees
+ * light-DOM attributes. The chosen option's `value` attribute is the reliable
+ * source; the property reads are a fallback for an upgraded/test DOM.
+ */
+export function readNativeSelectValue(
+  host: Element | null | undefined,
+  target?: Element | null,
+): string | undefined {
+  const fromAttribute = host
+    ?.querySelector('m3e-option[selected], option:checked')
+    ?.getAttribute('value');
+  if (fromAttribute != null) return fromAttribute;
+
+  const raw =
+    (target as any)?.value ?? (host as any)?.value ?? (host as any)?.selected;
+  if (raw == null) return undefined;
+  return String(Array.isArray(raw) ? raw[0] : raw);
+}
+
 export function Dropdown<T extends string | number = string>({
   options,
   selectedId,
@@ -64,9 +84,8 @@ export function Dropdown<T extends string | number = string>({
     const host = selectRef.current;
     if (!host) return;
     const handleNativeChange = (e: Event) => {
-      const raw =
-        (e.target as any)?.value ?? (host as any).value ?? (host as any).selected;
-      const next = String(Array.isArray(raw) ? raw[0] : raw);
+      const raw = readNativeSelectValue(host, e.target as Element | null);
+      const next = String(raw ?? '');
       const match = normalizedOptions.find((o) => String(o.id) === next);
       if (match) onChangeRef.current(match.id);
     };

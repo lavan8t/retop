@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { VTOPNetwork } from '../utils/network';
 import {
   parseGradesSemesters,
@@ -129,7 +129,12 @@ export function useGradesData(
 
   useEffect(() => {
     if (!selectedSem) return;
+    let cancelled = false;
+    let requestId = 0;
     const fetchGrades = async () => {
+      const request = ++requestId;
+      const isCurrent = () => !cancelled && request === requestId;
+      if (!isCurrent()) return;
       setFetchingGrades(true);
       setExpandedCourseId(null);
 
@@ -256,6 +261,7 @@ export function useGradesData(
           }
         }
 
+        if (!isCurrent()) return;
         setGradesData(parsedGrades);
         setOfflineMiss(false);
 
@@ -264,6 +270,7 @@ export function useGradesData(
           const semToFetch = selectedSem;
           (async () => {
             for (const c of parsedGrades.courses) {
+              if (!isCurrent()) return;
               if (!c.courseId || (c.assessments && c.assessments.length > 0))
                 continue;
               try {
@@ -271,6 +278,7 @@ export function useGradesData(
                   semToFetch,
                   c.courseId,
                 );
+                if (!isCurrent()) return;
                 const details =
                   typeof detailsHtml === 'string'
                     ? parseGradeDetails(detailsHtml)
@@ -295,13 +303,14 @@ export function useGradesData(
           })();
         }
       } catch (e: any) {
+        if (!isCurrent()) return;
         if (e && e.message === 'OFFLINE_CACHE_MISS') {
           setOfflineMiss(true);
         } else {
           console.error(e);
         }
       } finally {
-        setFetchingGrades(false);
+        if (isCurrent()) setFetchingGrades(false);
       }
     };
     fetchGrades();
@@ -310,11 +319,15 @@ export function useGradesData(
       fetchGrades();
     };
     window.addEventListener('retop-refresh-grades', handleRefresh);
-    return () =>
+    return () => {
+      cancelled = true;
       window.removeEventListener('retop-refresh-grades', handleRefresh);
+    };
   }, [selectedSem, network, semesters]);
 
+  const detailsRequestRef = useRef(0);
   const handleToggleDetails = async (course: GradeCourse) => {
+    const request = ++detailsRequestRef.current;
     if (expandedCourseId === course.courseId) {
       setExpandedCourseId(null);
       return;
@@ -330,6 +343,7 @@ export function useGradesData(
     setFetchingDetails(true);
     try {
       const html = await network.getGradeDetails(selectedSem, course.courseId);
+      if (request !== detailsRequestRef.current) return;
       const details = typeof html === 'string' ? parseGradeDetails(html) : html;
 
       setGradesData((prev) => {
@@ -343,9 +357,9 @@ export function useGradesData(
       });
       setExpandedCourseId(course.courseId);
     } catch (e) {
-      console.error(e);
+      if (request === detailsRequestRef.current) console.error(e);
     } finally {
-      setFetchingDetails(false);
+      if (request === detailsRequestRef.current) setFetchingDetails(false);
     }
   };
 

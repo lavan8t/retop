@@ -42,6 +42,7 @@ export interface CalendarSlice {
   calSelectedGroup: string;
   setCalSelectedGroup: (id: string) => void;
   calAvailableMonths: CalendarMonthPreview[];
+  calGridGeneration: number;
   calGridData: {
     month: CalendarMonthPreview;
     days: CalendarEvent[];
@@ -88,13 +89,14 @@ export const createCalendarSlice: StateCreator<
     calSelectedSem: localStorage.getItem(selectedSemKey()) || '',
     setCalSelectedSem: (calSelectedSem) => {
       localStorage.setItem(selectedSemKey(), calSelectedSem);
-      set({
+      set((state) => ({
         calSelectedSem,
         calGridData: [],
         calAvailableMonths: [],
         calClassGroups: [],
         calSelectedGroup: '',
-      });
+        calGridGeneration: state.calGridGeneration + 1,
+      }));
     },
 
     calClassGroups: [],
@@ -102,9 +104,14 @@ export const createCalendarSlice: StateCreator<
     setCalSelectedGroup: (id) => {
       localStorage.setItem(selectedGroupKey(), id);
       localStorage.removeItem(LEGACY_SELECTED_GROUP_KEY);
-      set({ calSelectedGroup: id, calGridData: [] });
+      set((state) => ({
+        calSelectedGroup: id,
+        calGridData: [],
+        calGridGeneration: state.calGridGeneration + 1,
+      }));
     },
     calAvailableMonths: [],
+    calGridGeneration: 0,
     calGridData: [],
     calLoadingInitial: true,
     calLoadingMonths: false,
@@ -238,7 +245,13 @@ export const createCalendarSlice: StateCreator<
       months,
       forceFetch = false,
     ) => {
-      set({ calLoadingGrid: true, calGridData: [] });
+      // Only the latest request may publish a grid, even for the same semester.
+      const generation = get().calGridGeneration + 1;
+      set({
+        calLoadingGrid: true,
+        calGridData: [],
+        calGridGeneration: generation,
+      });
       try {
         const results = [];
         for (const month of months) {
@@ -272,10 +285,13 @@ export const createCalendarSlice: StateCreator<
 
           results.push({ month, days, startOffset });
         }
+        if (get().calGridGeneration !== generation) return;
         set({ calGridData: results, calLoadingGrid: false });
       } catch (e) {
         console.error('Failed to fetch grid data:', e);
-        set({ calLoadingGrid: false });
+        if (get().calGridGeneration === generation) {
+          set({ calLoadingGrid: false });
+        }
       }
     },
   };

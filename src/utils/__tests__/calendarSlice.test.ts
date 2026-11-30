@@ -12,6 +12,17 @@ const groups = (id: string) => [
 ];
 const months = [{ dateString: '2026-07-01', label: 'July' }];
 
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+};
+
+const gridHtml = (label: string) =>
+  `<table class="calendar-table"><tbody><tr><td><span>4</span> ${label}</td></tr></tbody></table>`;
+
 const makeSlice = () => {
   let state: Record<string, any> = {};
   const set = (partial: any) => {
@@ -116,5 +127,80 @@ describe('calendar account scoping', () => {
       localStorage.getItem(`retop-cal-selected-sem-${ACCOUNT_B}`),
     ).toBeNull();
     expect(localStorage.getItem('retop-cal-selected-sem')).toBeNull();
+  });
+});
+
+describe('calendar grid request races', () => {
+  const SEMESTER_A = 'VL20262701';
+  const SEMESTER_B = 'VL20262702';
+
+  beforeEach(() => localStorage.clear());
+
+  it('keeps the newer semester grid when the stale request resolves last', async () => {
+    const stale = deferred<string>();
+    const fresh = deferred<string>();
+    const network = {
+      fetchWithCache: async (key: string) =>
+        key.includes(SEMESTER_A) ? stale.promise : fresh.promise,
+    };
+    const { slice, state } = makeSlice();
+
+    slice.setCalSelectedSem(SEMESTER_A);
+    const oldRequest = slice.fetchCalendarGrid(
+      network as any,
+      SEMESTER_A,
+      'GROUP-A',
+      months,
+    );
+    slice.setCalSelectedSem(SEMESTER_B);
+    const newRequest = slice.fetchCalendarGrid(
+      network as any,
+      SEMESTER_B,
+      'GROUP-B',
+      months,
+    );
+
+    fresh.resolve(gridHtml('Fresh day'));
+    await newRequest;
+    stale.resolve(gridHtml('Stale day'));
+    await oldRequest;
+
+    expect(state().calGridData[0].days.map((d: any) => d.info)).toEqual([
+      'Fresh day',
+    ]);
+    expect(state().calLoadingGrid).toBe(false);
+  });
+
+  it('does not let an older request overwrite a newer one for the same semester', async () => {
+    const stale = deferred<string>();
+    const fresh = deferred<string>();
+    const responses = [stale.promise, fresh.promise];
+    const network = {
+      fetchWithCache: async () => responses.shift()!,
+    };
+    const { slice, state } = makeSlice();
+
+    const oldRequest = slice.fetchCalendarGrid(
+      network as any,
+      SEMESTER_A,
+      'GROUP-A',
+      months,
+    );
+    const newRequest = slice.fetchCalendarGrid(
+      network as any,
+      SEMESTER_A,
+      'GROUP-A',
+      months,
+      true,
+    );
+
+    fresh.resolve(gridHtml('Fresh day'));
+    await newRequest;
+    stale.resolve(gridHtml('Stale day'));
+    await oldRequest;
+
+    expect(state().calGridData[0].days.map((d: any) => d.info)).toEqual([
+      'Fresh day',
+    ]);
   });
 });

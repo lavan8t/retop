@@ -14,6 +14,7 @@ export interface DASlice {
   daSemesters: { id: string; label: string }[];
   daSelectedSem: string;
   daCourses: DACourse[];
+  daCoursesGeneration: number;
   daAssignments: Record<string, DAAssignment[]>; // classId -> assignments
   daLoading: boolean;
   daError: string | null;
@@ -38,13 +39,17 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
   daSemesters: [],
   daSelectedSem: readRememberedSem('da'),
   daCourses: [],
+  daCoursesGeneration: 0,
   daAssignments: {},
   daLoading: false,
   daError: null,
 
   setDaSelectedSem: (semId: string) => {
     rememberSem('da', semId);
-    set({ daSelectedSem: semId });
+    set((state) => ({
+      daSelectedSem: semId,
+      daCoursesGeneration: state.daCoursesGeneration + 1,
+    }));
   },
 
   fetchDASemesters: async (network: VTOPNetwork, force = false) => {
@@ -103,7 +108,9 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
       return;
     }
 
-    set({ daLoading: true, daError: null });
+    // A later switch or refresh owns the course list from here on.
+    const generation = get().daCoursesGeneration + 1;
+    set({ daLoading: true, daError: null, daCoursesGeneration: generation });
     try {
       const isPastSemester =
         get().daSemesters.length > 0 && semesterId !== get().daSemesters[0].id;
@@ -113,15 +120,19 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
         isPastSemester,
       );
       const courses = typeof html === 'string' ? parseDACourses(html) : html;
+      if (get().daCoursesGeneration !== generation) return;
       set({ daCourses: courses });
     } catch (e: any) {
+      if (get().daCoursesGeneration !== generation) return;
       if (e.message !== 'OFFLINE_CACHE_MISS') {
         set({ daError: e.message || 'Failed to fetch DA courses' });
       } else {
         set({ status: 'Offline - Not Synced' });
       }
     } finally {
-      set({ daLoading: false });
+      if (get().daCoursesGeneration === generation) {
+        set({ daLoading: false });
+      }
     }
   },
 

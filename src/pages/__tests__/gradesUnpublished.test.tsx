@@ -89,7 +89,7 @@ describe('unpublished grades presentation', () => {
     await mount();
     const text = host.textContent || '';
     expect(text).toContain('—');
-    expect(text).toContain('CGPA not published for this semester');
+    expect(text).toContain('Cgpa not published for this semester');
     expect(text).not.toContain('0.00');
   });
 

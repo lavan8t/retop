@@ -206,7 +206,7 @@ export const GradesPage: React.FC<GradesPageProps> = ({
       ? 'Based on your predicted grades'
       : hasPublishedCgpa
         ? `${historyData!.cgpa!.creditsEarned} credits earned`
-        : 'CGPA not published for this semester';
+        : 'Cgpa not published for this semester';
 
   const toggleSemester = (key: string) =>
     setExpandedSemesters((prev) => {

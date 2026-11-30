@@ -72,7 +72,7 @@ if (typeof window !== 'undefined') {
     document
       .querySelectorAll("head style, head link:not([rel='manifest'])")
       .forEach((el) => el.remove());
-    document.body.innerHTML = '';
+    document.body.replaceChildren();
     document.documentElement.setAttribute('data-theme', 'dark');
     document.documentElement.style.background = '#09090b';
     document.body.style.background = '#09090b';

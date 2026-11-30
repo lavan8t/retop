@@ -1090,7 +1090,7 @@ export const DashboardApp = () => {
       {/* Search panel stays inside retop's shadow DOM so its CSS applies. */}
       {isOmniboxOpen && (
         <div
-          className="fixed inset-0 z-[999989]"
+          className="fixed inset-0 z-[999989] bg-black/40"
           onMouseDown={() => setIsOmniboxOpen(false)}
         />
       )}

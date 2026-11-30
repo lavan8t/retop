@@ -1153,7 +1153,7 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
               </>
             )}
           </div>
-          <div className="w-full shrink-0 px-3 py-2 text-center text-[10px] font-medium text-(--text-muted) bg-transparent">
+          <div className="w-full shrink-0 px-3 py-2 text-center text-[13px] font-medium text-(--text-muted) bg-transparent">
             {isOffline ? (
               <span>
                 <span className="font-mono font-medium text-(--accent-base)">

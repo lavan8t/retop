@@ -553,7 +553,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
                           </div>
                         ) : (
                           /* Grid View for Month: Colored day numbers on mobile, full event info on desktop */
-                          <div className="grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 auto-rows-[minmax(38px,auto)] sm:auto-rows-[minmax(70px,auto)] md:auto-rows-[minmax(90px,auto)] lg:auto-rows-[minmax(105px,auto)] p-0.5 sm:p-1">
+                          <div className="grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 auto-rows-[minmax(38px,auto)] sm:auto-rows-[minmax(70px,auto)] md:auto-rows-[minmax(90px,auto)] lg:auto-rows-[minmax(120px,auto)] max-w-5xl mx-auto p-0.5 sm:p-1">
                             {Array.from({ length: data.startOffset }).map(
                               (_, i) => (
                                 <div
@@ -596,6 +596,12 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
                                   'text-(--md-sys-color-on-secondary-container)';
                               }
 
+                              const hasNoEvent =
+                                !day.info &&
+                                !day.isHoliday &&
+                                !day.isExam &&
+                                !day.isInstructional;
+
                               if (isToday) {
                                 bgClass += ' z-10 ring-1 ring-(--md-sys-color-outline)';
                                 numberClass =
@@ -632,9 +638,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
                                       </span>
                                     </div>
 
+                                    {hasNoEvent && (
+                                      <span
+                                        className={`text-xs md:text-sm leading-tight wrap-break-word relative z-10 ${textClass}`}
+                                      >
+                                        {[0, 6].includes(day.dateObj.getDay())
+                                          ? 'Weekend'
+                                          : 'No event'}
+                                      </span>
+                                    )}
+
                                     {day.info && (
                                       <span
-                                        className={`text-xs md:text-sm leading-tight wrap-break-word line-clamp-2 md:line-clamp-3 relative z-10 ${textClass}`}
+                                        className={`text-xs md:text-sm leading-tight wrap-break-word line-clamp-2 md:line-clamp-3 lg:line-clamp-none relative z-10 ${textClass}`}
                                       >
                                         {day.info}
                                       </span>

@@ -50,14 +50,21 @@ describe('Space activation stays with focused controls', () => {
     const innerButton = document.createElement('button');
     shadow.appendChild(innerButton);
 
-    const event = keyEvent(' ', host, [innerButton, shadow, host, document.body]);
+    const event = keyEvent(' ', host, [
+      innerButton,
+      shadow,
+      host,
+      document.body,
+    ]);
     expect(isControlActivationEvent(event)).toBe(true);
     host.remove();
   });
 
   it('keeps Backspace with a focused control', () => {
     const navButton = document.createElement('m3e-button');
-    expect(isControlActivationEvent(keyEvent('Backspace', navButton))).toBe(true);
+    expect(isControlActivationEvent(keyEvent('Backspace', navButton))).toBe(
+      true,
+    );
   });
 
   it('does not treat the omnibox slash shortcut as control activation', () => {
@@ -77,6 +84,6 @@ describe('Space activation stays with focused controls', () => {
   it('gates the omnibox Space hotkey but not its slash shortcut', () => {
     const source = readFileSync(resolve(root, 'src/pages/app.tsx'), 'utf-8');
     expect(source).toContain('shouldOpen && !isControlActivationEvent(e)');
-    expect(source).toContain("if (isControlActivationEvent(e)) return;");
+    expect(source).toContain('if (isControlActivationEvent(e)) return;');
   });
 });

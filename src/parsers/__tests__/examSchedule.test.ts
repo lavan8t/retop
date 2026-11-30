@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { parseExamScheduleData } from '../exam-schedule';
+import { isSameDayExam, parseExamScheduleData } from '../exam-schedule';
+
+describe('isSameDayExam', () => {
+  it('reads DD-MM-YYYY dates, including days 1-12', () => {
+    expect(isSameDayExam('03-11-2026', new Date(2026, 10, 3))).toBe(true);
+    expect(isSameDayExam('12-07-2026', new Date(2026, 6, 12))).toBe(true);
+    expect(isSameDayExam('24-11-2026', new Date(2026, 10, 24))).toBe(true);
+    expect(isSameDayExam('03-11-2026', new Date(2026, 2, 11))).toBe(false);
+  });
+});
 
 describe('parseExamScheduleData table selection', () => {
   it('uses the exam table when an unrelated table appears first', () => {

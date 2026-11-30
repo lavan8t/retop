@@ -19,8 +19,20 @@ export interface ExamGroup {
   entries: ExamEntry[];
 }
 
+import { parseVtopDate } from '../utils/formatting';
+
 export function isSameDayExam(examDateStr: string, targetDate: Date): boolean {
   if (!examDateStr) return false;
+
+  // VTOP emits DD-MM-YYYY; new Date() would read day <= 12 as MM-DD-YYYY.
+  const parsed = parseVtopDate(examDateStr);
+  if (parsed) {
+    return (
+      parsed.getFullYear() === targetDate.getFullYear() &&
+      parsed.getMonth() === targetDate.getMonth() &&
+      parsed.getDate() === targetDate.getDate()
+    );
+  }
 
   const cleanStr = examDateStr.replace(/[-/.]/g, ' ').trim();
   const directDate = new Date(cleanStr);

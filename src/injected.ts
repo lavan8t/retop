@@ -1,5 +1,33 @@
 console.log('retop: Injected Script Loaded');
 
+// M3E upgrades selects in this world only. Their `change` event is non-
+// composed, so publish the new value on a shared attribute for the content
+// script's isolated world before React reads it.
+const attachSelectValueBridge = (): boolean => {
+  const root = document.getElementById('retop-host')?.shadowRoot;
+  if (!root || (root as any).__retopSelectValueBridge) return false;
+  (root as any).__retopSelectValueBridge = true;
+  root.addEventListener(
+    'change',
+    (e) => {
+      const host = e.target as HTMLElement | null;
+      const value = (host as any)?.value;
+      if (host?.tagName === 'M3E-SELECT' && typeof value === 'string') {
+        host.setAttribute('data-retop-live-value', value);
+      }
+    },
+    true,
+  );
+  return true;
+};
+
+if (!attachSelectValueBridge()) {
+  const observer = new MutationObserver(() => {
+    if (attachSelectValueBridge()) observer.disconnect();
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+}
+
 (window as any).onVtopCaptchaSuccess = function (token: string) {
   console.log('Captcha Solved in Main World');
   window.dispatchEvent(

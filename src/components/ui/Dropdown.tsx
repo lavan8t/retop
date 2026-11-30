@@ -25,9 +25,10 @@ interface DropdownProps<T extends string | number = string> {
 
 /**
  * At `change` time the event target already holds the new value while light
- * DOM's `selected` attribute still marks the old option. In the earlier
- * cross-world case the target property is absent, so fall back to the
- * attribute.
+ * DOM's `selected` attribute still marks the old option. When M3E lives in
+ * the page's main world the target property is invisible here; the injected
+ * bridge publishes the same live value on a shared attribute. The selected
+ * option attribute is only a fallback for an unbridged, unupgraded DOM.
  */
 export function readNativeSelectValue(
   host: Element | null | undefined,
@@ -35,6 +36,9 @@ export function readNativeSelectValue(
 ): string | undefined {
   const live = (target as any)?.value;
   if (typeof live === 'string' && live !== 'undefined') return live;
+
+  const bridged = host?.getAttribute('data-retop-live-value');
+  if (bridged != null) return bridged;
 
   const fromAttribute = host
     ?.querySelector('m3e-option[selected], option:checked')

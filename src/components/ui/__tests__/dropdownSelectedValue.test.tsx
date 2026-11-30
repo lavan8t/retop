@@ -73,6 +73,17 @@ describe('Dropdown native change across JS worlds', () => {
     expect(onChange).toHaveBeenCalledWith('VL20262701');
   });
 
+  it('prefers the main-world bridge value when the property is invisible', () => {
+    const select = document.createElement('m3e-select') as any;
+    const oldOption = document.createElement('m3e-option') as any;
+    oldOption.setAttribute('value', 'VL20262701');
+    oldOption.setAttribute('selected', '');
+    select.appendChild(oldOption);
+    select.setAttribute('data-retop-live-value', 'VL20262705');
+
+    expect(readNativeSelectValue(select, select)).toBe('VL20262705');
+  });
+
   it('ignores a stringified undefined property and falls back to the attribute', () => {
     const select = document.createElement('m3e-select') as any;
     const option = document.createElement('m3e-option') as any;

@@ -1,18 +1,22 @@
 import { describe, expect, it, beforeEach, afterEach } from 'bun:test';
-import { findLegacyTarget } from '../legacyNav';
+import {
+  findLegacyTarget,
+  getLegacyActivation,
+  shouldRevealModernUI,
+} from '../legacyNav';
+
+let root: HTMLDivElement;
+
+beforeEach(() => {
+  root = document.createElement('div');
+  document.body.appendChild(root);
+});
+
+afterEach(() => {
+  root.remove();
+});
 
 describe('findLegacyTarget', () => {
-  let root: HTMLDivElement;
-
-  beforeEach(() => {
-    root = document.createElement('div');
-    document.body.appendChild(root);
-  });
-
-  afterEach(() => {
-    root.remove();
-  });
-
   it('never matches #MG1 Academics collapse toggle when URL ends with /1 (e.g. Leave Request)', () => {
     root.innerHTML = `
       <nav id="top-hmenu-bar">
@@ -123,5 +127,59 @@ describe('findLegacyTarget', () => {
       document,
     );
     expect(target?.textContent?.trim()).toBe('Course Page');
+  });
+});
+
+describe('getLegacyActivation', () => {
+  it('clicks a javascript:void(0) target so VTOP data-url handler runs', () => {
+    root.innerHTML = `
+      <nav id="top-hmenu-bar">
+        <a class="hmenuItem" data-bs-toggle="collapse" href="#MG1">Academics</a>
+        <div id="MG1" class="collapse hmenubox">
+          <a data-url="academics/common/StudentTimeTable" href="javascript:void(0);">Time Table</a>
+        </div>
+      </nav>
+    `;
+
+    const target = findLegacyTarget(
+      'Time Table',
+      'academics/common/StudentTimeTable',
+      document,
+    );
+    expect(target?.textContent?.trim()).toBe('Time Table');
+    expect(getLegacyActivation(target!)).toEqual({ kind: 'click' });
+  });
+
+  it('keeps executing real legacy JS calls and plain onclick targets', () => {
+    const codeAnchor = document.createElement('a');
+    codeAnchor.setAttribute('href', "javascript:ajaxB5Call('x','y')");
+    expect(getLegacyActivation(codeAnchor)).toEqual({
+      kind: 'code',
+      code: "ajaxB5Call('x','y')",
+    });
+
+    const onclickAnchor = document.createElement('a');
+    onclickAnchor.setAttribute('onclick', "ajaxCall('a','b')");
+    expect(getLegacyActivation(onclickAnchor)).toEqual({
+      kind: 'code',
+      code: "ajaxCall('a','b')",
+    });
+
+    const plain = document.createElement('a');
+    plain.setAttribute('href', '/vtop/content');
+    expect(getLegacyActivation(plain)).toEqual({ kind: 'click' });
+  });
+});
+
+describe('shouldRevealModernUI', () => {
+  it('never re-shows retop on a forced legacy navigation', () => {
+    expect(shouldRevealModernUI(false, 'timetable', true)).toBe(false);
+    expect(shouldRevealModernUI(false, 'content', true)).toBe(false);
+  });
+
+  it('still re-shows retop for ordinary retop destinations only', () => {
+    expect(shouldRevealModernUI(false, 'timetable', false)).toBe(true);
+    expect(shouldRevealModernUI(true, 'timetable', false)).toBe(false);
+    expect(shouldRevealModernUI(false, 'content', false)).toBe(false);
   });
 });

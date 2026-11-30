@@ -58,7 +58,11 @@ import {
   confirmNavigation,
   getActiveNavigationGuard,
 } from '../utils/navigationGuard';
-import { findLegacyTarget } from '../utils/legacyNav';
+import {
+  findLegacyTarget,
+  getLegacyActivation,
+  shouldRevealModernUI,
+} from '../utils/legacyNav';
 
 const navigateLegacy = (title: string, url?: string) => {
   const attemptFindAndClick = (attemptsLeft: number) => {
@@ -67,19 +71,11 @@ const navigateLegacy = (title: string, url?: string) => {
     try {
       const target = findLegacyTarget(title, url);
       if (target) {
-        const href = target.getAttribute('href') || '';
-        const onclick = target.getAttribute('onclick') || '';
-        if (href.toLowerCase().startsWith('javascript:')) {
-          const jsCode = href.slice(11);
+        const activation = getLegacyActivation(target);
+        if (activation.kind === 'code') {
           window.dispatchEvent(
             new CustomEvent('retop-execute-legacy', {
-              detail: { code: jsCode },
-            }),
-          );
-        } else if (onclick) {
-          window.dispatchEvent(
-            new CustomEvent('retop-execute-legacy', {
-              detail: { code: onclick },
+              detail: { code: activation.code },
             }),
           );
         } else {
@@ -900,8 +896,10 @@ export const DashboardApp = () => {
     }
 
     const dest = getDestinationView(link);
-    // Picking a retop page from search while in legacy VTOP brings retop back.
-    if (!isModernUI && dest !== 'content') setIsModernUI(true);
+    // Picking a retop page from search while in legacy VTOP brings retop back,
+    // but a forced legacy hand-off must not flash it first.
+    if (shouldRevealModernUI(isModernUI, dest, forceLegacy))
+      setIsModernUI(true);
 
     const isOffline =
       typeof window !== 'undefined' &&

@@ -200,3 +200,31 @@ export function findLegacyTarget(
   );
   return partialTextMatch ? partialTextMatch.el : null;
 }
+
+export type LegacyActivation =
+  | { kind: 'click' }
+  | { kind: 'code'; code: string };
+
+/**
+ * VTOP hangs real navigation off `data-url` links with a no-op `javascript:`
+ * href: only a real click reaches its delegated handler. Genuine JS calls must
+ * still run in the main world.
+ */
+export function getLegacyActivation(el: HTMLElement): LegacyActivation {
+  const href = (el.getAttribute('href') || '').trim();
+  const onclick = (el.getAttribute('onclick') || '').trim();
+  if (/^javascript:/i.test(href)) {
+    const code = href.slice(11).trim();
+    if (!code || /^void\s*\(0\)\s*;?$/i.test(code)) return { kind: 'click' };
+    return { kind: 'code', code };
+  }
+  if (onclick) return { kind: 'code', code: onclick };
+  return { kind: 'click' };
+}
+
+/** A forced legacy hand-off must not pop the retop UI back open first. */
+export const shouldRevealModernUI = (
+  isModernUI: boolean,
+  dest: string,
+  forceLegacy: boolean,
+): boolean => !isModernUI && dest !== 'content' && !forceLegacy;

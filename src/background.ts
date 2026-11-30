@@ -1,4 +1,8 @@
-import { entries as idbEntries, set as idbSet } from 'idb-keyval';
+import {
+  get as idbGet,
+  entries as idbEntries,
+  set as idbSet,
+} from 'idb-keyval';
 import { type PlannedDownload } from './utils/courseDownloads';
 import {
   isPwaSyncKey,
@@ -382,18 +386,35 @@ const googleCalendarSyncHandler: MessageHandler = (
   return true;
 };
 
-const portalScrapedDataHandler: MessageHandler = (
+export const portalScrapedDataHandler: MessageHandler = (
   message,
-  _sender,
+  sender,
   sendResponse,
 ) => {
-  const payload = message.payload || message.data;
-  if (payload) {
-    // Persist only; the PWA hydrates by pulling, so there is no push relay.
-    idbSet('retop_last_sync_payload', payload).catch(() => {});
-    idbSet('retop_last_sync_time', Date.now()).catch(() => {});
+  // Only our own content scripts may write the hydrated PWA snapshot.
+  if (!chrome.runtime?.id || sender?.id !== chrome.runtime.id) {
+    sendResponse({ success: false });
+    return true;
   }
-  sendResponse({ success: true });
+  const payload = message.payload || message.data;
+  const regNo = String(payload?.regNo || '').trim().toUpperCase();
+  const timestamp = Number(payload?.timestamp) || 0;
+  if (!payload || !regNo || !timestamp) {
+    sendResponse({ success: false });
+    return true;
+  }
+  void (async () => {
+    try {
+      const previous = Number(await idbGet('retop_last_sync_time')) || 0;
+      if (timestamp > previous) {
+        await idbSet('retop_last_sync_payload', { ...payload, regNo });
+        await idbSet('retop_last_sync_time', timestamp);
+      }
+      sendResponse({ success: true });
+    } catch {
+      sendResponse({ success: false });
+    }
+  })();
   return true;
 };
 

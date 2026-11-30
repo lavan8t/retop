@@ -634,6 +634,7 @@ export const DashboardApp = () => {
                   action: 'PORTAL_SCRAPED_DATA',
                   payload: {
                     user: { ...updatedUser, profileImgBase64: '' },
+                    regNo: currentReg,
                     lastAuthId: currentReg,
                     campus,
                     cachedUsers: usersForStorage,

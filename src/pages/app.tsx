@@ -53,7 +53,7 @@ import { FloatingViewToggle } from '../components/timetable/FloatingViewToggle';
 import { useSettings, applyTheme } from '../utils/settings-store';
 import { LegacyReturnButton } from '../components/LegacyReturnButton';
 import { SnackbarManager } from '../components/ui/Snackbar';
-import { isTypingEvent } from '../utils/keyboard';
+import { isControlActivationEvent, isTypingEvent } from '../utils/keyboard';
 import {
   confirmNavigation,
   getActiveNavigationGuard,
@@ -807,7 +807,8 @@ export const DashboardApp = () => {
         e.key === ' ' ||
         ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k');
 
-      if (shouldOpen) {
+      // space/enter on a focused button must activate that control, not the omnibox
+      if (shouldOpen && !isControlActivationEvent(e)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         isOmniboxOpenRef.current = true;

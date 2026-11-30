@@ -48,6 +48,26 @@ export function isInputElement(el: EventTarget | null): boolean {
   return false;
 }
 
+const CONTROL_ACTIVATION_SELECTOR =
+  "button, a[href], [role='button'], m3e-button, m3e-icon-button";
+
+/**
+ * True when a key event targets a native or Material button/link whose own
+ * Space activation a global hotkey must not steal.
+ */
+export function isControlActivationEvent(e: KeyboardEvent): boolean {
+  const onControl = (target: EventTarget | null) =>
+    target instanceof Element &&
+    typeof target.closest === 'function' &&
+    !!target.closest(CONTROL_ACTIVATION_SELECTOR);
+
+  const path =
+    typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
+  if (path.some(onControl)) return true;
+
+  return onControl(e.target) || onControl(getDeepActiveElement());
+}
+
 /**
  * Determines whether a keyboard event originated from typing into an input field,
  * taking into account event retargeting across Shadow DOM boundaries.

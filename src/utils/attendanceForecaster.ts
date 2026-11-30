@@ -5,6 +5,7 @@ import {
   DetailedAttendanceCourse,
 } from '../types/vtop';
 import { normalizeCourseCode } from './courseCodeMatching';
+import { parseVtopDate } from './formatting';
 import { CAMPUS_SLOTS, DAYS } from './timetable-slots';
 
 export interface AttendanceForecast {
@@ -111,8 +112,8 @@ export const calculateAttendanceForecast = (
         group.entries.forEach((entry: any) => {
           if (entry.courseCode === courseCode || entry.code === courseCode) {
             const rawDate = entry.examDate || entry.date || entry.dateStr;
-            const d = rawDate ? new Date(rawDate) : new Date(NaN);
-            if (!isNaN(d.getTime()) && d >= today) {
+            const d = rawDate ? parseVtopDate(rawDate) || new Date(rawDate) : null;
+            if (d && !isNaN(d.getTime()) && d >= today) {
               if (!examStartDate || d < examStartDate) {
                 examStartDate = d;
                 examName = group.title || entry.examTitle || 'Upcoming Exam';

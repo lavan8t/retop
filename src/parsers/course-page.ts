@@ -69,10 +69,12 @@ export const parseSyllabusModules = (
         return;
       }
 
-      const bookCell = cells.find((c) =>
-        /text\s*book|reference\s*book|recommended|reading/i.test(c),
-      );
-      if (bookCell !== undefined && cells.length >= 2) {
+      // Only a label cell marks a book row; a topics cell may legitimately
+      // mention "recommended reading" without being a book list.
+      if (
+        cells.length >= 2 &&
+        /text\s*book|reference\s*book|recommended|reading/i.test(cells[0])
+      ) {
         books.push(...splitBooks(cells[cells.length - 1]));
         return;
       }

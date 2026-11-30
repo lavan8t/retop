@@ -33,6 +33,19 @@ describe('consolidated course-page module table', () => {
     ]);
   });
 
+  it('keeps syllabus rows whose topics mention recommended reading', () => {
+    const result = parseCoursePage(`
+      <table><thead><tr>
+        <th>Module No</th><th>Module Name</th><th>Topics</th><th>Bloom's Level</th>
+      </tr></thead><tbody>
+        <tr><td>1</td><td>Fundamentals</td><td>Recommended reading: Ch 1</td><td>Remember</td></tr>
+        <tr><td>2</td><td>Advanced</td><td>Arrays</td><td>Apply</td></tr>
+      </tbody></table>`);
+
+    expect(result.syllabus.map((m) => m.number)).toEqual(['1', '2']);
+    expect(result.syllabus[0].topics).toBe('Recommended reading: Ch 1');
+  });
+
   it('keeps legacy inline-title module rows and topic continuations', () => {
     const result = parseCoursePage(`
       <div id="collapseModules"><table><tbody>

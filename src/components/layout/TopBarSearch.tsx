@@ -694,7 +694,11 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
   }, [isExpanded, setIsOmniboxOpen]);
 
   return (
-    <div ref={wrapperRef} className="relative flex h-full flex-col z-50">
+    <div
+      ref={wrapperRef}
+      inert={!isOmniboxOpen}
+      className="relative flex h-full flex-col z-50"
+    >
       {/* Material 3 text field */}
       <div className="px-3 pt-3 pb-1">
         <m3e-form-field

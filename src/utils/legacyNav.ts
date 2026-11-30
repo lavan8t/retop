@@ -202,24 +202,39 @@ export function findLegacyTarget(
 }
 
 export type LegacyActivation =
-  | { kind: 'click' }
+  | { kind: 'click'; selector: string }
   | { kind: 'code'; code: string };
+
+const clickSelector = (el: HTMLElement): string => {
+  const parts: string[] = [];
+  for (const attr of ['data-url', 'data-href', 'data-action']) {
+    const value = el.getAttribute(attr);
+    if (value) {
+      parts.push(`[${attr}=${JSON.stringify(value)}]`);
+      break;
+    }
+  }
+  const href = (el.getAttribute('href') || '').trim();
+  if (href && href !== '#') parts.push(`[href=${JSON.stringify(href)}]`);
+  return parts.join('');
+};
 
 /**
  * VTOP hangs real navigation off `data-url` links with a no-op `javascript:`
- * href: only a real click reaches its delegated handler. Genuine JS calls must
- * still run in the main world.
+ * href: only a click in the page's main world reaches its delegated handler
+ * without tripping CSP. Genuine JS calls must still run in that world too.
  */
 export function getLegacyActivation(el: HTMLElement): LegacyActivation {
   const href = (el.getAttribute('href') || '').trim();
   const onclick = (el.getAttribute('onclick') || '').trim();
   if (/^javascript:/i.test(href)) {
     const code = href.slice(11).trim();
-    if (!code || /^void\s*\(0\)\s*;?$/i.test(code)) return { kind: 'click' };
+    if (!code || /^void\s*\(0\)\s*;?$/i.test(code))
+      return { kind: 'click', selector: clickSelector(el) };
     return { kind: 'code', code };
   }
   if (onclick) return { kind: 'code', code: onclick };
-  return { kind: 'click' };
+  return { kind: 'click', selector: clickSelector(el) };
 }
 
 /** A forced legacy hand-off must not pop the retop UI back open first. */

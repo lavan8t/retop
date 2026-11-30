@@ -147,7 +147,16 @@ describe('getLegacyActivation', () => {
       document,
     );
     expect(target?.textContent?.trim()).toBe('Time Table');
-    expect(getLegacyActivation(target!)).toEqual({ kind: 'click' });
+    expect(getLegacyActivation(target!)).toEqual({
+      kind: 'click',
+      selector:
+        '[data-url="academics/common/StudentTimeTable"][href="javascript:void(0);"]',
+    });
+    // The selector resolves in the page's main world to the same anchor,
+    // without triggering a javascript:-URL CSP violation from the extension.
+    expect(document.querySelector((getLegacyActivation(target!) as any).selector)).toBe(
+      target,
+    );
   });
 
   it('keeps executing real legacy JS calls and plain onclick targets', () => {
@@ -167,7 +176,10 @@ describe('getLegacyActivation', () => {
 
     const plain = document.createElement('a');
     plain.setAttribute('href', '/vtop/content');
-    expect(getLegacyActivation(plain)).toEqual({ kind: 'click' });
+    expect(getLegacyActivation(plain)).toEqual({
+      kind: 'click',
+      selector: '[href="/vtop/content"]',
+    });
   });
 });
 

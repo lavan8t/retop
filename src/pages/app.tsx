@@ -78,6 +78,14 @@ const navigateLegacy = (title: string, url?: string) => {
               detail: { code: activation.code },
             }),
           );
+        } else if (activation.selector) {
+          // An isolated-world click on a javascript: anchor trips CSP and
+          // misses VTOP's delegated data-url handler; the main world must do it.
+          window.dispatchEvent(
+            new CustomEvent('retop-execute-legacy', {
+              detail: { selector: activation.selector },
+            }),
+          );
         } else {
           target.click();
         }

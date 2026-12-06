@@ -10,7 +10,13 @@ import {
   VtopRequestOptions,
   VtopResponse,
 } from './vtopBridge';
-import { extractCsrfFromHtml, extractRegNoFromHtml } from './sessionFacts';
+import {
+  createSessionFacts,
+  extractCsrfFromHtml,
+  extractRegNoFromHtml,
+  isSessionExpiredHtml,
+  type VtopSession,
+} from './sessionFacts';
 
 export type VtopCampus = 'vellore' | 'chennai' | 'vitap';
 
@@ -44,10 +50,6 @@ export function extractServerId(
   return null;
 }
 
-export function extractCSRFToken(html: string): string | null {
-  return extractCsrfFromHtml(html);
-}
-
 /** VTOP serves the CAPTCHA inline as a data URI rather than as a separate image. */
 export function extractCaptchaDataUri(html: string): string | null {
   const match = html.match(/src=["'](data:image\/[^"']+)["']/i);
@@ -73,20 +75,6 @@ function captchaImageFrom(resp: VtopResponse): string | null {
   return resp.isBinaryImage
     ? `data:${resp.imageMime};base64,${resp.bodyBase64}`
     : null;
-}
-
-export function isSessionExpiredResponse(html: string): boolean {
-  return (
-    html.includes('vtop/open/page') ||
-    html.includes('captchaStr') ||
-    html.includes('prelogin/setup') ||
-    html.includes('sessionExpiredCall') ||
-    (html.includes('stdForm') &&
-      html.includes('empForm') &&
-      html.includes('parentForm')) ||
-    html.includes('HTTP Status 404') ||
-    html.includes('Your session has timed out')
-  );
 }
 
 export interface CaptchaData {
@@ -183,12 +171,21 @@ function isAuthlessRoute(url: string): boolean {
 }
 
 export class VtopClient {
+  /** The one session seam; csrf/registrationNumber are read-only adapters. */
+  public readonly session: VtopSession;
+
   public campus: VtopCampus;
   public jsessionid: string;
   public serverId: string | null;
-  public csrf: string;
+
+  public get csrf(): string {
+    return this.session.csrf;
+  }
+
   /** The registration number. Sent as `authorizedID` and used as the cache key. */
-  public registrationNumber: string;
+  public get registrationNumber(): string {
+    return this.session.regNo;
+  }
   /** The identifier typed at sign-in. Often, but not always, the reg no. */
   public loginUsername: string;
   public studentName: string;
@@ -208,8 +205,10 @@ export class VtopClient {
     this.campus = options.campus || 'vellore';
     this.jsessionid = options.jsessionid;
     this.serverId = options.serverId || null;
-    this.csrf = options.csrf;
-    this.registrationNumber = options.registrationNumber;
+    this.session = createSessionFacts({
+      csrf: options.csrf,
+      regNo: options.registrationNumber,
+    });
     this.loginUsername = options.loginUsername || options.registrationNumber;
     this.studentName = options.studentName || options.registrationNumber;
     this.landingUrl = options.landingUrl || null;
@@ -303,12 +302,13 @@ export class VtopClient {
         const rServerId = extractServerId(redirectResp.setCookies);
         if (rServerId) this.serverId = rServerId;
 
-        if (isSessionExpiredResponse(redirectResp.body)) {
+        if (isSessionExpiredHtml(redirectResp.body)) {
           throw new Error('SESSION_EXPIRED');
         }
 
-        const newCsrf = extractCSRFToken(redirectResp.body);
-        if (newCsrf) this.csrf = newCsrf;
+        this.session.update({
+          csrf: extractCsrfFromHtml(redirectResp.body) || undefined,
+        });
 
         return redirectResp.body;
       }
@@ -320,12 +320,13 @@ export class VtopClient {
       throw new Error(`VTOP_ERROR: ${response.status}`);
     }
 
-    if (isSessionExpiredResponse(response.body)) {
+    if (isSessionExpiredHtml(response.body)) {
       throw new Error('SESSION_EXPIRED');
     }
 
-    const newCsrf = extractCSRFToken(response.body);
-    if (newCsrf) this.csrf = newCsrf;
+    this.session.update({
+      csrf: extractCsrfFromHtml(response.body) || undefined,
+    });
 
     return response.body;
   }
@@ -368,7 +369,7 @@ export class VtopClient {
       },
     });
 
-    const initialCsrf = extractCSRFToken(openPageResp.body);
+    const initialCsrf = extractCsrfFromHtml(openPageResp.body);
     if (!initialCsrf) {
       throw new Error('VTOP did not issue a CSRF token on /vtop/open/page');
     }
@@ -391,7 +392,7 @@ export class VtopClient {
     // up, and only signal reCAPTCHA if it produces no solvable image.
     const recaptcha = usesGoogleRecaptcha(setupResp.body);
 
-    let loginCsrf = extractCSRFToken(setupResp.body) || initialCsrf;
+    let loginCsrf = extractCsrfFromHtml(setupResp.body) || initialCsrf;
 
     let captchaImage = extractCaptchaDataUri(setupResp.body);
 
@@ -406,7 +407,7 @@ export class VtopClient {
 
       captchaImage = captchaImageFrom(captchaResp);
 
-      const fallbackCsrf = extractCSRFToken(captchaResp.body);
+      const fallbackCsrf = extractCsrfFromHtml(captchaResp.body);
       if (fallbackCsrf) loginCsrf = fallbackCsrf;
     }
 
@@ -446,7 +447,7 @@ export class VtopClient {
       throw new Error('Failed to initialize session with VTOP');
     }
 
-    const initialCsrf = extractCSRFToken(openPageResp.body) || '';
+    const initialCsrf = extractCsrfFromHtml(openPageResp.body) || '';
     let cookieStr = serverId
       ? `JSESSIONID=${jsessionid}; SERVERID=${serverId}`
       : `JSESSIONID=${jsessionid}`;
@@ -521,7 +522,7 @@ export class VtopClient {
     // handoff until that endpoint has been tried (see getCaptchaLive).
     const recaptcha = usesGoogleRecaptcha(loginHtml);
 
-    const loginCsrf = extractCSRFToken(loginHtml);
+    const loginCsrf = extractCsrfFromHtml(loginHtml);
     let effectiveCsrf = loginCsrf || initialCsrf;
 
     // Check if loginHtml already contains the CAPTCHA image
@@ -545,7 +546,7 @@ export class VtopClient {
 
       captchaImage = captchaImageFrom(captchaResp);
 
-      const fallbackCsrf = extractCSRFToken(captchaResp.body);
+      const fallbackCsrf = extractCsrfFromHtml(captchaResp.body);
       if (fallbackCsrf) effectiveCsrf = fallbackCsrf;
 
       const newJSession = extractJSessionId(captchaResp.setCookies);
@@ -608,7 +609,7 @@ export class VtopClient {
       throw new Error('Unable to refresh CAPTCHA from VTOP response');
     }
 
-    const newCsrf = extractCSRFToken(resp.body) || csrf;
+    const newCsrf = extractCsrfFromHtml(resp.body) || csrf;
     if (!live) {
       const newJSession = extractJSessionId(resp.setCookies);
       if (newJSession) currentJSession = newJSession;
@@ -682,7 +683,7 @@ export class VtopClient {
     }
 
     let responseText = response.body;
-    let currentCsrf = extractCSRFToken(responseText) || params.csrf;
+    let currentCsrf = extractCsrfFromHtml(responseText) || params.csrf;
 
     // Follow redirect if present. On live origins the browser already followed it
     // and response.url is the destination, so there is nothing left to chase.
@@ -780,7 +781,7 @@ export class VtopClient {
       if (dashServerId) serverId = dashServerId;
 
       responseText = dashResp.body;
-      const dashCsrf = extractCSRFToken(responseText);
+      const dashCsrf = extractCsrfFromHtml(responseText);
       if (dashCsrf) currentCsrf = dashCsrf;
     }
 
@@ -1007,7 +1008,7 @@ export class VtopClient {
       campus,
       jsessionid: params.jsessionid,
       serverId: params.serverId,
-      csrf: extractCSRFToken(html) || params.csrf,
+      csrf: extractCsrfFromHtml(html) || params.csrf,
       registrationNumber: regNo,
       loginUsername: params.username,
       studentName: regNo,

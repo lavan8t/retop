@@ -1,7 +1,7 @@
 /**
- * Current session facts: the single owner of csrf, registration number, session
- * mode and their refresh. Every scraper is an adapter over this seam; the
- * extraction rules and fallback chains live here so they cannot drift.
+ * VtopSession: the single owner of csrf, registration number, session mode and
+ * their refresh. Login takeover and ambient data-fetching share this seam; the
+ * extraction, update and expiry rules live here so they cannot drift.
  *
  * agents.md 9/10: the registration number is the value VTOP renders as
  * authorizedID / authorizedIDX, never the sign-in username. Ambient same-origin
@@ -20,6 +20,24 @@ export interface SessionFacts {
 }
 
 export type SessionCredentials = Pick<SessionFacts, 'csrf' | 'regNo'>;
+
+export const SESSION_EXPIRED_MESSAGE =
+  'VTOP session expired. You may need to log in again.';
+
+/** HTML VTOP returns when the browser no longer holds an authenticated session. */
+export function isSessionExpiredHtml(html: string): boolean {
+  return (
+    html.includes('vtop/open/page') ||
+    html.includes('captchaStr') ||
+    html.includes('prelogin/setup') ||
+    html.includes('sessionExpiredCall') ||
+    (html.includes('stdForm') &&
+      html.includes('empForm') &&
+      html.includes('parentForm')) ||
+    html.includes('HTTP Status 404') ||
+    html.includes('Your session has timed out')
+  );
+}
 
 const CSRF_MIN = 6; // historical "length > 5" rule
 const REGNO_MIN = 4; // historical "length > 3" rule
@@ -172,6 +190,9 @@ export interface SessionFactsSource {
   update(patch: Partial<SessionCredentials>): SessionFacts;
   snapshot(): SessionFacts;
 }
+
+/** Canonical session interface shared by VtopClient and VTOPNetwork. */
+export type VtopSession = SessionFactsSource;
 
 /**
  * Mutable session seam. Mirrors accepted values to the legacy window globals

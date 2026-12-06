@@ -53,8 +53,10 @@ import {
   createSessionFacts,
   extractCsrfFromHtml,
   extractRegNoFromHtml,
+  isSessionExpiredHtml,
   readSessionFactsFromDocument,
-  type SessionFactsSource,
+  SESSION_EXPIRED_MESSAGE,
+  type VtopSession,
 } from './sessionFacts';
 import { currentAuthId } from './attendanceSemester';
 import { stripProfilePhotosForCache } from './profileCache';
@@ -117,9 +119,6 @@ export const getParserForKey = (
   return null;
 };
 
-export const SESSION_EXPIRED_MESSAGE =
-  'VTOP session expired. You may need to log in again.';
-
 export async function diagnoseNetworkError(): Promise<string> {
   // 1. Check internet connectivity first
   let hasInternet = typeof navigator !== 'undefined' ? navigator.onLine : true;
@@ -158,6 +157,7 @@ export async function diagnoseNetworkError(): Promise<string> {
 
     const html = await res.text();
     if (
+      isSessionExpiredHtml(html) ||
       html.includes('login') ||
       html.includes('authorizedID') ||
       html.includes('vtopLogin') ||
@@ -174,7 +174,7 @@ export async function diagnoseNetworkError(): Promise<string> {
 
 export class VTOPNetwork {
   /** The one session seam; csrf/authorizedID below are read-only adapters. */
-  public readonly session: SessionFactsSource;
+  public readonly session: VtopSession;
 
   public get csrf(): string {
     return this.session.csrf;

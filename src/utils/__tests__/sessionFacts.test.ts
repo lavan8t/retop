@@ -5,6 +5,7 @@ import {
   extractCsrfFromHtml,
   extractRegNoFromHtml,
   extractSessionFactsFromHtml,
+  isSessionExpiredHtml,
   readSessionFactsFromDocument,
   type SessionMode,
 } from '../sessionFacts';
@@ -21,6 +22,41 @@ describe('session facts', () => {
       'csrf-token-var',
     );
     expect(extractCsrfFromHtml('<div>no token</div>')).toBeNull();
+  });
+
+  it('extracts CSRF tokens from form inputs, meta tags and JavaScript variables', () => {
+    expect(
+      extractCsrfFromHtml(
+        '<form><input type="hidden" name="_csrf" value="csrf-token-abc-123" /></form>',
+      ),
+    ).toBe('csrf-token-abc-123');
+    expect(
+      extractCsrfFromHtml(
+        '<html><head><meta name="_csrf" content="csrf-token-meta-456" /></head></html>',
+      ),
+    ).toBe('csrf-token-meta-456');
+    expect(
+      extractCsrfFromHtml(
+        "<script>var csrfValue = 'csrf-token-var-789';</script>",
+      ),
+    ).toBe('csrf-token-var-789');
+    expect(extractCsrfFromHtml('<div>No token here</div>')).toBeNull();
+  });
+
+  it('detects expired session HTML patterns accurately', () => {
+    expect(
+      isSessionExpiredHtml('<html>Redirecting to vtop/open/page</html>'),
+    ).toBe(true);
+    expect(isSessionExpiredHtml('<div>sessionExpiredCall()</div>')).toBe(true);
+    expect(isSessionExpiredHtml('<h3>HTTP Status 404</h3>')).toBe(true);
+    expect(isSessionExpiredHtml('<p>Your session has timed out</p>')).toBe(
+      true,
+    );
+    expect(
+      isSessionExpiredHtml(
+        "<table id='AttendanceDetailDataTable'>Valid Data</table>",
+      ),
+    ).toBe(false);
   });
 
   it('extracts the last valid csrf token within each HTML source', () => {

@@ -192,6 +192,21 @@ export const NAV_DESTINATIONS: readonly NavDestination[] = [
   { view: 'profile', label: 'Profile', icon: 'person' },
 ] as const;
 
+/** The compact destination subset shown on narrow viewports' bottom nav bar. */
+export const NAV_BAR_VIEWS: readonly ViewType[] = [
+  'dashboard',
+  'timetable',
+  'attendance',
+  'digitalAssignments',
+  'profile',
+] as const;
+
+export const getNavBarDestinations = (campus: string): NavDestination[] =>
+  NAV_DESTINATIONS.filter(
+    (d) =>
+      NAV_BAR_VIEWS.includes(d.view) && isViewAvailableOnCampus(d.view, campus),
+  );
+
 /** Page-local refresh listeners the shell reload is allowed to notify. */
 export const PAGE_REFRESH_EVENTS: Partial<Record<ViewType, string>> = {
   marks: 'retop-refresh-marks',

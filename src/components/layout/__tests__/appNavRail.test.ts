@@ -5,7 +5,8 @@ import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { NAV_DESTINATIONS } from '../../../utils/routes';
+import { NAV_DESTINATIONS, getNavBarDestinations } from '../../../utils/routes';
+import { useDataStore } from '../../../store/dataStore';
 import { AppNavRail } from '../AppNavRail';
 
 const root = resolve(import.meta.dir, '../../../..');
@@ -58,23 +59,34 @@ describe('primary navigation destinations', () => {
       expect(destination.label.length).toBeGreaterThan(0);
       expect(destination.icon).toMatch(/^[a-z][a-z0-9_]*$/);
     }
+
+    expect(getNavBarDestinations('vellore').map((d) => d.view)).toEqual([
+      'dashboard',
+      'timetable',
+      'attendance',
+      'digitalAssignments',
+      'profile',
+    ]);
   });
 });
 
 describe('M3E nav source contract', () => {
-  test('the rail renders accessible M3E nav items with a search FAB', () => {
+  test('rail is always expanded without a collapse toggle and pairs with a bottom nav bar', () => {
     const source = read('src/components/layout/AppNavRail.tsx');
+    const css = read('src/input.css');
     expect(source).toContain('M3eNavRail');
+    expect(source).toContain('M3eNavBar');
     expect(source).toContain('M3eNavItem');
-    expect(source).not.toContain('M3eNavBar');
     expect(source).toContain('M3eMenu');
     expect(source).toContain('M3eMenuItem');
     expect(source).toContain('M3eFab');
     expect(source).toContain('aria-label="Primary navigation"');
     expect(source).toContain('slot="icon"');
     expect(source).toContain('mode="expanded"');
-    expect(source).toContain('M3eNavRailToggle');
-    expect(source).toContain('<M3eNavRailToggle for="app-nav-rail" />');
+    expect(source).toContain('mode="compact"');
+    expect(source).not.toContain('M3eNavRailToggle');
+    expect(source).not.toContain('m3e-nav-rail-toggle');
+    expect(css).not.toContain(':state(--compact)');
     expect(source).toContain('variant="rounded"');
     expect(source).toContain('nav-rail-icon');
   });
@@ -114,9 +126,12 @@ describe('M3E nav source contract', () => {
         .querySelector('.nav-rail-category')!
         .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    expect(host.querySelector('m3e-menu-item')?.textContent).toBe('Timetable');
+    const railMenu = host.querySelector('#rail-category-menu')!;
+    expect(railMenu.querySelector('m3e-menu-item')?.textContent).toBe(
+      'Timetable',
+    );
     await act(async () => {
-      host
+      railMenu
         .querySelector('m3e-menu-item')!
         .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
@@ -125,24 +140,58 @@ describe('M3E nav source contract', () => {
     host.remove();
   });
 
-  test('collapsed rail hides labels via the M3E compact custom state', () => {
-    const source = read('src/components/layout/AppNavRail.tsx');
-    const css = read('src/input.css');
-    expect(source).toContain(
-      '<span className="nav-rail-label">{destination.label}</span>',
+  test('bottom bar below md exposes Search FAB, brand switch and real menu tree', async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    let clicked: unknown = null;
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(
+        React.createElement(AppNavRail, {
+          ...railProps,
+          onLinkClick: (link) => {
+            clicked = link;
+          },
+        }),
+      );
+    });
+
+    const bar = host.querySelector('m3e-nav-bar#app-nav-bar')!;
+    expect(bar).not.toBeNull();
+    expect(bar.getAttribute('class')).toContain('md:hidden');
+    expect(bar.getAttribute('mode')).toBe('compact');
+    expect(bar.querySelector('m3e-fab[aria-label="Search"]')).not.toBeNull();
+    expect(
+      bar.querySelector('button[aria-label="Open native VTOP"]'),
+    ).not.toBeNull();
+
+    const trigger = bar.querySelector('.nav-bar-menu-trigger')!;
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const bottomMenu = host.querySelector('#bottom-category-menu')!;
+    expect(bottomMenu.getAttribute('position-y')).toBe('above');
+    expect(bottomMenu.querySelector('m3e-menu-item')?.textContent).toBe(
+      'Academics',
     );
-    // The toggle changes currentMode, not the `mode` attribute, so the rail's
-    // `:state(--compact)` custom state is the only reliable collapsed signal.
-    expect(css).toContain(
-      '#retop-root m3e-nav-rail:is(:state(--compact), :--compact) .nav-rail-label',
-    );
-    expect(css).toContain('display: none');
-    // The shadow-DOM label wrapper has no ::part; collapsing the inherited M3E
-    // item spacing removes the empty wrapper's gap when the slot is hidden.
-    expect(css).toContain(
-      '#retop-root m3e-nav-rail:is(:state(--compact), :--compact)',
-    );
-    expect(css).toContain('--m3e-nav-item-spacing: 0px');
+
+    await act(async () => {
+      bottomMenu
+        .querySelector('m3e-menu-item')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const items = Array.from(bottomMenu.querySelectorAll('m3e-menu-item'));
+    expect(items).toHaveLength(2);
+    expect(items[1].textContent).toBe('Timetable');
+
+    await act(async () => {
+      items[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(clicked).toBe(menuCategories[0].links[0]);
+
+    await act(async () => root.unmount());
+    host.remove();
   });
 
   test('short viewports compact the rail so all destinations fit without scrolling', () => {
@@ -183,45 +232,6 @@ describe('M3E nav source contract', () => {
     expect(140 + 10 * height + 10 * itemSpace + topSpace).toBeLessThan(638);
   });
 
-  test('compact rail centres chrome and icons on the rail centre line', () => {
-    const css = read('src/input.css');
-    const source = read('src/components/layout/AppNavRail.tsx');
-    expect(css).toContain(
-      '#retop-root m3e-nav-rail:is(:state(--compact), :--compact) {\n  --m3e-nav-item-spacing: 0px;\n  --m3e-nav-rail-inline-padding: 0px;\n  --m3e-nav-bar-vertical-item-width: var(--m3e-nav-rail-compact-width, 96px);\n}',
-    );
-    expect(css).toContain(
-      '#retop-root m3e-nav-rail:is(:state(--compact), :--compact) > m3e-fab {\n  margin-inline: auto;\n}',
-    );
-    expect(css).toContain('> .nav-rail-top-row,');
-    expect(css).toContain('> .nav-rail-brand-row {');
-    expect(css).toContain('.nav-rail-brand-glyph {');
-    expect(css).toContain('padding-inline: 0;\n  justify-content: center;');
-    for (const className of [
-      'nav-rail-top-row',
-      'nav-rail-brand-row',
-      'nav-rail-brand-glyph',
-    ]) {
-      expect(source).toContain(className);
-    }
-  });
-
-  test('toggle sits in its own row above the brand control', () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(AppNavRail, railProps),
-    );
-    const toggle = markup.indexOf('aria-label="Toggle navigation"');
-    const brand = markup.indexOf('aria-label="retop home"');
-    expect(toggle).toBeGreaterThan(-1);
-    expect(brand).toBeGreaterThan(toggle);
-    // The toggle's enclosing div closes before the brand row opens.
-    const toggleRow = markup.slice(
-      markup.lastIndexOf('<div', toggle),
-      markup.indexOf('</div>', toggle) + '</div>'.length,
-    );
-    expect(toggleRow).toContain('aria-label="Toggle navigation"');
-    expect(toggleRow).not.toContain('aria-label="retop home"');
-  });
-
   test('selected icons drive M3E filled state, not host FILL CSS', () => {
     const source = read('src/components/layout/AppNavRail.tsx');
     const css = read('src/input.css');
@@ -240,9 +250,9 @@ describe('M3E nav source contract', () => {
     }
   });
 
-  test('brand control dissolves re. into Times New Roman VTOP in place', () => {
+  test('brand control dissolves re. into Times New Roman VTOP and opens native VTOP on tap', async () => {
     const source = read('src/components/layout/AppNavRail.tsx');
-    expect(source).toContain('re.');
+    expect(source).toContain('re');
     expect(source).toContain('VTOP');
     expect(source).toContain("font-['IDCardTimes',Times,serif]!");
     expect(source).not.toContain('font-vtop');
@@ -253,13 +263,67 @@ describe('M3E nav source contract', () => {
     );
     expect(source).toContain('var(--md-sys-color-secondary-container)');
     expect(source).toContain('var(--md-sys-color-on-secondary-container)');
+
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    let vtopTaps = 0;
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(
+        React.createElement(AppNavRail, {
+          ...railProps,
+          onVtop: () => {
+            vtopTaps++;
+          },
+        }),
+      );
+    });
+    await act(async () => {
+      host
+        .querySelector('button[aria-label="Open native VTOP"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vtopTaps).toBe(1);
+    await act(async () => root.unmount());
+    host.remove();
+  });
+
+  test('single semester selector lives at the bottom of the rail and never in TopBar', async () => {
+    const topBarSource = read('src/components/layout/TopBar.tsx');
+    expect(topBarSource).not.toContain('SemesterDropdown');
+
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const saved = useDataStore.getState();
+    useDataStore.setState({
+      ttSemesters: [{ id: 'SEM1', label: 'Fall 2026-27' }] as any,
+      attSelectedSem: 'SEM1',
+    } as any);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(AppNavRail, {
+            ...railProps,
+            currentView: 'attendance',
+          }),
+        );
+      });
+      expect(host.querySelectorAll('m3e-select')).toHaveLength(1);
+      expect(host.querySelector('.nav-rail-semester')).not.toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+      useDataStore.setState(saved);
+    }
   });
 
   test('the left rail has no VIT wordmark above the brand control', () => {
     const source = read('src/components/layout/AppNavRail.tsx');
     expect(source).not.toContain('vitLogo.svg');
     expect(source).not.toContain('WebkitMaskImage');
-    expect(source).toContain('retop home');
     expect(source).toContain('Open native VTOP');
   });
 
@@ -270,16 +334,20 @@ describe('M3E nav source contract', () => {
         currentView: 'attendance',
       }),
     );
-    const icons = [...markup.matchAll(/<m3e-icon(?=[\s>])[^>]*>/g)].map(
+    const railMarkup = markup.slice(
+      markup.indexOf('<m3e-nav-rail'),
+      markup.indexOf('</m3e-nav-rail>'),
+    );
+    const railIcons = [...railMarkup.matchAll(/<m3e-icon(?=[\s>])[^>]*>/g)].map(
       (m) => m[0],
     );
-    // One rail icon per destination, plus the search and toggle icons. M3E
-    // renders a boolean `filled` attribute only on the selected rail icon.
-    expect(icons.filter((icon) => icon.includes('filled=""'))).toHaveLength(1);
-    expect(markup).not.toContain('<m3e-nav-bar');
-    for (const icon of icons) {
+    expect(railIcons.filter((icon) => icon.includes('filled=""'))).toHaveLength(
+      1,
+    );
+    for (const icon of railIcons) {
       expect(icon).toContain('variant="rounded"');
     }
+    expect(markup).toContain('<m3e-nav-bar id="app-nav-bar"');
     expect(markup).toContain('<span class="nav-rail-label">Attendance</span>');
     expect(markup).toContain('aria-label="Primary navigation"');
   });
@@ -294,7 +362,6 @@ describe('M3E nav source contract', () => {
     for (const tag of [
       'm3e-nav-rail',
       'm3e-nav-item',
-      'm3e-nav-rail-toggle',
       'm3e-nav-bar',
       'm3e-menu',
       'm3e-menu-item',

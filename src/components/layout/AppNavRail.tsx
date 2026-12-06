@@ -6,21 +6,25 @@ import {
   M3eFab,
   M3eIcon,
   M3eIconButton,
+  M3eMenu,
+  M3eMenuItem,
   M3eTooltip,
 } from '../attendance/m3eTags';
-import { ViewType } from '../../types/vtop';
+import { MenuCategory, QuickLink, ViewType } from '../../types/vtop';
 import { NAV_DESTINATIONS, isViewAvailableOnCampus } from '../../utils/routes';
 import { currentCampus } from '../../utils/campus';
 
 /**
- * Shared primary navigation: an M3E nav rail with inline labels that collapses
- * via M3E's compact state, reusing the destination map and `onSearch`.
+ * Shared primary navigation: an M3E nav rail with inline labels, the real VTOP
+ * categories in a right-side M3E flyout, and the destination map from `routes`.
  */
 export interface AppNavRailProps {
   currentView: string;
   onNavigate: (view: ViewType) => void;
   onSearch: () => void;
   onVtop: () => void;
+  menuCategories: MenuCategory[];
+  onLinkClick: (link: QuickLink) => void;
 }
 
 /** M3E tokens bound to Material 3 color roles (see the nav-rail color roles).
@@ -69,12 +73,59 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
   onNavigate,
   onSearch,
   onVtop,
+  menuCategories,
+  onLinkClick,
 }) => {
   const [brandHover, setBrandHover] = React.useState(false);
+  const [activeCategory, setActiveCategory] = React.useState<string | null>(
+    null,
+  );
+  const menuRef = React.useRef<any>(null);
+  const closeTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const campus = currentCampus();
   const destinations = NAV_DESTINATIONS.filter((d) =>
     isViewAvailableOnCampus(d.view, campus),
   );
+  // Empty categories have no trigger and never produce an empty flyout.
+  const categories = menuCategories.filter(
+    (category) => category.links.length > 0,
+  );
+
+  const cancelClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => {
+      menuRef.current?.hide?.();
+      setActiveCategory(null);
+    }, 250);
+  };
+  React.useEffect(() => cancelClose, []);
+
+  // One reused flyout owns Escape, click-outside and focus restore. Hover and
+  // tap share the same idempotent path so touch devices do not double-toggle.
+  const openCategory = (category: MenuCategory, trigger: HTMLElement) => {
+    cancelClose();
+    const menu = menuRef.current;
+    if (activeCategory === category.id && menu?.isOpen) return;
+    if (menu?.isOpen) menu.hide();
+    setActiveCategory(category.id);
+    void menu?.show?.(trigger);
+  };
+  const handleToggle = () => {
+    // Ignore a close event from a switch that reopened the menu already.
+    if (!menuRef.current?.isOpen) setActiveCategory(null);
+  };
+  const handleLink = (link: QuickLink) => {
+    cancelClose();
+    onLinkClick(link);
+    menuRef.current?.hide?.(true);
+    setActiveCategory(null);
+  };
+
   return (
     <>
       {/* Wide: expanded rail. `mode="expanded"` keeps icon + label on one line. */}
@@ -84,6 +135,7 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
         mode="expanded"
         aria-label="Primary navigation"
         style={navColorTokens}
+        onPointerLeave={scheduleClose}
       >
         {/* Toggle sits in its own row above the brand control. */}
         <div className="nav-rail-top-row w-full min-h-10 pl-3 pr-2 flex items-center justify-end">
@@ -160,7 +212,46 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
             onNavigate={onNavigate}
           />
         ))}
+
+        {categories.map((category) => (
+          <button
+            key={category.id}
+            type="button"
+            className="nav-rail-category min-h-10 w-full px-3 flex items-center justify-start text-xs font-bold text-(--text-muted) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) cursor-pointer"
+            aria-haspopup="menu"
+            aria-controls="rail-category-menu"
+            aria-expanded={activeCategory === category.id}
+            title={category.title}
+            onPointerEnter={(event) =>
+              openCategory(category, event.currentTarget)
+            }
+            onClick={(event) => openCategory(category, event.currentTarget)}
+          >
+            <span className="truncate">{category.title}</span>
+          </button>
+        ))}
       </M3eNavRail>
+
+      {categories.length > 0 && (
+        <M3eMenu
+          ref={menuRef}
+          id="rail-category-menu"
+          position-x="after"
+          position-y="below"
+          onToggle={handleToggle}
+          onPointerEnter={cancelClose}
+          onPointerLeave={scheduleClose}
+        >
+          {(
+            categories.find((category) => category.id === activeCategory)
+              ?.links || []
+          ).map((link) => (
+            <M3eMenuItem key={link.url} onClick={() => handleLink(link)}>
+              {link.title}
+            </M3eMenuItem>
+          ))}
+        </M3eMenu>
+      )}
     </>
   );
 };

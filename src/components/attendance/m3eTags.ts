@@ -35,5 +35,7 @@ export const M3eNavRail: any = 'm3e-nav-rail';
 export const M3eNavItem: any = 'm3e-nav-item';
 export const M3eNavRailToggle: any = 'm3e-nav-rail-toggle';
 export const M3eNavBar: any = 'm3e-nav-bar';
+export const M3eMenu: any = 'm3e-menu';
+export const M3eMenuItem: any = 'm3e-menu-item';
 export const M3eFab: any = 'm3e-fab';
 export const M3eIcon: any = 'm3e-icon';

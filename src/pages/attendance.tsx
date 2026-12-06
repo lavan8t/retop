@@ -170,7 +170,7 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
   );
 
   const listPane = (
-    <div className="flex flex-col h-full min-h-0 pb-32 lg:pb-12 px-4 md:px-6">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto custom-scrollbar pb-32 lg:pb-12 px-4 md:px-6">
       {overview}
       <CourseList
         courses={detailedAttendance}

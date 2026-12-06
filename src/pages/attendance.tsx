@@ -32,8 +32,6 @@ const useIsWide = (): boolean => {
 export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
   const {
     attSelectedSem,
-    setAttSelectedSem,
-    ttSemesters,
     detailedAttendance,
     attLoading,
     attendanceRecords,
@@ -47,7 +45,6 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [loadFailed, setLoadFailed] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const isWide = useIsWide();
@@ -65,17 +62,12 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
       const state = useDataStore.getState();
       const sem = state.attSelectedSem || state.ttSelectedSem;
       if (!sem || !network) return;
-      setRefreshing(true);
-      try {
-        await state.fetchDetailedAttendance(network, sem, forceRefresh);
-        const after = useDataStore.getState();
-        setLoadFailed(
-          after.detailedAttendance.length === 0 &&
-            after.status !== 'Offline - Not Synced',
-        );
-      } finally {
-        setRefreshing(false);
-      }
+      await state.fetchDetailedAttendance(network, sem, forceRefresh);
+      const after = useDataStore.getState();
+      setLoadFailed(
+        after.detailedAttendance.length === 0 &&
+          after.status !== 'Offline - Not Synced',
+      );
     },
     [network],
   );

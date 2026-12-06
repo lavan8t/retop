@@ -8,11 +8,13 @@ import {
   M3eIconButton,
   M3eMenu,
   M3eMenuItem,
-  M3eTooltip,
 } from '../attendance/m3eTags';
 import { MenuCategory, QuickLink, ViewType } from '../../types/vtop';
 import { NAV_DESTINATIONS, isViewAvailableOnCampus } from '../../utils/routes';
 import { currentCampus } from '../../utils/campus';
+import { useAppStore } from '../../store/appStore';
+import { useDataStore } from '../../store/dataStore';
+import { SemesterDropdown } from '../ui/Dropdown';
 
 /**
  * Shared primary navigation: an M3E nav rail with inline labels, the real VTOP
@@ -25,7 +27,87 @@ export interface AppNavRailProps {
   onVtop: () => void;
   menuCategories: MenuCategory[];
   onLinkClick: (link: QuickLink) => void;
+  network?: any;
+  onTimetableSemChange?: (semId: string) => void;
 }
+
+/** The one semester selector follows the current view's existing store. */
+const getSemesterControl = (
+  view: string,
+  app: ReturnType<typeof useAppStore.getState>,
+  data: ReturnType<typeof useDataStore.getState>,
+  network: any,
+  onTimetableSemChange?: (semId: string) => void,
+): {
+  semesters: any;
+  selectedId: string;
+  onChange: (id: string) => void;
+} | null => {
+  switch (view) {
+    case 'timetable':
+      return {
+        semesters: data.ttSemesters,
+        selectedId: data.ttSelectedSem,
+        onChange: (id) =>
+          onTimetableSemChange
+            ? onTimetableSemChange(id)
+            : data.setTtSelectedSem(id),
+      };
+    case 'calendar':
+      return {
+        semesters: data.calSemesters,
+        selectedId: data.calSelectedSem,
+        onChange: data.setCalSelectedSem,
+      };
+    case 'marks':
+      return {
+        semesters: app.marksSemesters,
+        selectedId: app.marksSelectedSem,
+        onChange: app.setMarksSelectedSem,
+      };
+    case 'grades':
+      return {
+        semesters: app.gradesSemesters,
+        selectedId: app.gradesSelectedSem,
+        onChange: app.setGradesSelectedSem,
+      };
+    case 'coursePage':
+      return {
+        semesters: data.cpSemesters,
+        selectedId: data.cpSelectedSem,
+        onChange: (id) => {
+          data.setCpSelectedSem(id);
+          app.setCpSelectedCourseId('');
+        },
+      };
+    case 'digitalAssignments':
+      return {
+        semesters: data.daSemesters,
+        selectedId: data.daSelectedSem,
+        onChange: (id) => {
+          data.setDaSelectedSem(id);
+          if (network) data.fetchDACourses(network, id);
+        },
+      };
+    case 'examSchedule':
+      return {
+        semesters: data.examSemesters,
+        selectedId: data.examSelectedSem,
+        onChange: (id) => {
+          data.setExamSelectedSem(id);
+          if (network) data.fetchExamSchedule(network, id);
+        },
+      };
+    case 'attendance':
+      return {
+        semesters: data.ttSemesters,
+        selectedId: data.attSelectedSem,
+        onChange: data.setAttSelectedSem,
+      };
+    default:
+      return null;
+  }
+};
 
 /** M3E tokens bound to Material 3 color roles (see the nav-rail color roles).
  *  Spacing tokens live in input.css so short viewports can compact the rail. */
@@ -75,6 +157,8 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
   onVtop,
   menuCategories,
   onLinkClick,
+  network,
+  onTimetableSemChange,
 }) => {
   const [brandHover, setBrandHover] = React.useState(false);
   const [activeCategory, setActiveCategory] = React.useState<string | null>(
@@ -91,6 +175,15 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
   // Empty categories have no trigger and never produce an empty flyout.
   const categories = menuCategories.filter(
     (category) => category.links.length > 0,
+  );
+  const app = useAppStore();
+  const data = useDataStore();
+  const semesterControl = getSemesterControl(
+    currentView,
+    app,
+    data,
+    network,
+    onTimetableSemChange,
   );
 
   const cancelClose = () => {
@@ -161,7 +254,7 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
             onMouseLeave={() => setBrandHover(false)}
             onFocus={() => setBrandHover(true)}
             onBlur={() => setBrandHover(false)}
-            onClick={brandHover ? onVtop : () => onNavigate('dashboard')}
+            onClick={onVtop}
             className="relative min-h-10 min-w-0 flex-1 flex items-center justify-start outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) cursor-pointer select-none"
           >
             <span className="relative block h-8 w-full">
@@ -230,6 +323,18 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
             <span className="truncate">{category.title}</span>
           </button>
         ))}
+
+        {semesterControl &&
+          Array.isArray(semesterControl.semesters) &&
+          semesterControl.semesters.length > 0 && (
+            <div className="nav-rail-semester mt-auto w-full px-2 pt-3 pb-2 border-t border-(--border-dim)">
+              <SemesterDropdown
+                semesters={semesterControl.semesters}
+                selectedId={semesterControl.selectedId}
+                onChange={semesterControl.onChange}
+              />
+            </div>
+          )}
       </M3eNavRail>
 
       {categories.length > 0 && (

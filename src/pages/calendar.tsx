@@ -11,6 +11,8 @@ import {
   List,
 } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { VTOPNetwork } from '../utils/network';
+import { ClassGroupDropdown } from '../components/ui/Dropdown';
+import { ConnectedViewToggle } from '../components/ui/ConnectedViewToggle';
 
 import {
   parseCalendarSemesters,
@@ -324,6 +326,24 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
 
   return (
     <div className="h-full w-full flex flex-col bg-(--bg-main) text-(--text-main) overflow-hidden px-1 sm:px-3 md:px-6 max-w-425 mx-auto">
+      <div className="flex flex-wrap items-center justify-end gap-2 py-2 shrink-0">
+        {calClassGroups.length > 0 && (
+          <ClassGroupDropdown
+            groups={calClassGroups}
+            selectedId={calSelectedGroup}
+            onChange={setCalSelectedGroup}
+          />
+        )}
+        <ConnectedViewToggle
+          ariaLabel="Calendar view"
+          options={[
+            { value: 'grid', label: 'Grid View', Icon: GridView },
+            { value: 'list', label: 'List View', Icon: List },
+          ]}
+          value={calViewMode}
+          onChange={setCalViewMode}
+        />
+      </div>
       {calLoadingMonths ? (
         <div className="flex-1 flex flex-col pb-8 px-2 animate-pulse min-h-0 h-full overflow-hidden">
           <div className="flex-1 grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 auto-rows-[minmax(38px,auto)] sm:auto-rows-[minmax(50px,auto)] md:auto-rows-[minmax(64px,auto)]">
@@ -603,7 +623,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
                                 !day.isInstructional;
 
                               if (isToday) {
-                                bgClass += ' z-10 ring-1 ring-(--md-sys-color-outline)';
+                                bgClass +=
+                                  ' z-10 ring-1 ring-(--md-sys-color-outline)';
                                 numberClass =
                                   'text-(--md-sys-color-on-primary) bg-(--md-sys-color-primary) w-8 h-8 rounded-full flex items-center justify-center font-black text-sm';
                               }

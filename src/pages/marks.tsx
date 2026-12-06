@@ -8,8 +8,10 @@ import { EmptyState } from '../components/EmptyState';
 import { MarksCourseCard } from '../components/marks/MarksCourseCard';
 import { ensureM3eComponents } from '../utils/m3e';
 
+import { useAppStore } from '../store/appStore';
 import { useDataStore } from '../store/dataStore';
 import { OfflineNotSynced } from '../components/ui/OfflineNotSynced';
+import { MaterialSwitch } from '../components/MaterialSwitch';
 
 interface MarksPageProps {
   network: VTOPNetwork;
@@ -176,12 +178,23 @@ export const MarksPage: React.FC<MarksPageProps> = ({
     );
   }
 
+  const setIsMarksModernView = useAppStore((s) => s.setIsMarksModernView);
   const isLoading = (loading || fetchingMarks) && marksData.length === 0;
 
   return (
     <div className="h-full flex flex-col bg-transparent text-(--text-main) overflow-hidden">
       <div className="flex-1 overflow-y-auto custom-scrollbar px-5 pt-3 pb-32 md:pb-12">
         <div className="mx-auto w-full max-w-7xl pt-2">
+          <div className="mb-3 flex items-center justify-end gap-2">
+            <span className="text-xs font-bold text-(--text-muted)">
+              Modern View
+            </span>
+            <MaterialSwitch
+              label="Modern view"
+              selected={isModernView}
+              onChange={setIsMarksModernView}
+            />
+          </div>
           {isLoading ? (
             <div
               className="grid gap-3 animate-pulse"

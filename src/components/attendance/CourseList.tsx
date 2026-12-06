@@ -19,6 +19,7 @@ const TONE_TEXT: Record<AttendanceTone, string> = {
 
 /** Spotlight-style connected rows: 2px gaps, p-3, rounded, no per-row card. */
 const listSurfaceStyle = {
+  overflowY: 'visible',
   '--m3e-segmented-list-segment-gap': '2px',
   '--m3e-segmented-list-container-shape': '1rem',
   '--m3e-segmented-list-item-container-shape': '0.25rem',

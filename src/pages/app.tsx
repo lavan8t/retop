@@ -1026,6 +1026,8 @@ export const DashboardApp = () => {
           }}
           menuCategories={menu}
           onLinkClick={handleLinkClick}
+          network={networkRef.current}
+          onTimetableSemChange={handleTimetableSemChange}
         />
 
         <div className="flex flex-col flex-1 min-h-0 mb-20 md:mb-0 md:ml-[220px] pointer-events-auto overflow-hidden">
@@ -1035,8 +1037,6 @@ export const DashboardApp = () => {
             handleLinkClick={handleLinkClick}
             setCurrentView={navigateToView}
             pinnedLinks={pinnedLinks}
-            onTimetableSemChange={handleTimetableSemChange}
-            network={networkRef.current}
             onProfileClick={() => setShowProfileMenu((v) => !v)}
             showProfileMenu={showProfileMenu}
             onSync={() => {

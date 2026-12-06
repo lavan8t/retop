@@ -1,97 +1,10 @@
 import React from 'react';
-import {
-  GridView,
-  List,
-  CalendarMonth,
-  MoreVert,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { QuickLink } from '../../types/vtop';
 import { M3eIcon } from '../attendance/m3eTags';
-import { MaterialSwitch } from '../MaterialSwitch';
-import { SemesterDropdown, ClassGroupDropdown } from '../ui/Dropdown';
 import { getPageTitle } from './appShell';
-import { M3eButton, M3eButtonGroup } from '../attendance/m3eTags';
 import { useDataStore } from '../../store/dataStore';
-import { useAppStore } from '../../store/appStore';
 import { isTypingEvent } from '../../utils/keyboard';
 import { formatSyncAge } from '../../utils/formatting';
-
-type TimetableView = 'grid' | 'list' | 'week';
-type CalendarView = 'grid' | 'list';
-
-const TIMETABLE_VIEWS = [
-  { value: 'grid', label: 'Grid View', Icon: GridView },
-  { value: 'list', label: 'List View', Icon: List },
-  { value: 'week', label: 'Week View', Icon: CalendarMonth },
-] as const;
-
-const CALENDAR_VIEWS = [
-  { value: 'grid', label: 'Grid View', Icon: GridView },
-  { value: 'list', label: 'List View', Icon: List },
-] as const;
-
-/** M3E toggles `selected` itself on click; keep the controlled value authoritative. */
-const reassertSelection = (e: React.MouseEvent<HTMLElement>) => {
-  const clicked = e.currentTarget;
-  clicked
-    .closest('m3e-button-group')
-    ?.querySelectorAll<HTMLElement>('m3e-button')
-    .forEach((button) => {
-      const selected = button === clicked;
-      // Attribute first: on an upgraded element the property reflects/removes it.
-      button.setAttribute('selected', String(selected));
-      (button as HTMLElement & { selected?: boolean }).selected = selected;
-    });
-};
-
-/** Connected M3E group: toggle buttons own `selected`, so re-assert the store value. */
-const TimetableViewButtons: React.FC<{
-  value: TimetableView;
-  onChange: (view: TimetableView) => void;
-}> = ({ value, onChange }) => (
-  <M3eButtonGroup variant="connected" size="medium" aria-label="Timetable view">
-    {TIMETABLE_VIEWS.map(({ value: mode, label, Icon }) => (
-      <M3eButton
-        key={mode}
-        toggle
-        value={mode}
-        selected={value === mode}
-        aria-label={label}
-        onClick={(e: React.MouseEvent<HTMLElement>) => {
-          e.stopPropagation();
-          reassertSelection(e);
-          onChange(mode);
-        }}
-      >
-        <Icon slot="icon" aria-hidden="true" />
-      </M3eButton>
-    ))}
-  </M3eButtonGroup>
-);
-
-const CalendarViewButtons: React.FC<{
-  value: CalendarView;
-  onChange: (view: CalendarView) => void;
-}> = ({ value, onChange }) => (
-  <M3eButtonGroup variant="connected" size="medium" aria-label="Calendar view">
-    {CALENDAR_VIEWS.map(({ value: mode, label, Icon }) => (
-      <M3eButton
-        key={mode}
-        toggle
-        value={mode}
-        selected={value === mode}
-        aria-label={label}
-        onClick={(e: React.MouseEvent<HTMLElement>) => {
-          e.stopPropagation();
-          reassertSelection(e);
-          onChange(mode);
-        }}
-      >
-        <Icon slot="icon" aria-hidden="true" />
-      </M3eButton>
-    ))}
-  </M3eButtonGroup>
-);
 
 interface TopBarProps {
   currentView: string;
@@ -99,16 +12,14 @@ interface TopBarProps {
   handleLinkClick: (link: QuickLink) => void;
   setCurrentView: (view: any) => void;
   pinnedLinks: QuickLink[];
-  onTimetableSemChange?: (semId: string) => void;
-  network?: any;
   onProfileClick?: () => void;
   showProfileMenu?: boolean;
   onSync?: () => void;
 }
 
 /**
- * Slim context bar: a page title plus the per-view controls the pages need.
- * Global search, favourites, sync and profile now live in AppNavRail.
+ * Restored compact context bar: page title, sync-now and profile only.
+ * The single semester selector lives in AppNavRail; search lives in its panel.
  */
 export const TopBar: React.FC<TopBarProps> = ({
   currentView,
@@ -116,72 +27,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   handleLinkClick,
   setCurrentView,
   pinnedLinks,
-  onTimetableSemChange,
-  network,
   onProfileClick,
   showProfileMenu,
   onSync,
 }) => {
-  const [isMobileControlsOpen, setIsMobileControlsOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    setIsMobileControlsOpen(false);
-  }, [currentView]);
-
-  const {
-    ttViewMode,
-    setTtViewMode,
-    calViewMode,
-    setCalViewMode,
-    cpSelectedCourseId,
-    setCpSelectedCourseId,
-    marksSemesters,
-    marksSelectedSem,
-    setMarksSelectedSem,
-    marksSearchQuery,
-    setMarksSearchQuery,
-    isMarksModernView,
-    setIsMarksModernView,
-    gradesSemesters,
-    gradesSelectedSem,
-    setGradesSelectedSem,
-    curriculumHideCompleted,
-    setCurriculumHideCompleted,
-  } = useAppStore();
-  const {
-    attSelectedSem,
-    setAttSelectedSem,
-    calGridData,
-    status,
-    calLoadingGrid,
-    calLoadingMonths,
-    attRecordsLoading,
-    ttCourses,
-    ttLoading,
-    ttSemesters,
-    ttSelectedSem,
-    cpSelectedSem,
-    setCpSelectedSem,
-    cpSemesters,
-    calSemesters,
-    calSelectedSem,
-    setCalSelectedSem,
-    calClassGroups,
-    calSelectedGroup,
-    setCalSelectedGroup,
-    daSemesters,
-    daSelectedSem,
-    setDaSelectedSem,
-    fetchDACourses,
-    pageSyncTimes,
-    isSyncing,
-    examSemesters,
-    examSelectedSem,
-    setExamSelectedSem,
-    fetchExamSchedule,
-    user,
-  } = useDataStore();
-
+  const { pageSyncTimes, status, isSyncing, user } = useDataStore();
   const [syncLabel, setSyncLabel] = React.useState(() =>
     formatSyncAge(pageSyncTimes[currentView]),
   );
@@ -199,30 +49,10 @@ export const TopBar: React.FC<TopBarProps> = ({
       .map((part) => part.charAt(0).toUpperCase())
       .join('') || '?';
 
-  const handleCoursePageSemChange = (sem: string) => {
-    setCpSelectedSem(sem);
-    setCpSelectedCourseId('');
-    // cpOptions is the all-semesters list from CoursePageConsolidated; keep it so
-    // the page can filter it for the newly selected semester.
-  };
-
-  const isLoading =
-    status === 'Syncing...' ||
-    status === 'Initializing...' ||
-    isSyncing ||
-    ttLoading ||
-    calLoadingGrid ||
-    calLoadingMonths ||
-    attRecordsLoading;
-
+  // Hotkey 0 is Home, 1-9 are pinned pages; never intercept typing.
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is typing in any input field or form control (shadow-DOM-aware)
-      if (isTypingEvent(e)) {
-        return;
-      }
-
-      // Hotkey 0 for Home/Dashboard, 1-9 for Pinned Pages
+      if (isTypingEvent(e)) return;
       if (e.key === '0') {
         e.preventDefault();
         setCurrentView('dashboard');
@@ -234,14 +64,13 @@ export const TopBar: React.FC<TopBarProps> = ({
         handleLinkClick(pinnedLinks[num - 1]);
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentView, pinnedLinks, handleLinkClick, setCurrentView]);
 
   return (
     <header
-      aria-busy={isLoading}
+      aria-busy={status === 'Syncing...' || isSyncing}
       className="shrink-0 h-14 bg-(--bg-main) border-b border-(--border-dim) px-3 sm:px-4 flex items-center justify-between gap-3 pointer-events-auto"
     >
       <h1 className="text-sm sm:text-base font-expanded font-bold text-(--text-main) truncate min-w-0">
@@ -249,396 +78,40 @@ export const TopBar: React.FC<TopBarProps> = ({
       </h1>
 
       <div className="flex items-center gap-2 md:gap-4 shrink-0">
-        {/* Global controls pinned top-right */}
-        <div className="flex items-center gap-1.5">
-          <m3e-icon-button
-            id="topbar-reload"
-            aria-label="Reload current page"
-            aria-busy={isSyncing}
-            disabled={isSyncing}
-            onClick={onSync}
-            onMouseEnter={() =>
-              setSyncLabel(
-                formatSyncAge(
-                  useDataStore.getState().pageSyncTimes[currentView],
-                ),
-              )
-            }
-          >
-            <M3eIcon name="refresh" variant="rounded" />
-          </m3e-icon-button>
-          <m3e-tooltip for="topbar-reload">{syncLabel}</m3e-tooltip>
-          <button
-            type="button"
-            aria-label="Toggle profile menu"
-            aria-expanded={showProfileMenu}
-            onClick={onProfileClick}
-            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-(--text-muted) hover:text-(--text-main) hover:bg-(--bg-highlight) focus-visible:ring-2 focus-visible:ring-(--accent-base) outline-none cursor-pointer"
-          >
-            {profileImg ? (
-              <img
-                src={profileImg}
-                alt=""
-                className="w-8 h-8 rounded-full bg-white px-0.5 object-contain"
-              />
-            ) : (
-              <span className="w-8 h-8 rounded-full bg-(--bg-highlight) flex items-center justify-center text-xs font-medium text-(--accent-base)">
-                {profileInitials}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Desktop inline page controls (hidden on mobile) */}
-        <div className="hidden sm:flex items-center gap-2 md:gap-4 h-full pointer-events-auto">
-          {currentView === 'timetable' && (
-            <div
-              key="timetable-controls"
-              className="flex items-center gap-1.5 md:gap-3 lg:gap-4 pr-0 pointer-events-auto"
-            >
-              <SemesterDropdown
-                semesters={ttSemesters}
-                selectedId={ttSelectedSem}
-                onChange={(id: string) => onTimetableSemChange?.(id)}
-              />
-
-              <TimetableViewButtons
-                value={ttViewMode}
-                onChange={setTtViewMode}
-              />
-            </div>
+        <m3e-icon-button
+          id="topbar-reload"
+          aria-label="Reload current page"
+          aria-busy={isSyncing}
+          disabled={isSyncing}
+          onClick={onSync}
+          onMouseEnter={() =>
+            setSyncLabel(
+              formatSyncAge(useDataStore.getState().pageSyncTimes[currentView]),
+            )
+          }
+        >
+          <M3eIcon name="refresh" variant="rounded" />
+        </m3e-icon-button>
+        <m3e-tooltip for="topbar-reload">{syncLabel}</m3e-tooltip>
+        <button
+          type="button"
+          aria-label="Toggle profile menu"
+          aria-expanded={showProfileMenu}
+          onClick={onProfileClick}
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-(--text-muted) hover:text-(--text-main) hover:bg-(--bg-highlight) focus-visible:ring-2 focus-visible:ring-(--accent-base) outline-none cursor-pointer"
+        >
+          {profileImg ? (
+            <img
+              src={profileImg}
+              alt=""
+              className="w-8 h-8 rounded-full bg-white px-0.5 object-contain"
+            />
+          ) : (
+            <span className="w-8 h-8 rounded-full bg-(--bg-highlight) flex items-center justify-center text-xs font-medium text-(--accent-base)">
+              {profileInitials}
+            </span>
           )}
-
-          {currentView === 'calendar' && (
-            <div
-              key="calendar-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2 pointer-events-auto"
-            >
-              <SemesterDropdown
-                semesters={calSemesters}
-                selectedId={calSelectedSem}
-                onChange={(id: string) => {
-                  setCalSelectedSem(id);
-                }}
-              />
-              {calClassGroups.length > 0 && (
-                <ClassGroupDropdown
-                  groups={calClassGroups}
-                  selectedId={calSelectedGroup}
-                  onChange={(id: string) => {
-                    setCalSelectedGroup(id);
-                  }}
-                />
-              )}
-
-              <CalendarViewButtons
-                value={calViewMode}
-                onChange={setCalViewMode}
-              />
-            </div>
-          )}
-
-          {currentView === 'marks' && (
-            <div
-              key="marks-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2"
-            >
-              <SemesterDropdown
-                semesters={marksSemesters}
-                selectedId={marksSelectedSem}
-                onChange={(id: string) => {
-                  setMarksSelectedSem(id);
-                }}
-              />
-            </div>
-          )}
-
-          {currentView === 'grades' && (
-            <div
-              key="grades-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2 pointer-events-auto"
-            >
-              <SemesterDropdown
-                semesters={gradesSemesters}
-                selectedId={gradesSelectedSem}
-                onChange={(id: string) => setGradesSelectedSem(id)}
-              />
-            </div>
-          )}
-
-          {currentView === 'curriculum' && (
-            <div
-              key="curriculum-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2 pointer-events-auto"
-            >
-              <div className="flex items-center gap-2 px-2">
-                <span className="text-[10px] md:text-xs font-bold text-(--text-muted) uppercase">
-                  Hide Done
-                </span>
-                <MaterialSwitch
-                  label="Hide completed courses"
-                  selected={curriculumHideCompleted}
-                  onChange={(checked) => setCurriculumHideCompleted(checked)}
-                />
-              </div>
-            </div>
-          )}
-
-          {currentView === 'coursePage' && (
-            <div
-              key="coursePage-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2"
-            >
-              <SemesterDropdown
-                semesters={cpSemesters}
-                selectedId={cpSelectedSem}
-                onChange={handleCoursePageSemChange}
-              />
-            </div>
-          )}
-
-          {currentView === 'digitalAssignments' && (
-            <div
-              key="digitalAssignments-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2 pointer-events-auto"
-            >
-              <SemesterDropdown
-                semesters={daSemesters}
-                selectedId={daSelectedSem}
-                onChange={(id: string) => {
-                  setDaSelectedSem(id);
-                  if (network) {
-                    fetchDACourses(network, id);
-                  }
-                }}
-              />
-            </div>
-          )}
-
-          {currentView === 'examSchedule' && (
-            <div
-              key="examSchedule-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2 pointer-events-auto"
-            >
-              <SemesterDropdown
-                semesters={examSemesters}
-                selectedId={examSelectedSem}
-                onChange={(id: string) => {
-                  setExamSelectedSem(id);
-                  if (network) {
-                    fetchExamSchedule(network, id);
-                  }
-                }}
-              />
-            </div>
-          )}
-
-          {currentView === 'attendance' && (
-            <div
-              key="attendance-controls"
-              className="flex items-center gap-2 mr-1 md:mr-2"
-            >
-              <SemesterDropdown
-                semesters={ttSemesters}
-                selectedId={attSelectedSem}
-                onChange={(sem: string) => setAttSelectedSem(sem)}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Mobile 3-Dot Options Menu */}
-        {[
-          'timetable',
-          'calendar',
-          'marks',
-          'grades',
-          'curriculum',
-          'coursePage',
-          'digitalAssignments',
-          'examSchedule',
-          'attendance',
-        ].includes(currentView) && (
-          <div className="sm:hidden relative flex items-center">
-            <button
-              type="button"
-              aria-label="Page options"
-              aria-haspopup="dialog"
-              aria-expanded={isMobileControlsOpen}
-              aria-controls="topbar-mobile-options"
-              onClick={() => setIsMobileControlsOpen(!isMobileControlsOpen)}
-              className="min-w-12 min-h-12 flex items-center justify-center rounded-full bg-transparent text-(--text-muted) hover:text-(--text-main) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) transition-all cursor-pointer"
-            >
-              <MoreVert className="w-5 h-5" />
-            </button>
-
-            {isMobileControlsOpen && (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="fixed inset-0 z-99998 bg-black/60 backdrop-blur-xs transition-opacity"
-                  onClick={() => setIsMobileControlsOpen(false)}
-                />
-                <div
-                  id="topbar-mobile-options"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Page options"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setIsMobileControlsOpen(false);
-                  }}
-                  className="fixed inset-x-0 bottom-0 z-99999 p-3 pb-6 sm:p-4 max-h-[85vh] flex flex-col justify-end pointer-events-none"
-                >
-                  <div className="w-full max-w-lg mx-auto bg-(--bg-surface) border-2 border-(--border-main) rounded-[32px] p-5 sm:p-6 shadow-2xl flex flex-col gap-3.5 animate-sheet-up max-h-[80vh] overflow-y-auto pointer-events-auto">
-                    {/* Bottom Sheet Drag Handle */}
-                    <div className="w-12 h-1.5 bg-(--border-main) rounded-full mx-auto -mt-1 mb-1 opacity-60" />
-
-                    {currentView === 'timetable' && (
-                      <div className="flex flex-col gap-3">
-                        <TimetableViewButtons
-                          value={ttViewMode}
-                          onChange={setTtViewMode}
-                        />
-                        <SemesterDropdown
-                          semesters={ttSemesters}
-                          selectedId={ttSelectedSem}
-                          onChange={(id: string) => {
-                            onTimetableSemChange?.(id);
-                            setIsMobileControlsOpen(false);
-                          }}
-                        />
-                      </div>
-                    )}
-
-                    {currentView === 'calendar' && (
-                      <div className="flex flex-col gap-3">
-                        <CalendarViewButtons
-                          value={calViewMode}
-                          onChange={setCalViewMode}
-                        />
-                        <SemesterDropdown
-                          semesters={calSemesters}
-                          selectedId={calSelectedSem}
-                          onChange={(id: string) => {
-                            setCalSelectedSem(id);
-                            setIsMobileControlsOpen(false);
-                          }}
-                        />
-                        {calClassGroups.length > 0 && (
-                          <ClassGroupDropdown
-                            groups={calClassGroups}
-                            selectedId={calSelectedGroup}
-                            onChange={(id: string) => {
-                              setCalSelectedGroup(id);
-                              setIsMobileControlsOpen(false);
-                            }}
-                          />
-                        )}
-                      </div>
-                    )}
-
-                    {currentView === 'marks' && (
-                      <div className="flex flex-col gap-3">
-                        <SemesterDropdown
-                          semesters={marksSemesters}
-                          selectedId={marksSelectedSem}
-                          onChange={(id: string) => {
-                            setMarksSelectedSem(id);
-                            setIsMobileControlsOpen(false);
-                          }}
-                        />
-                        <div className="flex items-center justify-between py-1">
-                          <span className="text-xs font-bold text-(--text-main)">
-                            Modern View
-                          </span>
-                          <MaterialSwitch
-                            label="Modern view"
-                            selected={isMarksModernView}
-                            onChange={(checked) =>
-                              setIsMarksModernView(checked)
-                            }
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {currentView === 'grades' && (
-                      <SemesterDropdown
-                        semesters={gradesSemesters}
-                        selectedId={gradesSelectedSem}
-                        onChange={(id: string) => {
-                          setGradesSelectedSem(id);
-                          setIsMobileControlsOpen(false);
-                        }}
-                      />
-                    )}
-
-                    {currentView === 'curriculum' && (
-                      <div className="flex items-center justify-between py-1">
-                        <span className="text-xs font-bold text-(--text-main)">
-                          Hide Completed
-                        </span>
-                        <MaterialSwitch
-                          label="Hide completed courses"
-                          selected={curriculumHideCompleted}
-                          onChange={(checked) =>
-                            setCurriculumHideCompleted(checked)
-                          }
-                        />
-                      </div>
-                    )}
-
-                    {currentView === 'digitalAssignments' && (
-                      <SemesterDropdown
-                        semesters={daSemesters}
-                        selectedId={daSelectedSem}
-                        onChange={(id: string) => {
-                          setDaSelectedSem(id);
-                          if (network) fetchDACourses(network, id);
-                          setIsMobileControlsOpen(false);
-                        }}
-                      />
-                    )}
-
-                    {currentView === 'examSchedule' && (
-                      <SemesterDropdown
-                        semesters={examSemesters}
-                        selectedId={examSelectedSem}
-                        onChange={(id: string) => {
-                          setExamSelectedSem(id);
-                          if (network) fetchExamSchedule(network, id);
-                          setIsMobileControlsOpen(false);
-                        }}
-                      />
-                    )}
-
-                    {currentView === 'coursePage' && (
-                      <SemesterDropdown
-                        semesters={cpSemesters}
-                        selectedId={cpSelectedSem}
-                        onChange={(sem: string) => {
-                          handleCoursePageSemChange(sem);
-                          setIsMobileControlsOpen(false);
-                        }}
-                      />
-                    )}
-
-                    {currentView === 'attendance' && (
-                      <SemesterDropdown
-                        semesters={ttSemesters}
-                        selectedId={attSelectedSem}
-                        onChange={(sem: string) => {
-                          setAttSelectedSem(sem);
-                          setIsMobileControlsOpen(false);
-                        }}
-                      />
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        )}
+        </button>
       </div>
     </header>
   );

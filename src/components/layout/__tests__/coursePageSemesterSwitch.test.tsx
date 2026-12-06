@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { TopBar } from '../TopBar';
+import { AppNavRail } from '../AppNavRail';
 import { ContentRouter } from '../ContentRouter';
 import { useAppStore } from '../../../store/appStore';
 import { useDataStore } from '../../../store/dataStore';
@@ -111,12 +111,14 @@ describe('course page semester switch (UI)', () => {
     await act(async () => {
       root.render(
         <>
-          <TopBar
+          <AppNavRail
             currentView="coursePage"
-            contentTitle="Course Page"
-            handleLinkClick={() => {}}
-            setCurrentView={() => {}}
-            pinnedLinks={[]}
+            onNavigate={() => {}}
+            onSearch={() => {}}
+            onVtop={() => {}}
+            menuCategories={[]}
+            onLinkClick={() => {}}
+            network={net}
           />
           <ContentRouter
             currentView="coursePage"

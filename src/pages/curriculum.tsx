@@ -37,7 +37,8 @@ export const CurriculumPage: React.FC<CurriculumPageProps> = ({ network }) => {
   >({});
   const [loadingCourses, setLoadingCourses] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const { curriculumHideCompleted: hideCompleted } = useAppStore();
+  const { curriculumHideCompleted: hideCompleted, setCurriculumHideCompleted } =
+    useAppStore();
   const [completedCourseCodes, setCompletedCourseCodes] = useState<Set<string>>(
     new Set(),
   );
@@ -356,8 +357,8 @@ export const CurriculumPage: React.FC<CurriculumPageProps> = ({ network }) => {
   return (
     <div className="h-full w-full flex flex-col gap-0 py-0 px-4 md:px-6 lg:px-8 overflow-y-auto lg:overflow-hidden bg-(--bg-main) text-(--text-main) max-w-425 mx-auto relative">
       {/* Top Search Bar centered with increased height */}
-      <div className="w-full pb-3 px-2 md:px-4 shrink-0 flex justify-center">
-        <div className="relative group w-full max-w-4xl mx-auto">
+      <div className="w-full pb-3 px-2 md:px-4 shrink-0 flex flex-wrap items-center justify-center gap-3">
+        <div className="relative group w-full max-w-4xl flex-1 min-w-60">
           <input
             type="text"
             placeholder="Search all categories & courses..."
@@ -366,6 +367,16 @@ export const CurriculumPage: React.FC<CurriculumPageProps> = ({ network }) => {
             className="w-full bg-(--bg-surface) border-2 border-(--border-dim)/60 text-(--text-main) text-base md:text-lg rounded-full pl-12 pr-5 py-4.5 focus:outline-none focus:border-(--accent-base) focus:ring-4 focus:ring-(--accent-base)/10 transition-all duration-fast placeholder:text-(--text-muted)"
           />
           <Search className="w-5 h-5 text-(--text-muted) absolute left-4 top-3.5 group-focus-within:text-(--accent-base) transition-colors" />
+        </div>
+        <div className="flex items-center gap-2 shrink-0 px-1">
+          <span className="text-xs font-bold text-(--text-muted) uppercase">
+            Hide Done
+          </span>
+          <MaterialSwitch
+            label="Hide completed courses"
+            selected={hideCompleted}
+            onChange={setCurriculumHideCompleted}
+          />
         </div>
       </div>
 

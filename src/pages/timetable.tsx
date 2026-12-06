@@ -3,8 +3,10 @@ import { TimetableCourse, CourseSummary } from '../types/vtop';
 import { TimeFormatMode } from '../utils/formatting';
 import {
   CalendarMonth,
-  ProgressActivity,
+  GridView,
+  List,
 } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { ConnectedViewToggle } from '../components/ui/ConnectedViewToggle';
 import { EmptyState } from '../components/EmptyState';
 import { TimetableGrid } from '../components/timetable/TimetableGrid';
 import { TimetableList } from '../components/timetable/TimetableList';
@@ -48,6 +50,18 @@ export const TimetableContentView: React.FC<TimetableContentViewProps> = ({
   return (
     <>
       <div className="flex-1 overflow-hidden relative h-full bg-(--bg-main) flex flex-col">
+        <div className="hidden sm:flex items-center justify-end px-4 pt-2 pb-1 shrink-0">
+          <ConnectedViewToggle
+            ariaLabel="Timetable view"
+            options={[
+              { value: 'grid', label: 'Grid View', Icon: GridView },
+              { value: 'list', label: 'List View', Icon: List },
+              { value: 'week', label: 'Week View', Icon: CalendarMonth },
+            ]}
+            value={viewMode}
+            onChange={setViewMode}
+          />
+        </div>
         {/* --- MAIN CONTENT AREA --- */}
         {/* Added pb-32 lg:pb-0 to ensure the timetable has a safe scrolling area above the mobile dock & floating pill */}
         <div className="flex-1 min-h-0 relative lg:pb-0">

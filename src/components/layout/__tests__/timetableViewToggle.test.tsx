@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { TopBar } from '../TopBar';
+import { TimetableContentView } from '../../../pages/timetable';
+import { CalendarPage } from '../../../pages/calendar';
 import { useAppStore } from '../../../store/appStore';
+import { useDataStore } from '../../../store/dataStore';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -11,20 +13,38 @@ type ViewMode = 'grid' | 'list' | 'week';
 let host: HTMLDivElement;
 let root: Root | undefined;
 let originalModes: { ttViewMode: ViewMode; calViewMode: 'grid' | 'list' };
+let originalData: any;
 
-const mount = async (currentView = 'timetable') => {
+const mockNetwork: any = {
+  fetchWithCache: async () => [],
+  fetchFragment: async () => '',
+};
+
+const TimetableHarness = () => {
+  const { ttViewMode, setTtViewMode } = useAppStore();
+  return (
+    <TimetableContentView
+      courses={[]}
+      loading={false}
+      viewMode={ttViewMode}
+      setViewMode={setTtViewMode}
+      attendance={[]}
+      use24HourTime="12h"
+    />
+  );
+};
+
+const mount = async (currentView: 'timetable' | 'calendar' = 'timetable') => {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
     root!.render(
-      <TopBar
-        currentView={currentView}
-        contentTitle={currentView}
-        handleLinkClick={() => {}}
-        setCurrentView={() => {}}
-        pinnedLinks={[]}
-      />,
+      currentView === 'timetable' ? (
+        <TimetableHarness />
+      ) : (
+        <CalendarPage network={mockNetwork} />
+      ),
     );
   });
 };
@@ -72,7 +92,20 @@ beforeEach(() => {
     ttViewMode: useAppStore.getState().ttViewMode,
     calViewMode: useAppStore.getState().calViewMode,
   };
+  originalData = useDataStore.getState();
   useAppStore.setState({ ttViewMode: 'grid', calViewMode: 'grid' });
+  useDataStore.setState({
+    calSemesters: [{ id: 'SEM1', label: 'Fall 2026-27' }] as any,
+    calSelectedSem: 'SEM1',
+    calClassGroups: [{ id: 'G1', label: 'ALL' }] as any,
+    calSelectedGroup: 'G1',
+    calAvailableMonths: [{ id: 'M1', label: 'August 2026' }] as any,
+    calGridData: [
+      { month: { id: 'M1', label: 'August 2026' }, days: [] },
+    ] as any,
+    calLoadingMonths: false,
+    calLoadingGrid: false,
+  } as any);
 });
 
 afterEach(async () => {
@@ -80,104 +113,90 @@ afterEach(async () => {
   host?.remove();
   root = undefined;
   useAppStore.setState(originalModes);
+  useDataStore.setState(originalData);
 });
 
 describe('timetable view switcher', () => {
-  it('uses connected M3E toggle groups for grid/list/week on desktop and mobile', async () => {
-    await mount();
+  it('uses connected M3E toggle groups for grid/list/week', async () => {
+    await mount('timetable');
     expect(groups()).toHaveLength(1);
 
-    const openOptions = host.querySelector('[aria-label="Page options"]')!;
-    await click(openOptions);
-    expect(groups()).toHaveLength(2);
-
-    for (const group of groups()) {
-      const buttons = buttonsOf(group);
-      expect(buttons.map((button) => button.getAttribute('value'))).toEqual([
-        'grid',
-        'list',
-        'week',
-      ]);
-      for (const button of buttons) {
-        expect(button.hasAttribute('toggle')).toBe(true);
-        expect(button.getAttribute('aria-label')).toBeTruthy();
-      }
-      expect(selectedValue(group)).toBe('grid');
+    const group = groups()[0];
+    const buttons = buttonsOf(group);
+    expect(buttons.map((button) => button.getAttribute('value'))).toEqual([
+      'grid',
+      'list',
+      'week',
+    ]);
+    for (const button of buttons) {
+      expect(button.hasAttribute('toggle')).toBe(true);
+      expect(button.getAttribute('aria-label')).toBeTruthy();
     }
+    expect(selectedValue(group)).toBe('grid');
   });
 
-  it('clicking a view updates the store and the selected button in every group', async () => {
-    await mount();
-    await click(host.querySelector('[aria-label="Page options"]')!);
+  it('clicking a view updates the store and the selected button', async () => {
+    await mount('timetable');
+    const group = groups()[0];
 
     for (const mode of ['list', 'week', 'grid'] as ViewMode[]) {
-      for (const group of groups()) {
-        const button = buttonsOf(group).find(
-          (candidate) => candidate.getAttribute('value') === mode,
-        )!;
-        await click(button);
-        expect(useAppStore.getState().ttViewMode).toBe(mode);
-        expect(selectedValue(group)).toBe(mode);
-      }
+      const button = buttonsOf(group).find(
+        (candidate) => candidate.getAttribute('value') === mode,
+      )!;
+      await click(button);
+      expect(useAppStore.getState().ttViewMode).toBe(mode);
+      expect(selectedValue(group)).toBe(mode);
     }
   });
 
   it('re-tapping the selected view leaves one selected button and unchanged state', async () => {
-    await mount();
-    await click(host.querySelector('[aria-label="Page options"]')!);
+    await mount('timetable');
     simulateM3eClickToggle();
+    const group = groups()[0];
 
-    for (const group of groups()) {
-      for (const value of ['grid', 'list'] as ViewMode[]) {
-        const button = buttonsOf(group).find(
-          (candidate) => candidate.getAttribute('value') === value,
-        )!;
-        await click(button);
-        expect(useAppStore.getState().ttViewMode).toBe(value);
-        await click(button); // M3E would toggle it off; controlled state must win.
-        expect(useAppStore.getState().ttViewMode).toBe(value);
-        expect(selectedButtons(group)).toEqual([button]);
-      }
+    for (const value of ['grid', 'list'] as ViewMode[]) {
+      const button = buttonsOf(group).find(
+        (candidate) => candidate.getAttribute('value') === value,
+      )!;
+      await click(button);
+      expect(useAppStore.getState().ttViewMode).toBe(value);
+      await click(button); // M3E would toggle it off; controlled state must win.
+      expect(useAppStore.getState().ttViewMode).toBe(value);
+      expect(selectedButtons(group)).toEqual([button]);
     }
   });
 });
 
 describe('calendar view switcher', () => {
-  it('uses connected M3E toggle groups for grid/list on desktop and mobile', async () => {
+  it('uses connected M3E toggle groups for grid/list', async () => {
     await mount('calendar');
     expect(groups()).toHaveLength(1);
 
-    await click(host.querySelector('[aria-label="Page options"]')!);
-    expect(groups()).toHaveLength(2);
-
-    for (const group of groups()) {
-      expect(
-        buttonsOf(group).map((button) => button.getAttribute('value')),
-      ).toEqual(['grid', 'list']);
-      for (const button of buttonsOf(group)) {
-        expect(button.hasAttribute('toggle')).toBe(true);
-        expect(button.getAttribute('aria-label')).toBeTruthy();
-      }
-      expect(selectedValue(group)).toBe('grid');
+    const group = groups()[0];
+    expect(
+      buttonsOf(group).map((button) => button.getAttribute('value')),
+    ).toEqual(['grid', 'list']);
+    for (const button of buttonsOf(group)) {
+      expect(button.hasAttribute('toggle')).toBe(true);
+      expect(button.getAttribute('aria-label')).toBeTruthy();
     }
+    expect(selectedValue(group)).toBe('grid');
   });
 
   it('re-tapping the selected view leaves one selected button and unchanged state', async () => {
     await mount('calendar');
-    await click(host.querySelector('[aria-label="Page options"]')!);
     simulateM3eClickToggle();
+    const group = groups()[0];
 
-    for (const group of groups()) {
-      for (const value of ['grid', 'list'] as const) {
-        const button = buttonsOf(group).find(
-          (candidate) => candidate.getAttribute('value') === value,
-        )!;
-        await click(button);
-        expect(useAppStore.getState().calViewMode).toBe(value);
-        await click(button); // M3E would toggle it off; controlled state must win.
-        expect(useAppStore.getState().calViewMode).toBe(value);
-        expect(selectedButtons(group)).toEqual([button]);
-      }
+    for (const value of ['grid', 'list'] as const) {
+      const button = buttonsOf(group).find(
+        (candidate) => candidate.getAttribute('value') === value,
+      )!;
+      await click(button);
+      expect(useAppStore.getState().calViewMode).toBe(value);
+      await click(button); // M3E would toggle it off; controlled state must win.
+      expect(useAppStore.getState().calViewMode).toBe(value);
+      expect(selectedButtons(group)).toEqual([button]);
     }
   });
 });

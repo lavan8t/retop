@@ -38,11 +38,11 @@ describe('M3E shared control wrappers', () => {
     );
   });
 
-  it('settings, home and TopBar render connected groups instead of SegmentedControl', () => {
+  it('settings, home and shared view toggles render connected groups instead of SegmentedControl', () => {
     for (const file of [
       'src/components/settings/DefaultsSection.tsx',
       'src/components/home/FilterChips.tsx',
-      'src/components/layout/TopBar.tsx',
+      'src/components/ui/ConnectedViewToggle.tsx',
     ]) {
       const source = read(file);
       expect(source).not.toContain('SegmentedControl');
@@ -55,15 +55,24 @@ describe('M3E shared control wrappers', () => {
       expect(source).not.toContain('m3e-segmented-button');
     }
     expect(read('src/pages/calendar.tsx')).not.toContain('SegmentedControl');
+    expect(read('src/components/layout/TopBar.tsx')).not.toContain(
+      'SegmentedControl',
+    );
   });
 
-  it('TopBar calendar view buttons re-assert selection in both control locations', () => {
-    const source = read('src/components/layout/TopBar.tsx');
-    expect(source).toContain('aria-label="Calendar view"');
-    expect(source).toContain('value={calViewMode}');
-    expect(source).toContain('onChange={setCalViewMode}');
-    expect(source.match(/<CalendarViewButtons/g)?.length).toBe(2);
-    expect(source.match(/reassertSelection\(e\)/g)?.length).toBe(2);
+  it('calendar and timetable re-assert selection via ConnectedViewToggle', () => {
+    const toggle = read('src/components/ui/ConnectedViewToggle.tsx');
+    expect(toggle).toContain('reassertSelection(e)');
+    expect(read('src/pages/calendar.tsx')).toContain(
+      'ariaLabel="Calendar view"',
+    );
+    expect(read('src/pages/calendar.tsx')).toContain('value={calViewMode}');
+    expect(read('src/pages/calendar.tsx')).toContain(
+      'onChange={setCalViewMode}',
+    );
+    expect(read('src/pages/timetable.tsx')).toContain(
+      'ariaLabel="Timetable view"',
+    );
   });
 
   it('connected buttons forward taps to the original callbacks', async () => {

@@ -5,7 +5,6 @@ import {
   scopedCacheKey,
 } from './cache';
 import { useAppStore } from '../store/appStore';
-import { showAlertDialog } from '../components/ui/AlertDialog';
 import {
   parseAcademicStats,
   parseCourseDetails,
@@ -118,6 +117,32 @@ export const getParserForKey = (
 
   return null;
 };
+
+export type VtopNetworkErrorReason =
+  | 'http_error'
+  | 'network_halted'
+  | 'download_failed'
+  | 'invalid_response'
+  | 'session_expired'
+  | 'empty_response';
+
+/** Network failures carry a reason so UI owners can choose the notification. */
+export class VtopNetworkError extends Error {
+  constructor(
+    public readonly reason: VtopNetworkErrorReason,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'VtopNetworkError';
+  }
+}
+
+/** Turns a typed network failure into a message for dialogs/snackbars. */
+export function describeNetworkError(error: unknown, fallback: string): string {
+  if (!(error instanceof VtopNetworkError)) return fallback;
+  if (error.reason === 'session_expired') return SESSION_EXPIRED_MESSAGE;
+  return error.message || fallback;
+}
 
 export async function diagnoseNetworkError(): Promise<string> {
   // 1. Check internet connectivity first
@@ -297,7 +322,10 @@ export class VTOPNetwork {
     init?: RequestInit,
   ): Promise<Response> {
     if (VTOPNetwork.has404Error) {
-      throw new Error('Network requests halted due to previous VTOP error.');
+      throw new VtopNetworkError(
+        'network_halted',
+        'Network requests halted due to previous VTOP error.',
+      );
     }
 
     const urlStr =
@@ -402,7 +430,10 @@ export class VTOPNetwork {
             true,
           );
         }
-        throw new Error(`HTTP Status ${response.status}`);
+        throw new VtopNetworkError(
+          'http_error',
+          `HTTP Status ${response.status}`,
+        );
       }
       return response;
     } catch (err: any) {
@@ -1359,7 +1390,9 @@ export class VTOPNetwork {
         body: body,
       });
 
-      if (!response.ok) throw new Error('Download failed');
+      if (!response.ok) {
+        throw new VtopNetworkError('http_error', 'Download failed');
+      }
 
       // A 200 does not mean a file. VTOP answers an expired session (or a bad
       // code) with its HTML error/login page, which would otherwise be saved
@@ -1372,7 +1405,10 @@ export class VTOPNetwork {
         const pageTitle = errorText
           .match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]
           ?.trim();
-        throw new Error(
+        throw new VtopNetworkError(
+          isSessionExpiredHtml(errorText)
+            ? 'session_expired'
+            : 'invalid_response',
           pageTitle
             ? pageTitle.slice(0, 120)
             : 'VTOP returned an error page instead of a file.',
@@ -1381,7 +1417,10 @@ export class VTOPNetwork {
 
       const blob = await response.blob();
       if (blob.size === 0) {
-        throw new Error('VTOP returned an empty file.');
+        throw new VtopNetworkError(
+          'empty_response',
+          'VTOP returned an empty file.',
+        );
       }
       const blobUrl = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1406,14 +1445,13 @@ export class VTOPNetwork {
         document.body.removeChild(a);
       }, 1000);
     } catch (e) {
-      console.error('Download Error:', e);
-      showAlertDialog({
-        title: 'Download Failed',
-        message:
-          e instanceof Error && e.message
-            ? e.message
-            : 'Failed to download file. Please check console.',
-      });
+      if (e instanceof VtopNetworkError) throw e;
+      throw new VtopNetworkError(
+        'download_failed',
+        e instanceof Error && e.message
+          ? e.message
+          : 'Failed to download file.',
+      );
     }
   }
 

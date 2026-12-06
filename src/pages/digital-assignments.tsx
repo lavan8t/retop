@@ -6,7 +6,7 @@ import { useIsDark } from '../hooks/useTheme';
 import { getMaterialChipStyle } from '../utils/settings-store';
 import { parseVtopDate } from '../utils/formatting';
 import { OfflineNotSynced } from '../components/ui/OfflineNotSynced';
-import { VTOPNetwork } from '../utils/network';
+import { describeNetworkError, VTOPNetwork } from '../utils/network';
 import { showAlertDialog } from '../components/ui/AlertDialog';
 import { useNavigationGuard } from '../utils/navigationGuard';
 import { EmptyState } from '../components/EmptyState';
@@ -354,10 +354,13 @@ export default function DigitalAssignments({
         assgn.code,
         `${activeCourse.code}_${assgn.code}_QP.pdf`,
       );
-    } catch {
+    } catch (error) {
       showAlertDialog({
         title: 'Download Failed',
-        message: 'Failed to download question paper.',
+        message: describeNetworkError(
+          error,
+          'Failed to download question paper.',
+        ),
       });
     } finally {
       setDownloadingQP(null);
@@ -378,10 +381,13 @@ export default function DigitalAssignments({
         assgn.code,
         `${activeCourse.code}_${assgn.code}_Submission.pdf`,
       );
-    } catch {
+    } catch (error) {
       showAlertDialog({
         title: 'Download Failed',
-        message: 'Failed to download assignment submission.',
+        message: describeNetworkError(
+          error,
+          'Failed to download assignment submission.',
+        ),
       });
     } finally {
       setDownloadingDA(null);

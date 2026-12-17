@@ -1,42 +1,97 @@
-console.log('retop: Injected Script Loaded');
-
 // M3E upgrades selects in this world only. Their `change` event is non-
 // composed, so publish the new value on a shared attribute for the content
-// script's isolated world before React reads it.
-const attachSelectValueBridge = (): boolean => {
-  const root = document.getElementById('retop-host')?.shadowRoot;
-  if (!root || (root as any).__retopSelectValueBridge) return false;
-  (root as any).__retopSelectValueBridge = true;
-  root.addEventListener(
+// script's isolated world before React reads it. Hook `m3e-select` directly for
+// closed shadow roots, and keep the open-shadow listener when `shadowRoot` is
+// exposed (e.g. unit tests without custom-element upgrades).
+const bindSelectChange = (el: EventTarget | null) => {
+  const host = el as any;
+  if (!host || host.__retopChangeBound) return;
+  host.__retopChangeBound = true;
+  host.addEventListener(
     'change',
-    (e) => {
-      const host = e.target as HTMLElement | null;
-      const value = (host as any)?.value;
-      if (host?.tagName === 'M3E-SELECT' && typeof value === 'string') {
+    () => {
+      const value = host?.value;
+      if (typeof value === 'string') {
         host.setAttribute('data-retop-live-value', value);
       }
     },
     true,
   );
-  return true;
 };
 
-if (!attachSelectValueBridge()) {
-  const observer = new MutationObserver(() => {
-    if (attachSelectValueBridge()) observer.disconnect();
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-}
+const attachSelectValueBridge = () => {
+  if (typeof customElements !== 'undefined' && customElements.whenDefined) {
+    customElements
+      .whenDefined('m3e-select')
+      .then(() => {
+        const ctor = customElements.get('m3e-select');
+        const proto = ctor?.prototype as any;
+        if (!proto || proto.__retopSelectBridgePatched) return;
+        proto.__retopSelectBridgePatched = true;
+        const origConnected = proto.connectedCallback;
+        proto.connectedCallback = function (...args: any[]) {
+          bindSelectChange(this);
+          return origConnected?.apply(this, args);
+        };
+      })
+      .catch(() => {});
+  }
 
-(window as any).onVtopCaptchaSuccess = function (token: string) {
-  console.log('Captcha Solved in Main World');
-  window.dispatchEvent(
-    new CustomEvent('vtop-captcha-solved', { detail: token }),
-  );
+  const tryOpenShadow = (): boolean => {
+    const host = document.getElementById('retop-host');
+    if (!host) return false;
+    const root = host.shadowRoot;
+    if (!root) return true; // Closed shadow root: handled by m3e-select hook above.
+    if (!(root as any).__retopSelectValueBridge) {
+      (root as any).__retopSelectValueBridge = true;
+      root.addEventListener(
+        'change',
+        (e) => {
+          const target = e.target as HTMLElement | null;
+          const value = (target as any)?.value;
+          if (target?.tagName === 'M3E-SELECT' && typeof value === 'string') {
+            target.setAttribute('data-retop-live-value', value);
+          }
+        },
+        true,
+      );
+    }
+    return true;
+  };
+
+  if (!tryOpenShadow() && typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver(() => {
+      if (tryOpenShadow()) observer.disconnect();
+    });
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  }
 };
+
+attachSelectValueBridge();
+
+let activeCaptchaCallbackName: string | null = null;
 
 const initCaptcha = (key: string) => {
   if (!key) return;
+
+  if (!activeCaptchaCallbackName) {
+    activeCaptchaCallbackName = `__retopCaptcha_${Math.random().toString(36).slice(2, 10)}`;
+    (window as any)[activeCaptchaCallbackName] = function (token: string) {
+      window.dispatchEvent(
+        new CustomEvent('vtop-captcha-solved', { detail: token }),
+      );
+      if (activeCaptchaCallbackName) {
+        try {
+          delete (window as any)[activeCaptchaCallbackName];
+        } catch {}
+        activeCaptchaCallbackName = null;
+      }
+      document.getElementById('retop-captcha-container')?.remove();
+    };
+  }
 
   let container = document.getElementById('retop-captcha-container');
   if (!container) {
@@ -57,10 +112,9 @@ const initCaptcha = (key: string) => {
       try {
         gre.render('retop-captcha-container', {
           sitekey: key,
-          callback: 'onVtopCaptchaSuccess',
+          callback: activeCaptchaCallbackName,
           size: 'invisible',
         });
-        console.log('ReCaptcha Rendered Successfully');
       } catch (err) {
         console.error('Captcha Render Failed:', err);
       }

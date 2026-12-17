@@ -6,6 +6,18 @@ let isInitialized = false;
 let shadowRoot: ShadowRoot | null = null;
 let hostObserver: MutationObserver | null = null;
 
+/** Returns the active shadow root even when `#retop-host` uses `mode: 'closed'`. */
+export function getAppShadowRoot(): ShadowRoot | null {
+  if (shadowRoot) return shadowRoot;
+  if (typeof window !== 'undefined' && (window as any).__retopShadowRoot) {
+    return (window as any).__retopShadowRoot as ShadowRoot;
+  }
+  if (typeof document !== 'undefined') {
+    return document.getElementById('retop-host')?.shadowRoot || null;
+  }
+  return null;
+}
+
 function safeAppend(element: HTMLElement) {
   if (document.head) document.head.appendChild(element);
   else if (document.documentElement)
@@ -37,6 +49,13 @@ const findRootInShadowTrees = (
 
 export function getAppRoot(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
+  const knownShadow = getAppShadowRoot();
+  if (knownShadow) {
+    const owned =
+      knownShadow.querySelector('#retop-root') ||
+      knownShadow.querySelector('#offline-root');
+    if (owned) return owned as HTMLElement;
+  }
   const fromTrees = findRootInShadowTrees(document);
   if (fromTrees) return fromTrees;
   if (
@@ -174,8 +193,13 @@ export function initializeContainer(opts?: { includeAppStylesheet?: boolean }) {
     parent.appendChild(host);
   }
 
-  if (!shadowRoot || !host.shadowRoot) {
-    shadowRoot = host.shadowRoot || host.attachShadow({ mode: 'open' });
+  const existingShadow = getAppShadowRoot();
+  if (!shadowRoot || (!host.shadowRoot && !existingShadow)) {
+    shadowRoot =
+      existingShadow ||
+      host.shadowRoot ||
+      host.attachShadow({ mode: 'closed' });
+    (window as any).__retopShadowRoot = shadowRoot;
 
     const resetStyleId = 'retop-shadow-reset';
     if (!shadowRoot.querySelector(`#${resetStyleId}`)) {
@@ -366,8 +390,9 @@ export function removeSplashScreen() {
 
 export function setUIVisibility(visible: boolean) {
   const host = document.getElementById('retop-host');
-  const appRoot = shadowRoot
-    ? (shadowRoot.querySelector('#retop-root') as HTMLElement | null)
+  const sr = getAppShadowRoot();
+  const appRoot = sr
+    ? (sr.querySelector('#retop-root') as HTMLElement | null)
     : null;
 
   if (visible) {

@@ -6,16 +6,22 @@
  * input field, textarea, contenteditable, or form control.
  */
 
+import { getAppShadowRoot } from './bridge';
+
 /**
- * Recursively inspects the document and any nested open shadow roots to locate
- * the true active/focused element.
+ * Recursively inspects the document and any nested open (or closed `#retop-host`)
+ * shadow roots to locate the true active/focused element.
  */
 export function getDeepActiveElement(
   root: Document | ShadowRoot = document,
 ): Element | null {
   let active = root.activeElement;
-  while (active && active.shadowRoot && active.shadowRoot.activeElement) {
-    active = active.shadowRoot.activeElement;
+  while (active) {
+    const sr =
+      active.shadowRoot ||
+      (active.id === 'retop-host' ? getAppShadowRoot() : null);
+    if (!sr || !sr.activeElement) break;
+    active = sr.activeElement;
   }
   return active;
 }

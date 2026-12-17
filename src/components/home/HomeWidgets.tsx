@@ -71,7 +71,7 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
             category: 'Examinations',
           })
         }
-        className={`w-full bg-(--bg-highlight) rounded-3xl p-5 sm:p-6 min-h-[120px] flex flex-col justify-between relative z-30 cursor-pointer overflow-hidden border-2 border-(--border-main) shadow-(--brutal-shadow-sm) hover:shadow-(--brutal-shadow-hover) transition-all ${className || ''}`}
+        className={`w-full bg-(--md-sys-color-surface-container) rounded-3xl p-5 sm:p-6 min-h-[120px] flex flex-col justify-between relative z-30 cursor-pointer overflow-hidden transition-all ${className || ''}`}
       >
         <div className="flex justify-between items-start my-auto">
           <div className="flex flex-col">
@@ -126,7 +126,7 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
             category: 'Examinations',
           })
         }
-        className={`group shrink-0 h-auto bg-(--bg-highlight) rounded-4xl p-5 flex flex-col relative z-30 cursor-pointer overflow-hidden border-2 border-(--border-main) shadow-(--brutal-shadow-sm) hover:shadow-(--brutal-shadow-hover) transition-all ${className || ''}`}
+        className={`group shrink-0 h-auto bg-(--md-sys-color-surface-container) rounded-3xl p-5 flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all ${className || ''}`}
       >
         {/* Credits Row */}
         <div className="flex items-start justify-end relative z-10 mb-3">
@@ -182,9 +182,9 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
               category: 'Examinations',
             })
           }
-          className="shrink-0 bg-(--bg-highlight) rounded-4xl flex flex-col relative z-30 cursor-pointer overflow-hidden border-2 border-transparent hover:border-(--border-main) transition-all h-fit"
+          className="shrink-0 bg-(--md-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all h-fit"
         >
-          <div className="px-5 pt-5 border-b-2 border-(--border-main) flex justify-between items-center shrink-0">
+          <div className="px-5 pt-5 pb-2 flex justify-between items-center shrink-0">
             <div className="flex flex-col">
               <span className="text-[0.625rem] font-expanded font-bold uppercase text-(--text-muted) mb-1 leading-none">
                 Upcoming Assignments

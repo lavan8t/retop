@@ -15,11 +15,20 @@ if (typeof window !== 'undefined') {
   (window as any).__RETOP_EXTENSION_VERSION__ = version;
   document.documentElement.setAttribute('data-retop-extension', 'true');
 
+  const cloneDetail = <T>(detail: T): T => {
+    const clone = (globalThis as any).cloneInto;
+    return typeof clone === 'function' ? clone(detail, window) : detail;
+  };
+
   window.dispatchEvent(
-    new CustomEvent('retop-extension-ready', { detail: { version } }),
+    new CustomEvent('retop-extension-ready', {
+      detail: cloneDetail({ version }),
+    }),
   );
   document.dispatchEvent(
-    new CustomEvent('retop-extension-ready', { detail: { version } }),
+    new CustomEvent('retop-extension-ready', {
+      detail: cloneDetail({ version }),
+    }),
   );
   window.postMessage({ type: 'RETOP_EXT_PRESENT', version }, '*');
 

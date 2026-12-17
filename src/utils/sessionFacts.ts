@@ -41,16 +41,22 @@ export function isSessionExpiredHtml(html: string): boolean {
 
 const CSRF_MIN = 6; // historical "length > 5" rule
 const REGNO_MIN = 4; // historical "length > 3" rule
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface WindowGlobals {
   csrfValue?: string;
   authorizedID?: string;
 }
 
+const isUuid = (value?: string | null): boolean =>
+  !!value && UUID_RE.test(value.trim());
 const isCsrf = (value?: string | null): value is string =>
   !!value && value.length >= CSRF_MIN;
+// VTOP migrated #authorizedIDX / #authorizedID from the registration number to
+// a per-session UUID; reject UUIDs so callers always get the student's regNo.
 const isRegNo = (value?: string | null): value is string =>
-  !!value && value.length >= REGNO_MIN;
+  !!value && value.length >= REGNO_MIN && !isUuid(value);
 
 /** Ambient (browser-owned, same-origin) versus cookie-jar session. */
 export function detectSessionMode(): SessionMode {
@@ -84,10 +90,12 @@ export function extractRegNoFromHtml(html: string): string | null {
     /<input[^>]*name=["']authorizedID["'][^>]*value=["']([^"']+)["']/i,
     /<input[^>]*value=["']([^"']+)["'][^>]*id=["']authorizedIDX["']/i,
     /id=["']authorizedID["'][^>]*value=["']([^"']+)["']/i,
+    /(\d{2}[A-Z]{2,5}\d{4,5})\s*\((?:STUDENT|FACULTY|PARENT|EMPLOYEE|ALUMNI)\)/i,
+    /\/users\/image\/\?id=([A-Za-z0-9]+)/i,
   ];
   for (const pattern of patterns) {
     const match = html.match(pattern);
-    if (match && isRegNo(match[1])) return match[1];
+    if (match && isRegNo(match[1])) return match[1].trim();
   }
   return null;
 }
@@ -177,7 +185,47 @@ export function readSessionFactsFromDocument(
   if (!csrf && isCsrf(globals?.csrfValue)) csrf = globals!.csrfValue!;
   if (!regNo && isRegNo(globals?.authorizedID)) regNo = globals!.authorizedID!;
 
+  if (!regNo && activeDoc) {
+    const navEls = Array.from(activeDoc.querySelectorAll('.navbar-text'));
+    for (const el of navEls) {
+      const m = (el.textContent || '').match(
+        /([A-Za-z0-9]+)\s*\((?:STUDENT|FACULTY|PARENT|EMPLOYEE|ALUMNI)\)/i,
+      );
+      if (m && isRegNo(m[1])) {
+        regNo = m[1].trim();
+        break;
+      }
+    }
+  }
+
+  if (!regNo && activeDoc) {
+    const imgSrc = activeDoc
+      .querySelector('img[src*="users/image/"]')
+      ?.getAttribute('src');
+    const m = imgSrc?.match(/[?&]id=([A-Za-z0-9]+)/i);
+    if (m && isRegNo(m[1])) {
+      regNo = m[1].trim();
+    }
+  }
+
   return { csrf, regNo };
+}
+
+/**
+ * Returns the raw page `authorizedIDX`/`authorizedID` token when VTOP issues
+ * an opaque session UUID instead of the student registration number.
+ */
+export function readApiAuthorizedId(doc?: Document): string | null {
+  const activeDoc =
+    doc ?? (typeof document !== 'undefined' ? document : undefined);
+  if (!activeDoc) return null;
+  const val =
+    (activeDoc.getElementById('authorizedIDX') as HTMLInputElement | null)
+      ?.value ||
+    (activeDoc.getElementById('authorizedID') as HTMLInputElement | null)
+      ?.value ||
+    '';
+  return isUuid(val) ? val.trim() : null;
 }
 
 export interface SessionFactsSource {

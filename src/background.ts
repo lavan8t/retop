@@ -18,7 +18,42 @@ import {
   syncDraftsToGoogleCalendar,
 } from './utils/google-calendar';
 
+const VTOP_HOST_ORIGINS = [
+  'https://vtop.vit.ac.in/*',
+  'https://vtopcc.vit.ac.in/*',
+  'https://vtop.vitap.ac.in/*',
+  'https://getretop.web.app/*',
+];
+
+const syncHostPermissionBadge = () => {
+  const perms = chrome.permissions;
+  const action = chrome.action;
+  if (!perms?.contains || !action?.setBadgeText) return;
+  try {
+    perms.contains({ origins: VTOP_HOST_ORIGINS }, (granted) => {
+      if (chrome.runtime?.lastError) return;
+      if (granted) {
+        action.setBadgeText({ text: '' });
+        action.setTitle?.({ title: 'retop' });
+      } else {
+        action.setBadgeText({ text: '!' });
+        action.setBadgeBackgroundColor?.({ color: '#D93025' });
+        action.setTitle?.({
+          title: 'retop — Click to grant VTOP site access',
+        });
+      }
+    });
+  } catch {
+    // Badge updates are best-effort across browsers and test mocks.
+  }
+};
+
+syncHostPermissionBadge();
+chrome.permissions?.onAdded?.addListener?.(syncHostPermissionBadge);
+chrome.permissions?.onRemoved?.addListener?.(syncHostPermissionBadge);
+
 chrome.runtime.onInstalled.addListener((details) => {
+  syncHostPermissionBadge();
   if (details.reason === 'install') {
     // Open the web app as an onboarding screen on first install
     chrome.tabs.create({ url: 'https://getretop.web.app/?installed=true' });
@@ -38,7 +73,23 @@ chrome.action.onClicked.addListener(() => {
     });
     return;
   }
-  chrome.tabs.create({ url: 'https://vtop.vit.ac.in/vtop/' });
+  const openVtop = () => {
+    chrome.tabs.create({ url: 'https://vtop.vit.ac.in/vtop/' });
+  };
+  // Firefox MV3 treats host_permissions as optional until granted; request them
+  // synchronously inside the toolbar click gesture before opening VTOP.
+  if (chrome.permissions?.request) {
+    try {
+      chrome.permissions.request({ origins: VTOP_HOST_ORIGINS }, () => {
+        syncHostPermissionBadge();
+        openVtop();
+      });
+      return;
+    } catch {
+      // Fall through if the browser rejects permission prompting.
+    }
+  }
+  openVtop();
 });
 
 // ── Downloads: thin adapter over the deep course-download module ───────────
@@ -354,7 +405,9 @@ const googleCalendarSyncHandler: MessageHandler = (
   (async () => {
     try {
       const token = await getGoogleAccessToken(false);
-      const regNo = String(message.regNo || '').trim().toUpperCase();
+      const regNo = String(message.regNo || '')
+        .trim()
+        .toUpperCase();
       if (!regNo) throw new Error('Sign in to VTOP first.');
       const idMapKey = gcalIdMapKey(regNo);
       const hashKey = gcalHashKey(regNo);
@@ -397,7 +450,9 @@ export const portalScrapedDataHandler: MessageHandler = (
     return true;
   }
   const payload = message.payload || message.data;
-  const regNo = String(payload?.regNo || '').trim().toUpperCase();
+  const regNo = String(payload?.regNo || '')
+    .trim()
+    .toUpperCase();
   const timestamp = Number(payload?.timestamp) || 0;
   if (!payload || !regNo || !timestamp) {
     sendResponse({ success: false });
@@ -499,6 +554,77 @@ const injectM3eHandler: MessageHandler = (_message, sender, sendResponse) => {
   return true;
 };
 
+// Track tabs where vtop-dark.css is already injected so Firefox does not log
+// NS_ERROR_ILLEGAL_VALUE (nsIDOMWindowUtils.addSheet) on repeat calls.
+const darkCssTabs = new Set<number>();
+chrome.tabs?.onRemoved?.addListener?.((tabId) => darkCssTabs.delete(tabId));
+chrome.tabs?.onUpdated?.addListener?.((tabId, changeInfo) => {
+  if (changeInfo.status === 'loading') darkCssTabs.delete(tabId);
+});
+
+const insertVtopDarkCssHandler: MessageHandler = (
+  _message,
+  sender,
+  sendResponse,
+) => {
+  const tabId = sender.tab?.id;
+  const scripting = (chrome as any).scripting;
+  const hasPermission = (
+    chrome.runtime.getManifest().permissions || []
+  ).includes('scripting');
+  if (tabId === undefined || !scripting?.insertCSS || !hasPermission) {
+    sendResponse({ success: false });
+    return true;
+  }
+  if (darkCssTabs.has(tabId)) {
+    sendResponse({ success: true });
+    return true;
+  }
+  darkCssTabs.add(tabId);
+  (async () => {
+    try {
+      await scripting.insertCSS({
+        target: { tabId },
+        files: ['vtop-dark.css'],
+      });
+      sendResponse({ success: true });
+    } catch (err: any) {
+      darkCssTabs.delete(tabId);
+      sendResponse({ success: false, error: err?.message || String(err) });
+    }
+  })();
+  return true;
+};
+
+const removeVtopDarkCssHandler: MessageHandler = (
+  _message,
+  sender,
+  sendResponse,
+) => {
+  const tabId = sender.tab?.id;
+  const scripting = (chrome as any).scripting;
+  const hasPermission = (
+    chrome.runtime.getManifest().permissions || []
+  ).includes('scripting');
+  if (tabId === undefined || !scripting?.removeCSS || !hasPermission) {
+    sendResponse({ success: false });
+    return true;
+  }
+  darkCssTabs.delete(tabId);
+  (async () => {
+    try {
+      await scripting.removeCSS({
+        target: { tabId },
+        files: ['vtop-dark.css'],
+      });
+      sendResponse({ success: true });
+    } catch {
+      sendResponse({ success: false });
+    }
+  })();
+  return true;
+};
+
 // Thin dispatch adapter: each action group registers its handler once.
 // Downloads are the first focused module; the remaining one-off actions keep
 // their original payloads and behaviour.
@@ -519,6 +645,8 @@ register(['GOOGLE_CALENDAR_SYNC'], googleCalendarSyncHandler);
 register(['PORTAL_SCRAPED_DATA'], portalScrapedDataHandler);
 register(['GET_ALL_SYNC_DATA'], getAllSyncDataHandler);
 register(['INJECT_M3E'], injectM3eHandler);
+register(['INSERT_VTOP_DARK_CSS'], insertVtopDarkCssHandler);
+register(['REMOVE_VTOP_DARK_CSS'], removeVtopDarkCssHandler);
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const handler = handlers.get(message.action) || handlers.get(message.type);

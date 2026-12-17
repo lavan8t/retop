@@ -58,13 +58,13 @@ export const SpotlightSection: React.FC<SpotlightSectionProps> = ({
   if (isMobileWidget) {
     return (
       <Card
-        className={`w-full bg-(--bg-highlight) rounded-4xl flex flex-col relative z-30 overflow-hidden border-2 border-(--border-main) shadow-(--brutal-shadow-sm) hover:shadow-(--brutal-shadow-hover) transition-all ${className}`}
+        className={`w-full bg-(--md-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 overflow-hidden transition-all ${className}`}
       >
         {/* Widget Header */}
-        <div className="px-5 pt-4 pb-3 border-b-2 border-(--border-main) flex justify-between items-center shrink-0">
+        <div className="px-5 pt-4 pb-2 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-2">
-            <Campaign className="w-4 h-4 text-(--accent-base)" />
-            <span className="text-[0.625rem] font-expanded font-medium uppercase text-(--text-muted) leading-none">
+            <Campaign className="w-4 h-4 text-(--md-sys-color-primary)" />
+            <span className="text-xs font-expanded font-semibold uppercase tracking-wide text-(--text-muted) leading-none">
               Spotlight ({items.length})
             </span>
           </div>
@@ -102,24 +102,21 @@ export const SpotlightSection: React.FC<SpotlightSectionProps> = ({
     );
   }
 
-  // Desktop Left Column View
+  // Clean borderless M3E section below timeline matching RETOP Desktop
   return (
-    <div className={`w-full flex flex-col gap-3 relative mb-4 ${className}`}>
-      {/* Header Bar */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="font-expanded font-medium text-xs md:text-sm uppercase tracking-wide text-(--text-main)">
-            Spotlight
-          </span>
-        </div>
-
-        <Campaign className="w-8 h-8 text-(--text-main) mix-blend-overlay opacity-80 shrink-0" />
+    <div className={`w-full flex flex-col gap-2.5 relative pt-2 ${className}`}>
+      <div className="flex items-center justify-between px-1">
+        <span className="font-expanded font-semibold text-xs uppercase tracking-wider text-(--md-sys-color-on-surface-variant)">
+          Spotlight
+        </span>
+        <span className="text-[11px] font-medium text-(--md-sys-color-on-surface-variant) tabular-nums">
+          {items.length}
+        </span>
       </div>
-      {/* Items List */}
       <m3e-list
         variant="segmented"
         style={HOME_LIST_STYLE}
-        className="rounded-2xl overflow-hidden pt-1 pr-1"
+        className="rounded-2xl overflow-hidden"
       >
         {items.map((item: SpotlightLinkItem, idx: number) => (
           <m3e-list-action
@@ -127,13 +124,13 @@ export const SpotlightSection: React.FC<SpotlightSectionProps> = ({
             onClick={() => handleLinkClick(item)}
             className="group"
           >
-            <span className="text-xs font-medium text-(--text-main) group-hover:text-(--accent-base) transition-colors wrap-break-words">
+            <span className="text-xs md:text-sm font-medium text-(--text-main) group-hover:text-(--md-sys-color-primary) transition-colors wrap-break-words">
               {item.title}
             </span>
 
             <span
               slot="trailing"
-              className="shrink-0 text-(--text-muted) group-hover:text-(--accent-base) transition-colors"
+              className="shrink-0 text-(--text-muted) group-hover:text-(--md-sys-color-primary) transition-colors"
             >
               {item.isDownload ? (
                 <Download className="w-4 h-4" />

@@ -3,17 +3,21 @@
  * signed-in student's choice never leaks into another's.
  */
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const attendanceSemesterKey = (authId: string): string =>
   `retop_att_sem_${authId || 'anon'}`;
 
 /** The active registration number, the same source the rest of the app uses. */
 export function currentAuthId(): string {
   if (typeof localStorage === 'undefined') return '';
-  return (
+  const raw = (
     localStorage.getItem('retop_active_user') ||
     localStorage.getItem('retop_lastAuthId') ||
     ''
   ).trim();
+  return UUID_RE.test(raw) ? '' : raw;
 }
 
 /** Fallback owner for offline/no-login data; long enough to stay a cache prefix. */

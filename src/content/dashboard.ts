@@ -12,6 +12,9 @@ import { scrapeMenu } from '../parsers/menu';
 import {
   injectGlobalFonts,
   initializeContainer,
+  adoptExtensionStyles,
+  getAppRoot,
+  getAppShadowRoot,
   injectSplashScreen,
   removeSplashScreen,
   cleanupLegacyHMenuBar,
@@ -26,8 +29,6 @@ import { NativePortals } from '../components/NativePortals';
 import { VIT_EMBLEM_SVG_RAW } from '../components/common/VitEmblemSvg';
 import { interceptDashboardResponse } from '../utils/dashboardInterceptor';
 import { applyTheme } from '../utils/settings-store';
-import { DARK_STYLESHEET_ID } from '../utils/retopIds';
-import { getExtUrl } from '../utils/url';
 import { isStudentRegNo } from '../utils/studentId';
 import { readSessionFactsFromDocument } from '../utils/sessionFacts';
 
@@ -38,22 +39,6 @@ window.__retopDismantle = dismantleRetopMods;
 // Catch every uncaught error and unhandled rejection coming from the
 // extension, and hand VTOP back instead of leaving a half-built app on screen.
 installErrorNet();
-
-// Inject the VTOP dark-mode stylesheet into the document (not just the shadow
-// root) so native/legacy VTOP pages actually pick up the chosen theme. Skip it
-// when the bootstrapper already handed the page back to VTOP. This mirrors the
-// inline injection in content.ts, which must stay import free.
-if (
-  typeof document !== 'undefined' &&
-  !window.__retopAborted &&
-  !document.getElementById(DARK_STYLESHEET_ID)
-) {
-  const link = document.createElement('link');
-  link.id = DARK_STYLESHEET_ID;
-  link.rel = 'stylesheet';
-  link.href = getExtUrl('vtop-dark.css');
-  (document.head || document.documentElement).appendChild(link);
-}
 
 import { get as idbGet } from 'idb-keyval';
 
@@ -139,9 +124,11 @@ if (isAuthRoute && !window.__retopAborted) {
   injectSplashScreen(true);
 }
 
-// Enhance native VTOP processLoader whenever it appears (only on authenticated content)
+// Enhance native VTOP processLoader whenever it appears (only when modern UI is active)
 function enhanceProcessLoader(el: HTMLElement) {
   if (!isAuthRoute) return;
+  if (document.body?.classList.contains('show-legacy-ui')) return;
+  if (el.closest('#main-section, #fixedTableContainer, #marksWrap')) return;
 
   if (document.getElementById('retop-open-loader')) {
     // Splash screen is already handling early load
@@ -410,9 +397,7 @@ const checkIsAuthPage = () => {
  * back instead.
  */
 const watchForEmptyRoot = () => {
-  const root = document
-    .getElementById('retop-host')
-    ?.shadowRoot?.querySelector('#retop-root');
+  const root = getAppRoot();
   if (!root) return;
 
   let rendered = false;
@@ -577,7 +562,11 @@ const run = async () => {
   injectGlobalFonts();
   cleanupLegacyHMenuBar();
 
-  initializeContainer();
+  initializeContainer({ includeAppStylesheet: false });
+  const appShadow = getAppShadowRoot();
+  if (appShadow) {
+    await adoptExtensionStyles(appShadow, ['dist/style.css']);
+  }
 
   console.log('[retop] Session Active. Verifying menu items...');
 

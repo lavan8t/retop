@@ -32,6 +32,14 @@ export const getPageTitle = (view: string, dynamicTitle?: string): string => {
       return 'Late Hour';
     case 'biometric':
       return 'Biometric Log';
+    case 'leaveRequest':
+      return 'Leave Request';
+    case 'receipts':
+      return 'Payment Receipts';
+    case 'faculty':
+      return 'Faculty Info';
+    case 'events':
+      return 'Events';
     case 'content':
       return dynamicTitle || 'Legacy View';
     default:

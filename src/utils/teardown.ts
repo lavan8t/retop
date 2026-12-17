@@ -79,6 +79,15 @@ export function dismantleRetopMods(): void {
     } catch {}
   }
 
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    try {
+      const p = chrome.runtime.sendMessage({ action: 'REMOVE_VTOP_DARK_CSS' });
+      if (p && typeof (p as any).catch === 'function') {
+        (p as any).catch(() => {});
+      }
+    } catch {}
+  }
+
   try {
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute(TAKEOVER_ATTR);

@@ -10,12 +10,6 @@
     "identity",
     "scripting"
   ],
-  "oauth2": {
-    "client_id": "REPLACE-ME.apps.googleusercontent.com",
-    "scopes": [
-      "https://www.googleapis.com/auth/calendar.events"
-    ]
-  },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self';"
   },
@@ -34,9 +28,7 @@
         "https://vtopcc.vit.ac.in/*",
         "https://vtop.vitap.ac.in/*"
       ],
-      "js": [
-        "content.js"
-      ],
+      "js": ["content.js"],
       "run_at": "document_start"
     },
     {
@@ -45,26 +37,18 @@
         "https://vtopcc.vit.ac.in/*",
         "https://vtop.vitap.ac.in/*"
       ],
-      "js": [
-        "injected.js"
-      ],
+      "js": ["injected.js"],
       "world": "MAIN",
       "run_at": "document_start"
     },
     {
-      "matches": [
-        "https://getretop.web.app/*"
-      ],
-      "js": [
-        "webBridge.js"
-      ],
+      "matches": ["https://getretop.web.app/*"],
+      "js": ["webBridge.js"],
       "run_at": "document_start"
     }
   ],
   "background": {
-    "scripts": [
-      "background.js"
-    ]
+    "scripts": ["background.js"]
   },
   "web_accessible_resources": [
     {
@@ -79,7 +63,7 @@
         "chunk-*.js",
         "style.css",
         "login.css",
-        "vtop-dark.css",        "fonts/gsf.subset.woff2",
+        "fonts/gsf.subset.woff2",
         "fonts/gsf.subset2.woff2",
         "fonts/*",
         "assets/vitLogo.svg",

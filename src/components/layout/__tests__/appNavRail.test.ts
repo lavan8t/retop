@@ -71,7 +71,7 @@ describe('primary navigation destinations', () => {
 });
 
 describe('M3E nav source contract', () => {
-  test('rail is always expanded without a collapse toggle and pairs with a bottom nav bar', () => {
+  test('rail uses compact icon+label mode without a collapse toggle and pairs with a bottom nav bar', () => {
     const source = read('src/components/layout/AppNavRail.tsx');
     const css = read('src/input.css');
     expect(source).toContain('M3eNavRail');
@@ -82,8 +82,8 @@ describe('M3E nav source contract', () => {
     expect(source).toContain('M3eFab');
     expect(source).toContain('aria-label="Primary navigation"');
     expect(source).toContain('slot="icon"');
-    expect(source).toContain('mode="expanded"');
     expect(source).toContain('mode="compact"');
+    expect(source).not.toContain('nav-rail-category');
     expect(source).not.toContain('M3eNavRailToggle');
     expect(source).not.toContain('m3e-nav-rail-toggle');
     expect(css).not.toContain(':state(--compact)');
@@ -91,7 +91,7 @@ describe('M3E nav source contract', () => {
     expect(source).toContain('nav-rail-icon');
   });
 
-  test('real VTOP categories open one M3E flyout to the right of the rail', () => {
+  test('every rail entry has an icon and VTOP categories open from one M3E flyout trigger', () => {
     const markup = renderToStaticMarkup(
       React.createElement(AppNavRail, railProps),
     );
@@ -100,12 +100,13 @@ describe('M3E nav source contract', () => {
     expect(markup).toContain(
       '<m3e-menu id="rail-category-menu" position-x="after" position-y="below"',
     );
-    expect(markup).toContain('>Academics</span>');
+    expect(markup).toContain('>More</span>');
+    expect(markup).toContain('>Academics</m3e-menu-item>');
     // Empty categories get no trigger at all.
-    expect(markup).not.toContain('>Empty</span>');
+    expect(markup).not.toContain('>Empty</m3e-menu-item>');
   });
 
-  test('a flyout item hands its real QuickLink to the existing navigation path', async () => {
+  test('a flyout item drills down and hands its real QuickLink to the navigation path', async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     let clicked: unknown = null;
     const host = document.createElement('div');
@@ -123,17 +124,22 @@ describe('M3E nav source contract', () => {
     });
     await act(async () => {
       host
-        .querySelector('.nav-rail-category')!
+        .querySelector('.nav-rail-menu-trigger')!
         .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     const railMenu = host.querySelector('#rail-category-menu')!;
     expect(railMenu.querySelector('m3e-menu-item')?.textContent).toBe(
-      'Timetable',
+      'Academics',
     );
     await act(async () => {
       railMenu
         .querySelector('m3e-menu-item')!
         .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const items = [...railMenu.querySelectorAll('m3e-menu-item')];
+    expect(items[1]?.textContent).toBe('Timetable');
+    await act(async () => {
+      items[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(clicked).toBe(menuCategories[0].links[0]);
     await act(async () => root.unmount());
@@ -199,9 +205,10 @@ describe('M3E nav source contract', () => {
     const css = read('src/input.css');
     // Inline tokens would beat any media query, so spacing is set in CSS.
     for (const token of [
+      '--m3e-nav-rail-compact-width',
       '--m3e-nav-rail-top-space',
       '--m3e-nav-rail-button-item-space',
-      '--m3e-nav-rail-expanded-item-height',
+      '--m3e-nav-bar-item-compact-height',
     ]) {
       expect(source).not.toContain(`'${token}'`);
       expect(css).toContain(token);
@@ -212,7 +219,7 @@ describe('M3E nav source contract', () => {
     expect(css).toContain('@media (max-height: 700px)');
     const height = Number(
       css
-        .match(/--m3e-nav-rail-expanded-item-height: (\d+)px/g)
+        .match(/--m3e-nav-bar-item-compact-height: (\d+)px/g)
         ?.at(-1)
         ?.match(/\d+/)?.[0],
     );
@@ -228,8 +235,8 @@ describe('M3E nav source contract', () => {
         ?.at(-1)
         ?.match(/\d+/)?.[0],
     );
-    // 10 items, ~140px of rail chrome, and 638px of viewport at 150% zoom.
-    expect(140 + 10 * height + 10 * itemSpace + topSpace).toBeLessThan(638);
+    // 11 compact items plus brand/FAB fit within 638px on 150%-zoom viewports.
+    expect(120 + 11 * height + 11 * itemSpace + topSpace).toBeLessThan(638);
   });
 
   test('selected icons drive M3E filled state, not host FILL CSS', () => {
@@ -325,6 +332,20 @@ describe('M3E nav source contract', () => {
     expect(source).not.toContain('vitLogo.svg');
     expect(source).not.toContain('WebkitMaskImage');
     expect(source).toContain('Open native VTOP');
+  });
+
+  test('shows a hint above re. explaining that tapping opens VTOP', () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(AppNavRail, railProps),
+    );
+    const brandRow = markup.slice(
+      markup.indexOf('nav-rail-brand-row'),
+      markup.indexOf('m3e-fab'),
+    );
+    const hintIdx = brandRow.indexOf('Tap to open VTOP');
+    const switchIdx = brandRow.indexOf('aria-label="Open native VTOP"');
+    expect(hintIdx).toBeGreaterThan(-1);
+    expect(switchIdx).toBeGreaterThan(hintIdx);
   });
 
   test('rendered DOM slots label spans and fills only the selected icon', () => {

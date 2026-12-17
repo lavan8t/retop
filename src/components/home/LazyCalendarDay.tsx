@@ -267,8 +267,8 @@ export const LazyCalendarDay = React.memo(
             />
           )}
         </div>
-        {/* Right Content Area */}
-        <div className="flex flex-col gap-px flex-1 min-w-0 pb-2 sm:pb-4 border-l-2 border-(--border-dim) pl-2">
+        {/* Right Content Area — borderless M3E tonal separation */}
+        <div className="flex flex-col gap-px flex-1 min-w-0 pb-2 sm:pb-4 pl-1.5 sm:pl-2">
           {/* Holiday text */}
           {calEvent?.isHoliday && (
             <div className="w-full text-left py-0.5 sm:py-1 text-xs md:text-sm font-medium text-(--text-main) tracking-wide select-none">
@@ -425,7 +425,7 @@ export const LazyCalendarDay = React.memo(
                     <button
                       type="button"
                       onClick={() => setShowCompleted((v) => !v)}
-                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-(--bg-highlight) border border-(--border-dim)/40 text-[10px] sm:text-xs font-semibold font-expanded uppercase tracking-wider text-(--text-muted) hover:text-(--text-main) transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-[14px] bg-(--md-sys-color-surface-container-low) hover:bg-(--md-sys-color-surface-container) text-[11px] sm:text-xs font-semibold font-expanded uppercase tracking-wider text-(--text-muted) hover:text-(--text-main) transition-colors cursor-pointer"
                     >
                       <span>Completed · {doneEvents.length}</span>
                       <KeyboardArrowDown

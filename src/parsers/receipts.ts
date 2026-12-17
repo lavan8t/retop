@@ -1,0 +1,103 @@
+import { PaymentReceipt, PaymentReceiptsData } from '../types/vtop';
+import {
+  parseHTMLFast,
+  validateParsed,
+  Versioned,
+} from '../utils/parser-utils';
+
+const clean = (s: string | null | undefined): string =>
+  (s || '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Parses `/vtop/finance/getStudentReceipts` HTML table and hidden metadata.
+ */
+export function parseStudentReceipts(
+  html: string,
+): Versioned<PaymentReceiptsData> {
+  if (!html) {
+    return validateParsed({ applno: '', regno: '', receipts: [] }, 'receipts');
+  }
+  const doc = parseHTMLFast(html);
+  const applno =
+    (
+      doc.querySelector(
+        '#applno, input[name="applno"]',
+      ) as HTMLInputElement | null
+    )
+      ?.getAttribute('value')
+      ?.trim() || '';
+  const regno =
+    (
+      doc.querySelector(
+        '#regno, input[name="regno"]',
+      ) as HTMLInputElement | null
+    )
+      ?.getAttribute('value')
+      ?.trim() || '';
+
+  const table =
+    doc.getElementById('dataTable') ||
+    Array.from(doc.querySelectorAll('table')).find((t) =>
+      (t.textContent || '').toLowerCase().includes('invoice'),
+    );
+
+  if (!table) {
+    return validateParsed({ applno, regno, receipts: [] }, 'receipts');
+  }
+
+  const headerCells = Array.from(table.querySelectorAll('thead th, tr th')).map(
+    (th) => clean(th.textContent).toLowerCase(),
+  );
+  const colIdx = (match: string) =>
+    headerCells.findIndex((h) => h.includes(match));
+
+  const invoiceIdx = colIdx('invoice');
+  const receiptIdx = colIdx('receipt');
+  const dateIdx = colIdx('date');
+  const amountIdx = colIdx('amount');
+  const campusIdx = colIdx('campus');
+
+  const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
+  const rows =
+    bodyRows.length > 0 ? bodyRows : Array.from(table.querySelectorAll('tr'));
+
+  const receipts: PaymentReceipt[] = [];
+  for (const row of rows) {
+    const cols = Array.from(row.querySelectorAll('td'));
+    if (cols.length < 5) continue;
+    const cell = (idx: number, fallback: number) =>
+      clean(cols[idx >= 0 ? idx : fallback]?.textContent);
+
+    const invoiceNumber = cell(invoiceIdx, 0);
+    if (!invoiceNumber) continue;
+
+    const amountRaw = cell(amountIdx, 3).replace(/,/g, '');
+    const amount = Number.parseFloat(amountRaw);
+
+    receipts.push({
+      invoiceNumber,
+      receiptNumber: cell(receiptIdx, 1),
+      date: cell(dateIdx, 2),
+      amount: Number.isFinite(amount) ? amount : 0,
+      campus: cell(campusIdx, 4),
+    });
+  }
+
+  return validateParsed({ applno, regno, receipts }, 'receipts');
+}
+
+/**
+ * Extracts the embedded `data:image/...` source from `/vtop/finance/getFinanceReceipt`.
+ */
+export function parseReceiptImageDataUrl(html: string): string | null {
+  if (!html) return null;
+  const doc = parseHTMLFast(html);
+  const imgs = Array.from(doc.querySelectorAll('img[src]'));
+  for (const img of imgs) {
+    const src = (img.getAttribute('src') || '').trim();
+    if (src.startsWith('data:image/')) {
+      return src;
+    }
+  }
+  return null;
+}

@@ -213,6 +213,20 @@ export const applyTheme = (settings: AppSettings) => {
     document.documentElement.setAttribute('data-theme', appliedVtopTheme);
   }
 
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    try {
+      const p = chrome.runtime.sendMessage({
+        action:
+          appliedVtopTheme === 'dark' || appliedVtopTheme === 'amoled'
+            ? 'INSERT_VTOP_DARK_CSS'
+            : 'REMOVE_VTOP_DARK_CSS',
+      });
+      if (p && typeof (p as any).catch === 'function') {
+        (p as any).catch(() => {});
+      }
+    } catch {}
+  }
+
   // IndexedDB is too slow to answer during document_start. Mirror the resolved
   // value so the bootstrapper can apply it before VTOP's first paint.
   writeMirroredVtopTheme(appliedVtopTheme);

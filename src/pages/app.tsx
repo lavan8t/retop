@@ -5,6 +5,7 @@ import { ProfileMenu } from '../components/profile-menu';
 import {
   initializeContainer,
   getAppRoot,
+  getAppShadowRoot,
   setUIVisibility,
   revealLegacyUI,
   removeSplashScreen,
@@ -223,6 +224,10 @@ export const DashboardApp = () => {
   const currentViewRef = useRef(currentView);
   currentViewRef.current = currentView;
 
+  const originalTitleRef = useRef<string>(
+    typeof document !== 'undefined' ? document.title : 'VTOP',
+  );
+
   const handleSyncCurrentView = async () => {
     if (!networkRef.current || useDataStore.getState().isSyncing) return;
     const net = networkRef.current;
@@ -322,6 +327,13 @@ export const DashboardApp = () => {
           net.getLateHourHistory(true),
         ]).catch(console.warn);
         dispatchPageRefresh('lateHour');
+      } else if (
+        view === 'leaveRequest' ||
+        view === 'receipts' ||
+        view === 'faculty' ||
+        view === 'events'
+      ) {
+        dispatchPageRefresh(view);
       } else {
         if (csrfRef.current && authIdRef.current) {
           await dataState.syncDashboard(
@@ -824,18 +836,29 @@ export const DashboardApp = () => {
         window.dispatchEvent(new Event(OMNIBOX_FOCUS_EVENT));
       }
     };
-    window.addEventListener('keydown', handleKeys, true);
+    const handledKeyEvents = new WeakSet<Event>();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (handledKeyEvents.has(e)) return;
+      handledKeyEvents.add(e);
+      handleKeys(e);
+    };
+    const keyShadow = getAppShadowRoot();
+    keyShadow?.addEventListener('keydown', onKeyDown as EventListener, true);
+    window.addEventListener('keydown', onKeyDown, true);
 
     const restoreHandler = () => setIsModernUI(true);
     window.addEventListener('vtop-restore-ui', restoreHandler);
 
     const scrollHideTimeouts = new Map<HTMLElement, any>();
+    const scrollRoot = getAppShadowRoot();
     const handleScroll = (e: Event) => {
       const target = (
         e.composedPath ? e.composedPath()[0] : e.target
       ) as HTMLElement;
+      // Never mutate attributes on native VTOP DOM (e.g. `#fixedTableContainer`
+      // observes `attributes: true` on Marks View and flags extensions).
+      if (!scrollRoot || !target || !scrollRoot.contains(target)) return;
       if (
-        target &&
         target.classList &&
         (target.classList.contains('custom-scrollbar') ||
           (typeof target.className === 'string' &&
@@ -856,14 +879,19 @@ export const DashboardApp = () => {
         );
       }
     };
-    document.addEventListener('scroll', handleScroll, true);
+    scrollRoot?.addEventListener('scroll', handleScroll, true);
 
     return () => {
       clearInterval(menuPoller);
       clearInterval(feedbackPoller);
-      window.removeEventListener('keydown', handleKeys, true);
+      keyShadow?.removeEventListener(
+        'keydown',
+        onKeyDown as EventListener,
+        true,
+      );
+      window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('vtop-restore-ui', restoreHandler);
-      document.removeEventListener('scroll', handleScroll, true);
+      scrollRoot?.removeEventListener('scroll', handleScroll, true);
       scrollHideTimeouts.forEach((timeoutId) => clearTimeout(timeoutId));
       scrollHideTimeouts.clear();
     };
@@ -875,12 +903,18 @@ export const DashboardApp = () => {
   }, [isModernUI]);
 
   useEffect(() => {
+    if (!isModernUI) {
+      if (originalTitleRef.current) {
+        document.title = originalTitleRef.current;
+      }
+      return;
+    }
     const pageName = getPageTitle(currentView, contentTitle) || 'Home';
 
     const campus = (user as any)?.campus || currentCampus();
     const brand = campus === 'chennai' ? 'retop Chennai' : 'retop';
     document.title = `${pageName} - ${brand}`;
-  }, [currentView, contentTitle, user]);
+  }, [currentView, contentTitle, user, isModernUI]);
 
   const handleLinkClick = async (
     link: QuickLink,
@@ -1030,7 +1064,7 @@ export const DashboardApp = () => {
           onTimetableSemChange={handleTimetableSemChange}
         />
 
-        <div className="flex flex-col flex-1 min-h-0 mb-20 md:mb-0 md:ml-[220px] pointer-events-auto overflow-hidden">
+        <div className="flex flex-col flex-1 min-h-0 mb-20 md:mb-0 md:ml-[88px] pointer-events-auto overflow-hidden">
           <TopBar
             currentView={currentView}
             contentTitle={contentTitle}
@@ -1105,7 +1139,7 @@ export const DashboardApp = () => {
       <aside
         aria-hidden={!isOmniboxOpen}
         className={`retop-search-panel fixed inset-y-0 left-0 z-[999990] flex w-full flex-col overflow-hidden bg-(--md-sys-color-surface-container) ${
-          isModernUI ? 'md:left-[220px]' : ''
+          isModernUI ? 'md:left-[88px]' : ''
         } md:w-[320px] ${isOmniboxOpen ? 'retop-search-panel-open' : ''}`}
       >
         <TopBarSearch

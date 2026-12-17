@@ -14,6 +14,10 @@ import DigitalAssignments from '../../pages/digital-assignments';
 import { ExamSchedulePage } from '../../pages/exam-schedule';
 import { LateHourPage } from '../../pages/late-hour';
 import { BiometricPage } from '../../pages/biometric';
+import { LeaveRequestPage } from '../../pages/leave-request';
+import { ReceiptsPage } from '../../pages/receipts';
+import { FacultyPage } from '../../pages/faculty';
+import { EventsPage } from '../../pages/events';
 
 import { useAppStore } from '../../store/appStore';
 import { useDataStore } from '../../store/dataStore';
@@ -148,6 +152,18 @@ export const ContentRouter = ({
 
       case 'biometric':
         return <BiometricPage network={networkRef.current} />;
+
+      case 'leaveRequest':
+        return <LeaveRequestPage network={networkRef.current} />;
+
+      case 'receipts':
+        return <ReceiptsPage network={networkRef.current} />;
+
+      case 'faculty':
+        return <FacultyPage network={networkRef.current} />;
+
+      case 'events':
+        return <EventsPage network={networkRef.current} />;
 
       case 'content':
         return (

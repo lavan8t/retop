@@ -52,3 +52,4 @@ scratch/
 .superpowers/
 *.zip
 *.xpi
+*.crx

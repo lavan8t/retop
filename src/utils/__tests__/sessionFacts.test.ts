@@ -142,4 +142,42 @@ describe('session facts', () => {
     expect(session.csrf).toBe('new-token-1');
     expect(session.regNo).toBe('21BCE5555');
   });
+
+  it('ignores UUID authorizedIDX and recovers regNo from navbar or image', () => {
+    const uuid = '695408ff-5f9f-4bf1-ba48-7418615feda1';
+    expect(
+      extractRegNoFromHtml(`
+        <input id="authorizedIDX" value="${uuid}">
+        <span class="navbar-text text-light small fw-bold">24BDS0155 (STUDENT)</span>
+      `),
+    ).toBe('24BDS0155');
+    expect(
+      extractRegNoFromHtml(
+        `<input id="authorizedIDX" value="${uuid}"><img src="/vtop/users/image/?id=24BDS0155">`,
+      ),
+    ).toBe('24BDS0155');
+    expect(
+      extractRegNoFromHtml(`<input id="authorizedIDX" value="${uuid}">`),
+    ).toBeNull();
+
+    document.body.innerHTML = `
+      <input name="_csrf" value="fresh-token-2">
+      <input id="authorizedIDX" value="${uuid}">
+      <span class="navbar-text text-light small fw-bold">24BDS0155 (STUDENT)</span>
+    `;
+    expect(readSessionFactsFromDocument(document, {})).toEqual({
+      csrf: 'fresh-token-2',
+      regNo: '24BDS0155',
+    });
+
+    document.body.innerHTML = `
+      <input name="_csrf" value="fresh-token-2">
+      <input id="authorizedIDX" value="${uuid}">
+      <img src="/vtop/users/image/?id=24BDS0155">
+    `;
+    expect(readSessionFactsFromDocument(document, {})).toEqual({
+      csrf: 'fresh-token-2',
+      regNo: '24BDS0155',
+    });
+  });
 });

@@ -21,7 +21,11 @@ export type ParserModuleId =
   | 'events'
   | 'spotlight'
   | 'resources'
-  | 'biometric';
+  | 'biometric'
+  | 'leaveRequest'
+  | 'receipts'
+  | 'faculty'
+  | 'swfEvents';
 
 export const PARSER_SCHEMA_VERSIONS: Record<ParserModuleId, number> = {
   attendance: 1,
@@ -41,6 +45,10 @@ export const PARSER_SCHEMA_VERSIONS: Record<ParserModuleId, number> = {
   spotlight: 1,
   resources: 1,
   biometric: 1,
+  leaveRequest: 1,
+  receipts: 1,
+  faculty: 1,
+  swfEvents: 1,
 };
 
 export interface SchemaMetadata {

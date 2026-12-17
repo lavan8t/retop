@@ -42,6 +42,9 @@ import {
   parseCurriculumCourses,
 } from '../parsers/curriculum';
 import { parseLateHourRows } from '../parsers/late-hour';
+import { parseLeaveRows } from '../parsers/leave';
+import { parseStudentReceipts } from '../parsers/receipts';
+import { parseSwfEvents } from '../parsers/events-swf';
 import {
   executeVtopRequest,
   isNativeAndroidBridgeAvailable,
@@ -53,6 +56,7 @@ import {
   extractCsrfFromHtml,
   extractRegNoFromHtml,
   isSessionExpiredHtml,
+  readApiAuthorizedId,
   readSessionFactsFromDocument,
   SESSION_EXPIRED_MESSAGE,
   type VtopSession,
@@ -98,6 +102,9 @@ export const getParserForKey = (
     return parseStudentProfile;
   if (key === 'late_hour_status' || key === 'late_hour_history')
     return parseLateHourRows;
+  if (key === 'leave_status' || key === 'leave_history') return parseLeaveRows;
+  if (key === 'student_receipts') return parseStudentReceipts;
+  if (key === 'swf_events') return parseSwfEvents;
   if (key === 'da_semester_list' || key === 'da_semesters')
     return parseDASemesters;
 
@@ -466,7 +473,8 @@ export class VTOPNetwork {
 
     // 2. Always use current active instance tokens
     const activeCsrf = params._csrf || this.csrf;
-    const activeAuthId = params.authorizedID || this.authorizedID;
+    const activeAuthId =
+      params.authorizedID || readApiAuthorizedId() || this.authorizedID;
 
     body.append('_csrf', activeCsrf);
     body.append('authorizedID', activeAuthId);
@@ -1735,5 +1743,196 @@ export class VTOPNetwork {
       paramReturnId: 'getCourseDetailsForCoursePage',
       semSubId,
     });
+  }
+
+  // ── Hostel Leave Request ──────────────────────────────────────────────
+
+  /** Initializes Hostel Leave session and returns the leave request form HTML. */
+  async getLeaveInit(): Promise<string> {
+    await this.fetchVtopApi('hostels/student/leave/1', {
+      verifyMenu: 'true',
+      nocache: String(Date.now()),
+    }).catch(() => {});
+    return this.fetchVtopApi('hostels/student/leave/2', {
+      apply: '',
+      form: 'undefined',
+      control: 'apply',
+    });
+  }
+
+  /** Submits a hostel leave application to VTOP. */
+  async submitLeaveRequest(params: {
+    endpoint?: string;
+    control?: string;
+    leaveCode: string;
+    visitingPlace: string;
+    leaveFromDate: string;
+    fromTime: string;
+    leaveToDate: string;
+    toTime: string;
+    reason: string;
+    hiddenFields?: Record<string, string>;
+    contactFieldName?: string;
+    contactNumber?: string;
+  }): Promise<string> {
+    const payload: Record<string, string> = {
+      ...(params.hiddenFields || {}),
+      leaveCode: params.leaveCode,
+      visitingPlace: params.visitingPlace,
+      leaveFromDate: params.leaveFromDate,
+      fromTime: params.fromTime,
+      leaveToDate: params.leaveToDate,
+      toTime: params.toTime,
+      reason: params.reason,
+      form: 'LeaveRequestForm',
+      control: params.control || 'submitControl2',
+    };
+    if (params.contactFieldName && params.contactNumber) {
+      payload[params.contactFieldName] = params.contactNumber;
+    }
+    const endpoint = (params.endpoint || 'hostels/student/leave/3').replace(
+      /^\/?vtop\//,
+      '',
+    );
+    return this.fetchVtopApi(endpoint, payload);
+  }
+
+  /** Gets pending/active hostel leave status list (cached). */
+  async getLeaveStatus(forceRefresh = false): Promise<string> {
+    return this.fetchWithCache(
+      'leave_status',
+      () =>
+        this.fetchVtopApi('hostels/student/leave/4', {
+          status: '',
+          form: 'undefined',
+          control: 'status',
+        }),
+      forceRefresh,
+    );
+  }
+
+  /** Cancels a pending hostel leave request by leaveId. */
+  async cancelLeaveRequest(
+    leaveId: string,
+    endpoint = 'hostels/student/leave/5',
+    controlName = 'cancelButton',
+  ): Promise<string> {
+    const cleanEndpoint = endpoint.replace(/^\/?vtop\//, '');
+    return this.fetchVtopApi(cleanEndpoint, {
+      [controlName]: '',
+      leaveId,
+      form: 'undefined',
+      control: controlName,
+    });
+  }
+
+  /** Gets hostel leave history list (cached). */
+  async getLeaveHistory(forceRefresh = false): Promise<string> {
+    return this.fetchWithCache(
+      'leave_history',
+      () =>
+        this.fetchVtopApi('hostels/student/leave/6', {
+          history: '',
+          form: 'undefined',
+          control: 'history',
+        }),
+      forceRefresh,
+    );
+  }
+
+  // ── Finance Payment Receipts ──────────────────────────────────────────
+
+  /** Lists student payment receipts (cached). */
+  async getStudentReceipts(forceRefresh = false): Promise<string> {
+    return this.fetchWithCache(
+      'student_receipts',
+      () =>
+        this.fetchVtopApi('finance/getStudentReceipts', {
+          verifyMenu: 'true',
+          nocache: String(Date.now()),
+        }),
+      forceRefresh,
+    );
+  }
+
+  /** Fetches the receipt image HTML for a given invoice number and application number. */
+  async getFinanceReceiptHtml(
+    invoiceNumber: string,
+    applno: string,
+    regno?: string,
+  ): Promise<string> {
+    const live = readSessionFactsFromDocument();
+    const registerNumber = regno || live.regNo || this.authorizedID;
+    return this.fetchVtopApi('finance/getFinanceReceipt', {
+      invoiceNumber,
+      applno,
+      registerNumber,
+    });
+  }
+
+  // ── Faculty Info / Search ─────────────────────────────────────────────
+
+  /** Searches faculty by name or employee ID fragment (min 3 chars). */
+  async searchFaculty(query: string): Promise<string> {
+    return this.fetchVtopApi('hrms/EmployeeSearchForStudent', {
+      empId: query.trim(),
+    });
+  }
+
+  /** Loads the full profile card HTML for a specific employee ID. */
+  async getFacultyProfile(empId: string): Promise<string> {
+    return this.fetchVtopApi('hrms/EmployeeSearch1ForStudent', {
+      empId: empId.trim(),
+    });
+  }
+
+  // ── SWF Events & Registration ─────────────────────────────────────────
+
+  /** Loads upcoming/registered SWF events and board member certificates (cached). */
+  async getSwfEvents(forceRefresh = false): Promise<string> {
+    return this.fetchWithCache(
+      'swf_events',
+      () =>
+        this.fetchVtopApi('event/swf/loadEventRegistration', {
+          verifyMenu: 'true',
+          nocache: String(Date.now()),
+        }),
+      forceRefresh,
+    );
+  }
+
+  /** Registers the student for a given SWF event (uses VTOP's exact endpoint spelling). */
+  async registerSwfEvent(eventId: string): Promise<string> {
+    return this.fetchVtopApi('event/swf/registered/doEventRegistraiton', {
+      eventId,
+    });
+  }
+
+  /** Opens/downloads participant or achiever SWF certificate via VTOP POST form. */
+  downloadSwfCertificate(
+    kind: 'participant' | 'achiever',
+    eventId: string,
+  ): void {
+    const action =
+      kind === 'achiever'
+        ? '/vtop/events/swf/doDownloadWinnerCertificate'
+        : '/vtop/events/swf/doDownloadCertificate';
+    this.postDownloadForm(action, { eventId });
+  }
+
+  /** Opens/downloads SWF club/chapter board member certificate via VTOP POST form. */
+  downloadSwfBoardCertificate(params: {
+    associationId: string;
+    generatedYear: string;
+    roleId: string;
+  }): void {
+    this.postDownloadForm(
+      '/vtop/events/swf/doDownloadCertificateForBoardMembers',
+      {
+        associationId: params.associationId,
+        generatedYear: params.generatedYear,
+        roleId: params.roleId,
+      },
+    );
   }
 }

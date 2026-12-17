@@ -218,10 +218,11 @@ export const AssignmentRow = React.memo(
         onClick={() => onClick?.(assignment)}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`relative select-none overflow-hidden border border-(--border-dim)/40 group transition-colors ${className}`}
+        className={`relative select-none overflow-hidden group transition-colors ${className}`}
         style={
           {
-            '--m3e-list-item-container-color': 'var(--bg-surface)',
+            '--m3e-list-item-container-color':
+              'var(--md-sys-color-surface-container-high)',
             '--m3e-list-item-label-text-color': 'var(--text-main)',
             '--m3e-list-item-supporting-text-color': 'var(--text-muted)',
             '--m3e-list-item-trailing-color': 'var(--text-main)',

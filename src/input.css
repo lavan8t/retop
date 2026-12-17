@@ -787,18 +787,38 @@ a:active,
 
 /* Rail spacing is CSS (not an inline style) so short viewports can compact it. */
 #retop-root m3e-nav-rail#app-nav-rail {
-  --m3e-nav-rail-top-space: 4px;
+  --m3e-nav-rail-compact-width: 88px;
+  --m3e-nav-rail-top-space: 6px;
+  --m3e-nav-rail-bottom-space: 6px;
   --m3e-nav-rail-button-item-space: 2px;
-  --m3e-nav-rail-expanded-item-height: 48px;
-  --m3e-nav-rail-expanded-inline-padding: 8px;
+  --m3e-nav-rail-inline-padding: 6px;
+  --m3e-nav-bar-item-compact-height: 44px;
 }
 
-/* Ten destinations plus rail chrome overflow 638px at 150% zoom. */
+#retop-root m3e-nav-rail#app-nav-rail .nav-rail-label {
+  display: block;
+  max-width: 74px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+/* Eleven compact destinations plus rail chrome fit cleanly on short viewports. */
+@media (max-height: 760px) {
+  #retop-root m3e-nav-rail#app-nav-rail {
+    --m3e-nav-rail-top-space: 4px;
+    --m3e-nav-rail-button-item-space: 1px;
+    --m3e-nav-bar-item-compact-height: 38px;
+  }
+}
+
 @media (max-height: 700px) {
   #retop-root m3e-nav-rail#app-nav-rail {
-    --m3e-nav-rail-top-space: 0px;
+    --m3e-nav-rail-top-space: 2px;
     --m3e-nav-rail-button-item-space: 1px;
-    --m3e-nav-rail-expanded-item-height: 44px;
+    --m3e-nav-bar-item-compact-height: 34px;
   }
 }
 

@@ -147,6 +147,26 @@ export const RETOP_NATIVE_LINKS: QuickLink[] = [
     category: 'Made for retop',
   },
   {
+    title: 'Leave Request',
+    url: 'hostels/student/leave/1',
+    category: 'Made for retop',
+  },
+  {
+    title: 'Payment Receipts',
+    url: 'finance/getStudentReceipts',
+    category: 'Made for retop',
+  },
+  {
+    title: 'Faculty Info',
+    url: 'hrms/employeeSearchForStudent',
+    category: 'Made for retop',
+  },
+  {
+    title: 'Event Registration',
+    url: 'event/swf/loadEventRegistration',
+    category: 'Made for retop',
+  },
+  {
     title: 'Settings',
     url: '#settings',
     category: 'Made for retop',
@@ -198,9 +218,39 @@ export const ITEM_ALIASES: Record<string, string[]> = {
   'academic calendar': [
     'academic calendar',
     'calendar',
-    'events',
     'academics calendar',
     'calendar preview',
+  ],
+  'leave request': [
+    'leave',
+    'leave request',
+    'hostel leave',
+    'outing',
+    'leave status',
+    'leave history',
+  ],
+  'payment receipts': [
+    'receipt',
+    'receipts',
+    'payment receipts',
+    'fee receipt',
+    'finance',
+    'invoice',
+  ],
+  'faculty info': [
+    'faculty',
+    'faculty info',
+    'faculty search',
+    'professor',
+    'cabin',
+    'hrms',
+  ],
+  'event registration': [
+    'events',
+    'event registration',
+    'swf events',
+    'club events',
+    'certificate',
   ],
   'student profile': [
     'profile',

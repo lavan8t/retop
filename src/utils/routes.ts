@@ -16,6 +16,10 @@ export const VALID_VIEWS: readonly ViewType[] = [
   'examSchedule',
   'lateHour',
   'biometric',
+  'leaveRequest',
+  'receipts',
+  'faculty',
+  'events',
 ] as const;
 
 export const getDestinationView = (
@@ -150,7 +154,43 @@ export const getDestinationView = (
     return 'biometric';
   }
 
-  // 14. Settings
+  // 14. Hostel Leave Request
+  if (
+    lowerTitle.includes('leave request') ||
+    lowerTitle === 'leave' ||
+    lowerUrl.includes('hostels/student/leave')
+  ) {
+    return 'leaveRequest';
+  }
+
+  // 15. Payment Receipts
+  if (
+    lowerTitle.includes('receipt') ||
+    lowerUrl.includes('finance/getstudentreceipts')
+  ) {
+    return 'receipts';
+  }
+
+  // 16. Faculty Info / Search
+  if (
+    lowerTitle.includes('faculty info') ||
+    lowerTitle === 'faculty' ||
+    lowerTitle === 'faculty search' ||
+    lowerUrl.includes('employeesearchforstudent')
+  ) {
+    return 'faculty';
+  }
+
+  // 17. SWF Event Registration
+  if (
+    lowerTitle.includes('event registration') ||
+    lowerTitle === 'events' ||
+    lowerUrl.includes('event/swf/loadeventregistration')
+  ) {
+    return 'events';
+  }
+
+  // 18. Settings
   if (
     lowerTitle === 'settings' ||
     lowerUrl === '#settings' ||
@@ -219,6 +259,10 @@ export const PAGE_REFRESH_EVENTS: Partial<Record<ViewType, string>> = {
   profile: 'retop-refresh-profile',
   coursePage: 'retop-refresh-coursepage',
   lateHour: 'retop-refresh-late-hour',
+  leaveRequest: 'retop-refresh-leave-request',
+  receipts: 'retop-refresh-receipts',
+  faculty: 'retop-refresh-faculty',
+  events: 'retop-refresh-events',
 };
 
 /** Reload only the open page; no account-wide sync is triggered here. */

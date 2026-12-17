@@ -13,6 +13,10 @@ export type ViewType =
   | 'examSchedule'
   | 'lateHour'
   | 'biometric'
+  | 'leaveRequest'
+  | 'receipts'
+  | 'faculty'
+  | 'events'
   | 'content';
 
 export interface QuickLink {
@@ -493,4 +497,102 @@ export interface BiometricPunch {
   punchDate: string;
   punchTime: string;
   venue: string;
+}
+
+export interface LeaveEntry {
+  id: string;
+  leaveType: string;
+  fromDateTime: string;
+  toDateTime: string;
+  place: string;
+  reason: string;
+  contactNo: string;
+  appliedDate: string;
+  status: string;
+  approvedBy: string;
+  cancelUrl?: string;
+  cancelControl?: string;
+}
+
+export interface LeaveFormSpec {
+  formAvailable: boolean;
+  approver?: string;
+  leaveTypes: Array<{ value: string; label: string }>;
+  hiddenFields: Record<string, string>;
+  submitUrl: string;
+  submitControl: string;
+  contactFieldName?: string;
+  message?: string;
+}
+
+export interface PaymentReceipt {
+  invoiceNumber: string;
+  receiptNumber: string;
+  date: string;
+  amount: number;
+  campus: string;
+}
+
+export interface PaymentReceiptsData {
+  applno: string;
+  regno: string;
+  receipts: PaymentReceipt[];
+}
+
+export interface FacultySearchHit {
+  empId: string;
+  name: string;
+  designation: string;
+  school: string;
+}
+
+export interface FacultyProfile {
+  empId: string;
+  name: string;
+  designation: string;
+  department: string;
+  school: string;
+  email: string;
+  cabin: string;
+  photoDataUrl?: string;
+}
+
+export interface SwfEventItem {
+  eventId: string;
+  serialNo: string;
+  association: string;
+  title: string;
+  description: string;
+  eventDate: string;
+  eventTime: string;
+  days: string;
+  registrationDate: string;
+  venue: string;
+  isRegistrationOpen: boolean;
+  registrationStatusText: string;
+}
+
+export interface SwfRegisteredEventItem extends SwfEventItem {
+  status: string;
+  hasCertificate: boolean;
+  certificateStatus?: string;
+  hasAchieverCertificate: boolean;
+}
+
+export interface SwfBoardMemberCertificateItem {
+  serialNo: string;
+  year: string;
+  clubName: string;
+  position: string;
+  associationId: string;
+  generatedYear: string;
+  roleId: string;
+}
+
+export interface SwfEventsData {
+  upcomingEvents: SwfEventItem[];
+  registeredEvents: SwfRegisteredEventItem[];
+  boardMemberCertificates: SwfBoardMemberCertificateItem[];
+  successMessage?: string;
+  errorMessage?: string;
 }

@@ -142,6 +142,30 @@ function cloakNative(): void {
  * Without this the native page paints light and then flips to dark once the
  * dashboard entry finishes reading settings.
  */
+function syncVtopDarkCss(enable: boolean): void {
+  const send = () => {
+    try {
+      const p = chrome.runtime?.sendMessage?.({
+        action: enable ? 'INSERT_VTOP_DARK_CSS' : 'REMOVE_VTOP_DARK_CSS',
+      });
+      if (p && typeof (p as any).catch === 'function') {
+        (p as any).catch(() => {});
+      }
+    } catch {}
+  };
+  // Firefox throws NS_ERROR_ILLEGAL_VALUE (nsIDOMWindowUtils.addSheet) if
+  // scripting.insertCSS runs at document_start before the document sheet list exists.
+  if (
+    document.readyState === 'loading' &&
+    typeof navigator !== 'undefined' &&
+    /Firefox/i.test(navigator.userAgent)
+  ) {
+    document.addEventListener('DOMContentLoaded', send, { once: true });
+    return;
+  }
+  send();
+}
+
 function applyEarlyVtopTheme(): void {
   try {
     const theme = localStorage.getItem(VTOP_THEME_KEY);
@@ -152,22 +176,14 @@ function applyEarlyVtopTheme(): void {
 
     if (theme === 'none') {
       document.documentElement.removeAttribute('data-theme');
+      syncVtopDarkCss(false);
       return;
     }
 
     if (theme !== 'dark' && theme !== 'amoled' && theme !== 'light') return;
     document.documentElement.setAttribute('data-theme', theme);
 
-    if (
-      (theme === 'dark' || theme === 'amoled') &&
-      !document.getElementById(DARK_STYLESHEET_ID)
-    ) {
-      const link = document.createElement('link');
-      link.id = DARK_STYLESHEET_ID;
-      link.rel = 'stylesheet';
-      link.href = extUrl('vtop-dark.css');
-      (document.head || document.documentElement).appendChild(link);
-    }
+    syncVtopDarkCss(theme === 'dark' || theme === 'amoled');
   } catch {}
 }
 
@@ -243,7 +259,11 @@ function whenBodyReady(
  */
 function mountSkeleton(body: HTMLElement): ShadowRoot {
   const docEl = document.documentElement;
-  if (!docEl) return body.attachShadow({ mode: 'open' });
+  if (!docEl) {
+    const fallbackShadow = body.attachShadow({ mode: 'closed' });
+    (window as any).__retopShadowRoot = fallbackShadow;
+    return fallbackShadow;
+  }
 
   // Build everything before the native markup is cleared. A throw after
   // replaceChildren() but before the host is attached would leave the page
@@ -268,7 +288,8 @@ function mountSkeleton(body: HTMLElement): ShadowRoot {
     ' z-index: 2147483647 !important; pointer-events: auto;' +
     ` background: ${BACKDROP} !important;`;
 
-  const shadow = host.attachShadow({ mode: 'open' });
+  const shadow = host.attachShadow({ mode: 'closed' });
+  (window as any).__retopShadowRoot = shadow;
 
   const reset = document.createElement('style');
   reset.id = RESET_ID;

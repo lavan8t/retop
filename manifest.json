@@ -70,7 +70,7 @@
         "chunk-*.js",
         "style.css",
         "login.css",
-        "vtop-dark.css",        "fonts/gsf.subset.woff2",
+        "fonts/gsf.subset.woff2",
         "fonts/gsf.subset2.woff2",
         "fonts/*",
         "assets/vitLogo.svg",

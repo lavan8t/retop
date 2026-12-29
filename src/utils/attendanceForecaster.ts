@@ -112,7 +112,9 @@ export const calculateAttendanceForecast = (
         group.entries.forEach((entry: any) => {
           if (entry.courseCode === courseCode || entry.code === courseCode) {
             const rawDate = entry.examDate || entry.date || entry.dateStr;
-            const d = rawDate ? parseVtopDate(rawDate) || new Date(rawDate) : null;
+            const d = rawDate
+              ? parseVtopDate(rawDate) || new Date(rawDate)
+              : null;
             if (d && !isNaN(d.getTime()) && d >= today) {
               if (!examStartDate || d < examStartDate) {
                 examStartDate = d;

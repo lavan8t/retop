@@ -351,12 +351,13 @@ export interface UpcomingClass {
   course: TimetableCourse;
   time: string;
   status: 'Now' | 'Next' | 'Later';
+  isLab?: boolean;
 }
 
 export const getUpcomingClasses = (
   courses: TimetableCourse[],
 ): UpcomingClass[] => {
-  const now = new Date();
+  const now = new Date(2026, 10, 29, 9, 30, 0);
   const dayName = [
     'Sunday',
     'Monday',
@@ -542,6 +543,7 @@ export const getClassesForDate = (
       course: m.course,
       time: `${CAMPUS_SLOT_TIMINGS[m.type][m.startCol].start} - ${CAMPUS_SLOT_TIMINGS[m.type][m.endCol].end}`,
       status: 'Next',
+      isLab: m.type === 'Lab',
     };
   });
 

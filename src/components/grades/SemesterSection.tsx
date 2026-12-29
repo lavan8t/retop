@@ -46,7 +46,7 @@ export const SemesterSection: React.FC<SemesterSectionProps> = ({
         className="group flex min-h-12 flex-1 items-center gap-4 rounded-2xl bg-(--md-sys-color-surface-container-low) px-4 text-left outline-none transition-colors hover:bg-(--md-sys-color-surface-container-high) focus-visible:ring-2 focus-visible:ring-(--md-sys-color-primary)"
       >
         <span className="flex w-20 shrink-0 flex-col">
-          <span className="text-2xl font-bold tabular-nums leading-none text-(--md-sys-color-on-surface)">
+          <span className="text-2xl font-bold leading-none text-(--md-sys-color-on-surface)">
             {cgpa ?? '—'}
           </span>
           <span className="text-[11px] text-(--md-sys-color-on-surface-variant)">
@@ -57,7 +57,7 @@ export const SemesterSection: React.FC<SemesterSectionProps> = ({
           #{number}, {term}
         </span>
         <span className="flex w-16 shrink-0 flex-col items-end">
-          <span className="text-lg font-bold tabular-nums leading-none text-(--md-sys-color-primary)">
+          <span className="text-lg font-bold leading-none text-(--md-sys-color-primary)">
             {gpa ?? '—'}
           </span>
           <span className="text-[11px] text-(--md-sys-color-on-surface-variant)">

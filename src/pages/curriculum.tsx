@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDataStore } from '../store/dataStore';
+import { refreshEventFor } from '../utils/routes';
 import { useAppStore } from '../store/appStore';
 import { MaterialSwitch } from '../components/MaterialSwitch';
 import { VTOPNetwork } from '../utils/network';
@@ -94,9 +95,9 @@ export const CurriculumPage: React.FC<CurriculumPageProps> = ({ network }) => {
     const handleRefresh = () => {
       loadDashboard();
     };
-    window.addEventListener('retop-refresh-curriculum', handleRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-curriculum', handleRefresh);
+    const event = refreshEventFor('curriculum');
+    window.addEventListener(event, handleRefresh);
+    return () => window.removeEventListener(event, handleRefresh);
   }, []);
 
   const loadDashboard = async () => {

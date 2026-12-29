@@ -788,37 +788,40 @@ a:active,
 /* Rail spacing is CSS (not an inline style) so short viewports can compact it. */
 #retop-root m3e-nav-rail#app-nav-rail {
   --m3e-nav-rail-compact-width: 88px;
-  --m3e-nav-rail-top-space: 6px;
+  --m3e-nav-rail-top-space: 4px;
   --m3e-nav-rail-bottom-space: 6px;
   --m3e-nav-rail-button-item-space: 2px;
-  --m3e-nav-rail-inline-padding: 6px;
-  --m3e-nav-bar-item-compact-height: 44px;
+  --m3e-nav-rail-expanded-item-height: 48px;
+  --m3e-nav-rail-expanded-inline-padding: 8px;
+  background-color: var(--md-sys-color-surface-container);
 }
 
-#retop-root m3e-nav-rail#app-nav-rail .nav-rail-label {
-  display: block;
-  max-width: 74px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  line-height: 1.2;
+#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] {
+  --m3e-nav-item-spacing: 0px;
+  --m3e-nav-rail-inline-padding: 0px;
+  --m3e-nav-bar-vertical-item-width: var(--m3e-nav-rail-compact-width, 88px);
 }
 
-/* Eleven compact destinations plus rail chrome fit cleanly on short viewports. */
-@media (max-height: 760px) {
-  #retop-root m3e-nav-rail#app-nav-rail {
-    --m3e-nav-rail-top-space: 4px;
-    --m3e-nav-rail-button-item-space: 1px;
-    --m3e-nav-bar-item-compact-height: 38px;
-  }
+#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] .nav-rail-label {
+  display: none;
 }
 
+#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] > .nav-rail-top-row,
+#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] > .nav-rail-brand-row {
+  padding-inline: 0;
+  justify-content: center;
+}
+
+#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] > m3e-fab {
+  margin-inline: auto;
+}
+
+/* Ten+ destinations plus rail chrome overflow 638px at 150% zoom. */
 @media (max-height: 700px) {
   #retop-root m3e-nav-rail#app-nav-rail {
-    --m3e-nav-rail-top-space: 2px;
+    --m3e-nav-rail-top-space: 0px;
     --m3e-nav-rail-button-item-space: 1px;
-    --m3e-nav-bar-item-compact-height: 34px;
+    --m3e-nav-rail-expanded-item-height: 44px;
   }
 }
 

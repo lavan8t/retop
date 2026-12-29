@@ -51,7 +51,9 @@ afterEach(async () => {
 describe('closed omnibox cannot take focus', () => {
   it('makes the closed search subtree inert', async () => {
     await mount();
-    const input = host.querySelector<HTMLInputElement>('input[placeholder="Search"]')!;
+    const input = host.querySelector<HTMLInputElement>(
+      'input[placeholder="Search"]',
+    )!;
 
     expect(host.firstElementChild!.hasAttribute('inert')).toBe(true);
     expect(input.closest('[inert]')).not.toBeNull();

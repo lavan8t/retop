@@ -106,7 +106,7 @@ export const CourseList = ({
             </span>
             <div slot="trailing" className="shrink-0 text-right pl-2">
               <span
-                className={`block font-medium text-sm leading-none tabular-nums group-hover:text-(--accent-base) transition-colors ${TONE_TEXT[tone]}`}
+                className={`block font-medium text-sm leading-none group-hover:text-(--accent-base) transition-colors ${TONE_TEXT[tone]}`}
               >
                 {displayPercentage(course.percentage, course.total)}
               </span>

@@ -12,7 +12,9 @@ import { VTOPNetwork } from '../utils/network';
 import { EmptyState } from '../components/EmptyState';
 import { showAlertDialog } from '../components/ui/AlertDialog';
 import { SwfEventsData } from '../types/vtop';
+// registerSwfEvent returns raw HTML, so the registration response is parsed here.
 import { parseSwfEvents } from '../parsers/events-swf';
+import { refreshEventFor } from '../utils/routes';
 
 interface EventsPageProps {
   network: VTOPNetwork;
@@ -35,8 +37,8 @@ export const EventsPage: React.FC<EventsPageProps> = ({ network }) => {
     async (force = false) => {
       setLoading(true);
       try {
-        const html = await network.getSwfEvents(force);
-        setData(parseSwfEvents(html));
+        // The endpoint parses and caches before returning; never re-parse.
+        setData(await network.getSwfEvents(force));
       } catch (e) {
         console.error('SWF events load error:', e);
       } finally {
@@ -49,8 +51,9 @@ export const EventsPage: React.FC<EventsPageProps> = ({ network }) => {
   useEffect(() => {
     void loadEvents(false);
     const onRefresh = () => void loadEvents(true);
-    window.addEventListener('retop-refresh-events', onRefresh);
-    return () => window.removeEventListener('retop-refresh-events', onRefresh);
+    const event = refreshEventFor('events');
+    window.addEventListener(event, onRefresh);
+    return () => window.removeEventListener(event, onRefresh);
   }, [loadEvents]);
 
   const query = search.trim().toLowerCase();

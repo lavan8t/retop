@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { refreshEventFor } from '../utils/routes';
 import {
   Badge,
   Mail,
@@ -78,8 +79,9 @@ export const FacultyPage: React.FC<FacultyPageProps> = ({ network }) => {
     const onRefresh = () => {
       if (query.trim().length >= 3) void runSearch(query);
     };
-    window.addEventListener('retop-refresh-faculty', onRefresh);
-    return () => window.removeEventListener('retop-refresh-faculty', onRefresh);
+    const event = refreshEventFor('faculty');
+    window.addEventListener(event, onRefresh);
+    return () => window.removeEventListener(event, onRefresh);
   }, [query, runSearch]);
 
   const handleSubmit = (e: React.FormEvent) => {

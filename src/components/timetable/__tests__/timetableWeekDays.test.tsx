@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  setSystemTime,
+} from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { TimetableWeek } from '../TimetableWeek';
@@ -71,6 +78,23 @@ describe('timetable week day selector', () => {
 
     await click(buttons()[2]);
     expect(selectedValue()).toBe('2');
+  });
+
+  it('selects the last active day when today has no column (Saturday)', async () => {
+    // Regression: the default day used to clamp to index 5 even when only
+    // Mon–Fri buttons render, leaving nothing selected on Saturdays.
+    const realNow = Date.now();
+    setSystemTime(new Date('2026-12-19T12:00:00')); // a Saturday
+    try {
+      await act(async () => {
+        root!.render(<TimetableWeek courses={[]} attendance={[]} />);
+      });
+      const selected = buttons().filter(isSelected);
+      expect(selected).toHaveLength(1);
+      expect(selected[0].getAttribute('value')).toBe('4');
+    } finally {
+      setSystemTime(new Date(realNow));
+    }
   });
 
   it('re-tapping the selected day leaves exactly one selected button', async () => {

@@ -10,10 +10,8 @@ import { VTOPNetwork } from '../utils/network';
 import { EmptyState } from '../components/EmptyState';
 import { showAlertDialog } from '../components/ui/AlertDialog';
 import { PaymentReceipt, PaymentReceiptsData } from '../types/vtop';
-import {
-  parseReceiptImageDataUrl,
-  parseStudentReceipts,
-} from '../parsers/receipts';
+import { parseReceiptImageDataUrl } from '../parsers/receipts';
+import { refreshEventFor } from '../utils/routes';
 
 interface ReceiptsPageProps {
   network: VTOPNetwork;
@@ -49,8 +47,8 @@ export const ReceiptsPage: React.FC<ReceiptsPageProps> = ({ network }) => {
     async (force = false) => {
       setLoading(true);
       try {
-        const html = await network.getStudentReceipts(force);
-        setData(parseStudentReceipts(html));
+        // The endpoint parses and caches before returning; never re-parse.
+        setData(await network.getStudentReceipts(force));
       } catch (e) {
         console.error('Receipts load error:', e);
       } finally {
@@ -63,9 +61,9 @@ export const ReceiptsPage: React.FC<ReceiptsPageProps> = ({ network }) => {
   useEffect(() => {
     void loadReceipts(false);
     const onRefresh = () => void loadReceipts(true);
-    window.addEventListener('retop-refresh-receipts', onRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-receipts', onRefresh);
+    const event = refreshEventFor('receipts');
+    window.addEventListener(event, onRefresh);
+    return () => window.removeEventListener(event, onRefresh);
   }, [loadReceipts]);
 
   const filtered = useMemo(() => {

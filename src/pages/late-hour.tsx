@@ -23,6 +23,8 @@ import {
 import { showAlertDialog } from '../components/ui/AlertDialog';
 import { formatTimeStr, parseVtopDate } from '../utils/formatting';
 import { useNavigationGuard } from '../utils/navigationGuard';
+import { isOfflineEnv } from '../utils/offlineEnv';
+import { refreshEventFor } from '../utils/routes';
 
 interface LateHourPageProps {
   network: VTOPNetwork;
@@ -71,15 +73,7 @@ const EVENT_TYPE_OPTS: SearchableOption[] = [
 type Tab = 'request' | 'status' | 'history';
 
 export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
-  const isOffline = useMemo(
-    () =>
-      typeof window !== 'undefined' &&
-      (!!(window as any).__RETOP_OFFLINE__ ||
-        window.location.pathname.includes('offline') ||
-        window.location.hostname.includes('web.app') ||
-        window.location.protocol === 'file:'),
-    [],
-  );
+  const isOffline = useMemo(isOfflineEnv, []);
 
   const [activeTab, setActiveTab] = useState<Tab>(() =>
     isOffline ? 'status' : 'request',
@@ -558,9 +552,9 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
       if (activeTab === 'status') loadStatus(true);
       if (activeTab === 'history') loadHistory(true);
     };
-    window.addEventListener('retop-refresh-late-hour', onRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-late-hour', onRefresh);
+    const event = refreshEventFor('lateHour');
+    window.addEventListener(event, onRefresh);
+    return () => window.removeEventListener(event, onRefresh);
   }, [activeTab, loadStatus, loadHistory]);
 
   const tabs: { id: Tab; label: string; icon: React.ElementType }[] =

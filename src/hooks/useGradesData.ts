@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { VTOPNetwork } from '../utils/network';
+import { refreshEventFor } from '../utils/routes';
 import {
   parseGradesSemesters,
   parseGrades,
@@ -318,10 +319,11 @@ export function useGradesData(
     const handleRefresh = () => {
       fetchGrades();
     };
-    window.addEventListener('retop-refresh-grades', handleRefresh);
+    const event = refreshEventFor('grades');
+    window.addEventListener(event, handleRefresh);
     return () => {
       cancelled = true;
-      window.removeEventListener('retop-refresh-grades', handleRefresh);
+      window.removeEventListener(event, handleRefresh);
     };
   }, [selectedSem, network, semesters]);
 

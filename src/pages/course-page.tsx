@@ -628,7 +628,11 @@ export const CoursePage = ({
                     setMaterialSort((s) => (s === 'date' ? 'module' : 'date'))
                   }
                 >
-                  <SwapVert slot="icon" aria-hidden="true" className="w-4 h-4" />
+                  <SwapVert
+                    slot="icon"
+                    aria-hidden="true"
+                    className="w-4 h-4"
+                  />
                   {materialSort === 'date' ? 'Date' : 'Module'}
                 </M3eButton>
               </div>
@@ -740,7 +744,10 @@ export const CoursePage = ({
                                 );
                               }}
                             >
-                              <span slot="leading" className="flex items-center gap-3">
+                              <span
+                                slot="leading"
+                                className="flex items-center gap-3"
+                              >
                                 <M3eCheckbox
                                   checked={selectedIds.has(mat.id)}
                                   onClick={(e: any) => e.stopPropagation()}

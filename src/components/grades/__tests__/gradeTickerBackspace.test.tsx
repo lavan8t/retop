@@ -55,7 +55,9 @@ describe('Backspace on a focused grade ticker', () => {
 
   it('skips the global Backspace navigation when a control is focused', () => {
     const app = readFileSync(resolve(root, 'src/pages/app.tsx'), 'utf-8');
-    const branch = app.match(/if \(e\.key === 'Backspace'\) \{([\s\S]*?)\n      \}/)?.[1];
+    const branch = app.match(
+      /if \(e\.key === 'Backspace'\) \{([\s\S]*?)\n      \}/,
+    )?.[1];
     expect(branch).toContain('isControlActivationEvent(e)');
     expect(branch).toContain('return');
   });

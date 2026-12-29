@@ -1,5 +1,6 @@
 import { Assignment } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { refreshEventFor } from '../utils/routes';
 import { useDataStore } from '../store/dataStore';
 import { useAppStore } from '../store/appStore';
 import { useIsDark } from '../hooks/useTheme';
@@ -244,12 +245,9 @@ export default function DigitalAssignments({
         ),
       );
     };
-    window.addEventListener('retop-refresh-digital-assignments', handleRefresh);
-    return () =>
-      window.removeEventListener(
-        'retop-refresh-digital-assignments',
-        handleRefresh,
-      );
+    const event = refreshEventFor('digitalAssignments');
+    window.addEventListener(event, handleRefresh);
+    return () => window.removeEventListener(event, handleRefresh);
   }, [network]);
 
   // Keep the selected course inside the current list. This also handles a

@@ -14,7 +14,12 @@ const makeSlice = () => {
     };
   };
   const get = () => state;
-  state = { ...(createDASlice(set as any, get as any, {} as any) as Record<string, any>) };
+  state = {
+    ...(createDASlice(set as any, get as any, {} as any) as Record<
+      string,
+      any
+    >),
+  };
   return { getState: get, setState: set };
 };
 

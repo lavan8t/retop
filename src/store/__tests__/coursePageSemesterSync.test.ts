@@ -29,7 +29,10 @@ const makeSlice = () => {
     ...(slice as Record<string, any>),
     loadTimetable: async () => {},
   };
-  return { getState: () => state, fetchDashboardData: slice.fetchDashboardData };
+  return {
+    getState: () => state,
+    fetchDashboardData: slice.fetchDashboardData,
+  };
 };
 
 describe('dashboard course page semester sync', () => {
@@ -68,10 +71,7 @@ describe('dashboard course page semester sync', () => {
     expect(slice.getState().cpSelectedSem).toBe(PAST_SEM);
 
     // A later sync still offers the past semester but defaults to the newest.
-    localStorage.setItem(
-      scopedPreferenceKey('retop-tt-selected-sem'),
-      NEW_SEM,
-    );
+    localStorage.setItem(scopedPreferenceKey('retop-tt-selected-sem'), NEW_SEM);
     await slice.fetchDashboardData({} as any, 'csrf', ACCOUNT);
 
     expect(slice.getState().ttSelectedSem).toBe(NEW_SEM);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { VTOPNetwork } from '../utils/network';
+import { refreshEventFor } from '../utils/routes';
 import { parseMarksSemesters, parseStudentMarks } from '../parsers/marks';
 import { CourseMarks } from '../types/vtop';
 import { groupMarksByCourse } from '../utils/marksSummary';
@@ -149,9 +150,9 @@ export const MarksPage: React.FC<MarksPageProps> = ({
     const handleRefresh = () => {
       fetchMarks();
     };
-    window.addEventListener('retop-refresh-marks', handleRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-marks', handleRefresh);
+    const event = refreshEventFor('marks');
+    window.addEventListener(event, handleRefresh);
+    return () => window.removeEventListener(event, handleRefresh);
   }, [selectedSem, network, semesters]);
 
   useEffect(() => {

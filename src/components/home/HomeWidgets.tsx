@@ -191,7 +191,7 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
               </span>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-3 flex flex-col gap-0.5 rounded-2xl overflow-hidden">
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-3 flex flex-col gap-[2px] rounded-2xl overflow-hidden">
             {pendingAssignments.length > 0 ? (
               pendingAssignments.map((assignment, idx) => (
                 <AssignmentRow
@@ -200,7 +200,7 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
                   onClick={(assignment) => {
                     openAssignmentInDA(assignment, onNavigate);
                   }}
-                  className="rounded-sm first:rounded-t-2xl last:rounded-b-2xl"
+                  className="rounded-[14px]"
                 />
               ))
             ) : (

@@ -24,8 +24,10 @@ describe('deferred chunk base URL', () => {
       const path = resolve(ROOT, 'dist', entry);
       if (!existsSync(path)) continue; // dist is generated, not committed
       const source = readFileSync(path, 'utf-8');
-      expect(source).toContain('__chunks(import.meta.url');
-      expect(source).not.toContain('__chunks(""');
+      // Bun emits `__chunks(import.meta.url, [chunkIds])`; --prod minifies the
+      // helper name but keeps the shape, so pin the call shape, not the name.
+      expect(source).toMatch(/[\w$]+\(import\.meta\.url\s*,\s*\[/);
+      expect(source).not.toMatch(/[\w$]+\(""\s*,\s*\[/);
     }
   });
 });

@@ -17,7 +17,9 @@ describe('profile two-column sections', () => {
 
   it('makes each section and its last row absorb the extra height', () => {
     expect(source).toContain('<section className="flex h-full flex-col">');
-    const content = source.match(/<div className="([^"]*flex-1[^"]*)">\s*\{children\}/);
+    const content = source.match(
+      /<div className="([^"]*flex-1[^"]*)">\s*\{children\}/,
+    );
     expect(content).not.toBeNull();
     expect(content![1]).toContain('flex flex-1 flex-col gap-0.5');
     expect(content![1]).toContain('[&>*:last-child]:flex-1');

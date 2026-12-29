@@ -87,7 +87,7 @@ const DateTile = ({ entry, slot }: { entry: HistoryEntry; slot?: string }) => {
   return (
     <div
       slot={slot}
-      className={`w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-sm font-black tabular-nums ${HISTORY_STATUS_FILL_CLASS[status]}`}
+      className={`w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-sm font-black ${HISTORY_STATUS_FILL_CLASS[status]}`}
     >
       {day}
     </div>
@@ -101,7 +101,7 @@ const TileCell = ({ entry }: { entry: HistoryEntry }) => {
     : '--';
   return (
     <div
-      className="aspect-square w-11 rounded-xl flex items-center justify-center font-bold text-base tabular-nums"
+      className="aspect-square w-11 rounded-xl flex items-center justify-center font-bold text-base"
       style={tileStyleFor(entry.record.status)}
     >
       {day}

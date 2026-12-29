@@ -45,7 +45,10 @@ const payload = (regNo: string, timestamp: number) => ({
   timestamp,
 });
 
-const ownSender = { id: 'retop-test', url: 'https://vtop.vit.ac.in/vtop/content' };
+const ownSender = {
+  id: 'retop-test',
+  url: 'https://vtop.vit.ac.in/vtop/content',
+};
 
 afterAll(() => {
   mock.restore();
@@ -54,9 +57,9 @@ afterAll(() => {
 
 describe('PORTAL_SCRAPED_DATA writer', () => {
   it('rejects other senders and keeps only the newest account snapshot', async () => {
-    expect(await send({ payload: payload('21BCE0001', 1000) }, { id: 'evil' })).toEqual(
-      { success: false },
-    );
+    expect(
+      await send({ payload: payload('21BCE0001', 1000) }, { id: 'evil' }),
+    ).toEqual({ success: false });
     expect(store.has('retop_last_sync_payload')).toBe(false);
 
     expect(

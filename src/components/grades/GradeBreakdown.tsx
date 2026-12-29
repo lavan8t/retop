@@ -54,7 +54,7 @@ export const GradeBreakdown: React.FC<GradeBreakdownProps> = ({ cgpa }) => {
                   {letter}
                 </span>
                 <span
-                  className={`text-xs font-medium tabular-nums ${isZero ? 'text-(--md-sys-color-on-surface-variant)' : 'text-(--md-sys-color-on-surface)'}`}
+                  className={`text-xs font-medium ${isZero ? 'text-(--md-sys-color-on-surface-variant)' : 'text-(--md-sys-color-on-surface)'}`}
                 >
                   {count && count !== '0' ? count : '0'}
                 </span>

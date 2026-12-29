@@ -433,8 +433,7 @@ export const createDashboardSlice: StateCreator<
 
             const cpDefault =
               [readLastCoursePageSemester(authId), get().cpSelectedSem].find(
-                (id) =>
-                  id && sems.some((s: any) => isSameSemester(s.id, id)),
+                (id) => id && sems.some((s: any) => isSameSemester(s.id, id)),
               ) || ttDefault;
 
             set({
@@ -613,8 +612,7 @@ export const createDashboardSlice: StateCreator<
 
             const cpDefault =
               [readLastCoursePageSemester(authId), get().cpSelectedSem].find(
-                (id) =>
-                  id && sems.some((s: any) => isSameSemester(s.id, id)),
+                (id) => id && sems.some((s: any) => isSameSemester(s.id, id)),
               ) || ttDefault;
 
             set({

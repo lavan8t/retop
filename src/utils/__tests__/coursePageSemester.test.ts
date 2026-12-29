@@ -31,9 +31,7 @@ describe('course page semester persistence', () => {
   });
 
   it('scopes the key by account and round-trips the last pick', () => {
-    expect(coursePageSemesterKey(ACCOUNT_A)).toBe(
-      `retop_cp_sem_${ACCOUNT_A}`,
-    );
+    expect(coursePageSemesterKey(ACCOUNT_A)).toBe(`retop_cp_sem_${ACCOUNT_A}`);
     expect(readLastCoursePageSemester(ACCOUNT_A)).toBeNull();
     writeLastCoursePageSemester(SEM_A, ACCOUNT_A);
     expect(readLastCoursePageSemester(ACCOUNT_A)).toBe(SEM_A);

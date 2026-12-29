@@ -35,9 +35,7 @@ const mount = async (value: DetailedAttendanceCourse) => {
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(
-      <WhatIfCalculator course={value} isNinePointer={false} />,
-    );
+    root!.render(<WhatIfCalculator course={value} isNinePointer={false} />);
   });
   return host;
 };

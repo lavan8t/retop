@@ -456,7 +456,7 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
                                 className="absolute -left-[27px] top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-(--accent-base) ring-4 ring-(--bg-main)"
                                 aria-hidden="true"
                               />
-                              <span className="w-14 shrink-0 text-xs font-bold tabular-nums text-(--text-main)">
+                              <span className="w-14 shrink-0 text-xs font-bold text-(--text-main)">
                                 {punch.punchTime}
                               </span>
                               <span className="min-w-0 flex-1">

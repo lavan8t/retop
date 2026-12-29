@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { VTOPNetwork } from '../utils/network';
+import { refreshEventFor } from '../utils/routes';
 import { useDataStore } from '../store/dataStore';
 import { getCachedData, setCachedData } from '../utils/cache';
 import { parseStudentProfile, resolveProctorPhoto } from '../parsers/profile';
@@ -502,9 +503,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
         setLoading(false);
       }
     };
-    window.addEventListener('retop-refresh-profile', handleRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-profile', handleRefresh);
+    const event = refreshEventFor('profile');
+    window.addEventListener(event, handleRefresh);
+    return () => window.removeEventListener(event, handleRefresh);
   }, [network]);
 
   if (loading) {

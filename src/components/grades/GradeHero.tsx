@@ -14,7 +14,7 @@ export const GradeHero: React.FC<GradeHeroProps> = ({
   subLabel,
 }) => (
   <div className="flex flex-col items-center text-center py-5 gap-1.5">
-    <span className="text-6xl sm:text-7xl font-bold font-expanded text-(--md-sys-color-primary) leading-none tabular-nums tracking-tight">
+    <span className="text-6xl sm:text-7xl font-bold font-expanded text-(--md-sys-color-primary) leading-none tracking-tight">
       {value}
     </span>
     <span className="text-[11px] text-(--md-sys-color-on-surface-variant)">

@@ -20,21 +20,15 @@ import {
   isActiveLeaveStatus,
   parseLeaveActionMsg,
   parseLeaveInitForm,
-  parseLeaveRows,
 } from '../parsers/leave';
+import { isOfflineEnv } from '../utils/offlineEnv';
+import { refreshEventFor } from '../utils/routes';
 
 interface LeaveRequestPageProps {
   network: VTOPNetwork;
 }
 
 type Tab = 'apply' | 'status' | 'history';
-
-const isOfflineEnv = () =>
-  typeof window !== 'undefined' &&
-  (!!(window as any).__RETOP_OFFLINE__ ||
-    window.location.pathname.includes('offline') ||
-    window.location.hostname.includes('web.app') ||
-    window.location.protocol === 'file:');
 
 export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
   network,
@@ -80,12 +74,13 @@ export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
     async (force = false) => {
       setLoadingLists(true);
       try {
-        const [statusHtml, historyHtml] = await Promise.all([
+        // The endpoints parse and cache before returning; never re-parse.
+        const [status, history] = await Promise.all([
           network.getLeaveStatus(force),
           network.getLeaveHistory(force),
         ]);
-        setStatusRows(parseLeaveRows(statusHtml));
-        setHistoryRows(parseLeaveRows(historyHtml));
+        setStatusRows(status);
+        setHistoryRows(history);
       } catch (e) {
         console.error('Leave list load error:', e);
       } finally {
@@ -102,9 +97,9 @@ export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
       void loadForm();
       void loadLists(true);
     };
-    window.addEventListener('retop-refresh-leave-request', onRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-leave-request', onRefresh);
+    const event = refreshEventFor('leaveRequest');
+    window.addEventListener(event, onRefresh);
+    return () => window.removeEventListener(event, onRefresh);
   }, [loadForm, loadLists]);
 
   const handleSubmit = async (e: React.FormEvent) => {

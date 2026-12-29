@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+set -eu
+
+bun run lt
+
+# Git pathspec '*' already crosses '/', so one pattern per extension covers
+# every depth. Repo filenames carry no spaces; keep the list newline-separated
+# because POSIX sh command substitution drops NUL bytes.
+STAGED_FORMATTABLE=$(git diff --cached --name-only --diff-filter=ACMR -- 'src/*.ts' 'src/*.tsx' 'src/*.css' 'scripts/*.ts' '*.html' || true)
+if [ -n "$STAGED_FORMATTABLE" ]; then
+  printf '%s\n' "$STAGED_FORMATTABLE" | xargs bunx prettier --check
+fi

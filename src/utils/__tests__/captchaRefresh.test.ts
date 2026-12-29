@@ -45,7 +45,12 @@ describe('refreshCaptcha', () => {
       url: '',
     };
 
-    const result = await VtopClient.refreshCaptcha('vellore', 'js', null, 'csrf');
+    const result = await VtopClient.refreshCaptcha(
+      'vellore',
+      'js',
+      null,
+      'csrf',
+    );
 
     expect(result.captchaImage).toBe('data:image/jpeg;base64,/9j/rawbytes');
   });

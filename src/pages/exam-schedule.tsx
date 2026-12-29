@@ -1,5 +1,6 @@
 import { EventNote } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import React, { useEffect, useState, useLayoutEffect, useRef } from 'react';
+import { refreshEventFor } from '../utils/routes';
 import { createPortal } from 'react-dom';
 import { getAppRoot } from '../utils/bridge';
 import { VTOPNetwork } from '../utils/network';
@@ -433,9 +434,9 @@ export const ExamSchedulePage: React.FC<ExamSchedulePageProps> = ({
         useDataStore.getState().fetchExamSemesters(network);
       }
     };
-    window.addEventListener('retop-refresh-exams', handleRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-exams', handleRefresh);
+    const event = refreshEventFor('examSchedule');
+    window.addEventListener(event, handleRefresh);
+    return () => window.removeEventListener(event, handleRefresh);
   }, [status, examSemesters.length, fetchExamSemesters, network]);
 
   const totalExamCount = examGroups.reduce(

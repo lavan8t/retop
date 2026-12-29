@@ -531,14 +531,14 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                                   slot="trailing"
                                   className="flex shrink-0 items-center gap-2"
                                 >
-                                  <span className="text-xs tabular-nums text-(--md-sys-color-on-surface-variant)">
+                                  <span className="text-xs text-(--md-sys-color-on-surface-variant)">
                                     {parseFloat(
                                       course.credits || '0',
                                     ).toString()}{' '}
                                     Cr
                                   </span>
                                   <span
-                                    className="text-xl font-bold tabular-nums leading-none"
+                                    className="text-xl font-bold leading-none"
                                     style={{
                                       color: gradeColorVar(course.grade),
                                     }}
@@ -582,7 +582,7 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                                     <td className="p-3 pl-4 font-bold text-(--md-sys-color-on-surface)">
                                       {item.title}
                                     </td>
-                                    <td className="p-3 pr-4 text-right font-bold tabular-nums">
+                                    <td className="p-3 pr-4 text-right font-bold">
                                       <span className="text-(--md-sys-color-primary)">
                                         {item.earned}
                                       </span>
@@ -625,7 +625,7 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                                   <td className="p-3 pl-4 font-bold text-(--md-sys-color-on-surface)">
                                     {item.title}
                                   </td>
-                                  <td className="p-3 pr-4 text-right font-bold tabular-nums">
+                                  <td className="p-3 pr-4 text-right font-bold">
                                     <span className="text-(--md-sys-color-primary)">
                                       {item.earned}
                                     </span>

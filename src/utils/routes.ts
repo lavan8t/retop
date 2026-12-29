@@ -1,26 +1,32 @@
 import { QuickLink, ViewType } from '../types/vtop';
 
-export const VALID_VIEWS: readonly ViewType[] = [
-  'dashboard',
-  'content',
-  'timetable',
-  'curriculum',
-  'marks',
-  'grades',
-  'profile',
-  'settings',
-  'coursePage',
-  'calendar',
-  'attendance',
-  'digitalAssignments',
-  'examSchedule',
-  'lateHour',
-  'biometric',
-  'leaveRequest',
-  'receipts',
-  'faculty',
-  'events',
-] as const;
+// Keyed by ViewType so a new view that forgets to register here is a
+// compile error, not a silent gap in getSavedView.
+const VALID_VIEWS_MAP = {
+  dashboard: true,
+  content: true,
+  timetable: true,
+  curriculum: true,
+  marks: true,
+  grades: true,
+  profile: true,
+  settings: true,
+  coursePage: true,
+  calendar: true,
+  attendance: true,
+  digitalAssignments: true,
+  examSchedule: true,
+  lateHour: true,
+  biometric: true,
+  leaveRequest: true,
+  receipts: true,
+  faculty: true,
+  events: true,
+} as const satisfies Record<ViewType, true>;
+
+export const VALID_VIEWS: readonly ViewType[] = Object.keys(
+  VALID_VIEWS_MAP,
+) as ViewType[];
 
 export const getDestinationView = (
   link: QuickLink | { title?: string; url?: string },
@@ -263,6 +269,13 @@ export const PAGE_REFRESH_EVENTS: Partial<Record<ViewType, string>> = {
   receipts: 'retop-refresh-receipts',
   faculty: 'retop-refresh-faculty',
   events: 'retop-refresh-events',
+};
+
+/** Listener-side counterpart of dispatchPageRefresh: the event a view subscribes to. */
+export const refreshEventFor = (view: ViewType): string => {
+  const event = PAGE_REFRESH_EVENTS[view];
+  if (!event) throw new Error(`retop: no refresh event for view "${view}"`);
+  return event;
 };
 
 /** Reload only the open page; no account-wide sync is triggered here. */

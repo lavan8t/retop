@@ -51,7 +51,12 @@ export const TimetableWeek = React.memo(
     }, [courses]);
 
     const [now, setNow] = useState(new Date());
-    const currentDayIndex = Math.max(0, Math.min(5, now.getDay() - 1));
+    // Clamp into the rendered buttons: Saturdays only exist when a course
+    // uses day 5, so without one the last active day (Friday) wins.
+    const currentDayIndex = Math.max(
+      0,
+      Math.min(activeDays.length - 1, now.getDay() - 1),
+    );
     const [selectedDay, setSelectedDay] = useState(currentDayIndex);
 
     const [selectedCourse, setSelectedCourse] = useState<{

@@ -5,6 +5,7 @@ import {
   M3eNavItem,
   M3eFab,
   M3eIcon,
+  M3eIconButton,
   M3eMenu,
   M3eMenuItem,
 } from '../attendance/m3eTags';
@@ -20,10 +21,9 @@ import { useDataStore } from '../../store/dataStore';
 import { SemesterDropdown } from '../ui/Dropdown';
 
 /**
- * Shared primary navigation: slim icon-plus-label M3E nav rail on wide screens
- * (`88px` compact rail matching RETOP Desktop), compact bottom M3E nav bar
- * below `md`, both sharing the brand switch, search FAB, icon destinations,
- * and a single More trigger for the VTOP category menu tree.
+ * Shared primary navigation: expandable/collapsible M3E nav rail on wide screens
+ * (`220px` expanded ↔ `88px` compact), compact bottom M3E nav bar below `md`,
+ * both sharing the brand switch, search FAB and real VTOP category menu tree.
  */
 export interface AppNavRailProps {
   currentView: string;
@@ -34,6 +34,8 @@ export interface AppNavRailProps {
   onLinkClick: (link: QuickLink) => void;
   network?: any;
   onTimetableSemChange?: (semId: string) => void;
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
 }
 
 /** The one semester selector follows the current view's existing store. */
@@ -130,11 +132,6 @@ const navColorTokens = {
     'var(--md-sys-color-on-surface-variant)',
 } as React.CSSProperties;
 
-const COMPACT_LABELS: Partial<Record<ViewType, string>> = {
-  digitalAssignments: 'DAs',
-  coursePage: 'Courses',
-};
-
 const DestinationItem = ({
   destination,
   currentView,
@@ -157,9 +154,7 @@ const DestinationItem = ({
       className="nav-rail-icon"
       filled={currentView === destination.view}
     />
-    <span className="nav-rail-label">
-      {COMPACT_LABELS[destination.view] ?? destination.label}
-    </span>
+    <span className="nav-rail-label">{destination.label}</span>
   </M3eNavItem>
 );
 
@@ -220,94 +215,6 @@ const BrandSwitch = ({
   );
 };
 
-const useCategoryDrilldown = (
-  categories: MenuCategory[],
-  onLinkClick: (link: QuickLink) => void,
-) => {
-  const [isOpen, setIsOpen] = React.useState(false);
-  const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(
-    null,
-  );
-  const menuRef = React.useRef<any>(null);
-  const activeCategory = categories.find(
-    (category) => category.id === activeCategoryId,
-  );
-
-  const toggleMenu = (trigger: HTMLElement) => {
-    const menu = menuRef.current;
-    if (menu?.isOpen) {
-      menu.hide(true);
-      setIsOpen(false);
-      setActiveCategoryId(null);
-      return;
-    }
-    setActiveCategoryId(null);
-    setIsOpen(true);
-    void menu?.show?.(trigger);
-  };
-
-  const handleToggle = () => {
-    const open = Boolean(menuRef.current?.isOpen);
-    setIsOpen(open);
-    if (!open) setActiveCategoryId(null);
-  };
-
-  const handleLink = (link: QuickLink) => {
-    onLinkClick(link);
-    menuRef.current?.hide?.(true);
-    setIsOpen(false);
-    setActiveCategoryId(null);
-  };
-
-  return {
-    menuRef,
-    isOpen,
-    activeCategoryId,
-    setActiveCategoryId,
-    activeCategory,
-    toggleMenu,
-    handleToggle,
-    handleLink,
-  };
-};
-
-const renderCategoryMenuItems = (
-  categories: MenuCategory[],
-  activeCategory: MenuCategory | undefined,
-  setActiveCategoryId: (id: string | null) => void,
-  onSelectLink: (link: QuickLink) => void,
-) =>
-  activeCategory ? (
-    <>
-      <M3eMenuItem
-        onClick={(event: React.MouseEvent<HTMLElement>) => {
-          event.preventDefault();
-          setActiveCategoryId(null);
-        }}
-      >
-        <M3eIcon slot="icon" name="arrow_back" variant="rounded" />
-        {activeCategory.title}
-      </M3eMenuItem>
-      {activeCategory.links.map((link) => (
-        <M3eMenuItem key={link.url} onClick={() => onSelectLink(link)}>
-          {link.title}
-        </M3eMenuItem>
-      ))}
-    </>
-  ) : (
-    categories.map((category) => (
-      <M3eMenuItem
-        key={category.id}
-        onClick={(event: React.MouseEvent<HTMLElement>) => {
-          event.preventDefault();
-          setActiveCategoryId(category.id);
-        }}
-      >
-        {category.title}
-      </M3eMenuItem>
-    ))
-  );
-
 export const AppNavRail: React.FC<AppNavRailProps> = ({
   currentView,
   onNavigate,
@@ -317,7 +224,21 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
   onLinkClick,
   network,
   onTimetableSemChange,
+  expanded = true,
+  onToggleExpanded,
 }) => {
+  const [activeCategory, setActiveCategory] = React.useState<string | null>(
+    null,
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [mobileCategoryId, setMobileCategoryId] = React.useState<string | null>(
+    null,
+  );
+  const menuRef = React.useRef<any>(null);
+  const mobileMenuRef = React.useRef<any>(null);
+  const closeTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const campus = currentCampus();
   const destinations = NAV_DESTINATIONS.filter((d) =>
     isViewAvailableOnCampus(d.view, campus),
@@ -327,8 +248,9 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
   const categories = menuCategories.filter(
     (category) => category.links.length > 0,
   );
-  const railDrilldown = useCategoryDrilldown(categories, onLinkClick);
-  const mobileDrilldown = useCategoryDrilldown(categories, onLinkClick);
+  const activeMobileCategory = categories.find(
+    (category) => category.id === mobileCategoryId,
+  );
   const app = useAppStore();
   const data = useDataStore();
   const semesterControl = getSemesterControl(
@@ -339,37 +261,129 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
     onTimetableSemChange,
   );
 
+  const cancelClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => {
+      menuRef.current?.hide?.();
+      setActiveCategory(null);
+    }, 250);
+  };
+  React.useEffect(() => cancelClose, []);
+
+  // One reused flyout owns Escape, click-outside and focus restore. Hover and
+  // tap share the same idempotent path so touch devices do not double-toggle.
+  const openCategory = (category: MenuCategory, trigger: HTMLElement) => {
+    cancelClose();
+    const menu = menuRef.current;
+    if (activeCategory === category.id && menu?.isOpen) return;
+    if (menu?.isOpen) menu.hide();
+    setActiveCategory(category.id);
+    void menu?.show?.(trigger);
+  };
+  const handleToggle = () => {
+    // Ignore a close event from a switch that reopened the menu already.
+    if (!menuRef.current?.isOpen) setActiveCategory(null);
+  };
+  const handleLink = (link: QuickLink) => {
+    cancelClose();
+    onLinkClick(link);
+    menuRef.current?.hide?.(true);
+    setActiveCategory(null);
+  };
+
+  const toggleMobileMenu = (trigger: HTMLElement) => {
+    const menu = mobileMenuRef.current;
+    if (menu?.isOpen) {
+      menu.hide(true);
+      setMobileMenuOpen(false);
+      setMobileCategoryId(null);
+      return;
+    }
+    setMobileCategoryId(null);
+    setMobileMenuOpen(true);
+    void menu?.show?.(trigger);
+  };
+  const handleMobileToggle = () => {
+    const isOpen = Boolean(mobileMenuRef.current?.isOpen);
+    setMobileMenuOpen(isOpen);
+    if (!isOpen) setMobileCategoryId(null);
+  };
+  const handleMobileLink = (link: QuickLink) => {
+    onLinkClick(link);
+    mobileMenuRef.current?.hide?.(true);
+    setMobileMenuOpen(false);
+    setMobileCategoryId(null);
+  };
+
   return (
     <>
-      {/* Wide: slim compact rail (icon + concise label) matching RETOP Desktop. */}
+      {/* Wide: expandable/collapsible rail sharing the search panel surface color. */}
       <M3eNavRail
         id="app-nav-rail"
-        className="hidden md:block fixed inset-y-0 left-0 z-[60] scrollbar-none"
-        mode="compact"
+        className="hidden md:block fixed inset-y-0 left-0 z-[60] bg-(--md-sys-color-surface-container) scrollbar-none"
+        mode={expanded ? 'expanded' : 'compact'}
         aria-label="Primary navigation"
         style={navColorTokens}
+        onPointerLeave={scheduleClose}
       >
-        {/* Brand row: re. dissolves into VTOP in place on hover/focus; tap opens VTOP. */}
-        <div className="nav-rail-brand-row w-full min-h-10 px-1 pt-1.5 flex flex-col items-center justify-center gap-0.5">
-          <span className="nav-rail-brand-hint text-[9px] leading-tight font-medium text-(--text-muted) text-center select-none">
-            Tap to open VTOP
-          </span>
-          <BrandSwitch onVtop={onVtop} compact />
+        {/* Expand / collapse toggle sits above the brand control. */}
+        <div
+          className={`nav-rail-top-row w-full min-h-10 flex items-center ${
+            expanded ? 'pl-3 pr-2 justify-end' : 'justify-center'
+          }`}
+        >
+          <M3eIconButton
+            toggle
+            selected={!expanded}
+            aria-label={expanded ? 'Collapse navigation' : 'Expand navigation'}
+            aria-expanded={expanded}
+            title={expanded ? 'Collapse navigation' : 'Expand navigation'}
+            className="shrink-0"
+            onClick={onToggleExpanded}
+          >
+            <M3eIcon name="menu_open" variant="rounded" />
+            <M3eIcon slot="selected" name="menu" variant="rounded" />
+          </M3eIconButton>
         </div>
 
-        <div className="h-1.5 shrink-0" aria-hidden="true" />
-
-        <M3eFab
-          size="small"
-          onClick={onSearch}
-          aria-label="Search"
-          title="Search (Ctrl+K)"
-          className="self-center"
+        {/* Brand row: re. dissolves into VTOP in place on hover/focus; tap opens VTOP. */}
+        <div
+          className={`nav-rail-brand-row w-full min-h-10 flex items-center ${
+            expanded ? 'pl-3 pr-2 justify-start' : 'justify-center'
+          }`}
         >
-          <M3eIcon name="search" variant="rounded" />
-        </M3eFab>
+          <BrandSwitch onVtop={onVtop} compact={!expanded} />
+        </div>
 
         <div className="h-2 shrink-0" aria-hidden="true" />
+
+        {expanded ? (
+          <M3eFab
+            size="small"
+            extended
+            onClick={onSearch}
+            aria-label="Search"
+            title="Search"
+          >
+            <M3eIcon name="search" variant="rounded" />
+            <span slot="label">Search</span>
+          </M3eFab>
+        ) : (
+          <M3eFab
+            size="small"
+            onClick={onSearch}
+            aria-label="Search"
+            title="Search"
+            className="self-center"
+          >
+            <M3eIcon name="search" variant="rounded" />
+          </M3eFab>
+        )}
+
+        <div className="h-3 shrink-0" aria-hidden="true" />
 
         {destinations.map((destination) => (
           <DestinationItem
@@ -380,34 +394,30 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
           />
         ))}
 
-        {categories.length > 0 && (
-          <M3eNavItem
-            className="nav-rail-menu-trigger"
-            selected={railDrilldown.isOpen}
-            aria-haspopup="menu"
-            aria-controls="rail-category-menu"
-            aria-expanded={railDrilldown.isOpen}
-            aria-label="More VTOP pages"
-            title="More VTOP pages"
-            onClick={(event: React.MouseEvent<HTMLElement>) =>
-              railDrilldown.toggleMenu(event.currentTarget)
-            }
-          >
-            <M3eIcon
-              slot="icon"
-              name="apps"
-              variant="rounded"
-              className="nav-rail-icon"
-              filled={railDrilldown.isOpen}
-            />
-            <span className="nav-rail-label">More</span>
-          </M3eNavItem>
-        )}
+        {expanded &&
+          categories.map((category) => (
+            <button
+              key={category.id}
+              type="button"
+              className="nav-rail-category min-h-10 w-full px-3 flex items-center justify-start text-xs font-bold text-(--text-muted) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) cursor-pointer"
+              aria-haspopup="menu"
+              aria-controls="rail-category-menu"
+              aria-expanded={activeCategory === category.id}
+              title={category.title}
+              onPointerEnter={(event) =>
+                openCategory(category, event.currentTarget)
+              }
+              onClick={(event) => openCategory(category, event.currentTarget)}
+            >
+              <span className="truncate">{category.title}</span>
+            </button>
+          ))}
 
-        {semesterControl &&
+        {expanded &&
+          semesterControl &&
           Array.isArray(semesterControl.semesters) &&
           semesterControl.semesters.length > 0 && (
-            <div className="nav-rail-semester mt-auto w-full px-1.5 pt-2 pb-2">
+            <div className="nav-rail-semester mt-auto w-full px-2 pt-3 pb-2 border-t border-(--border-dim)">
               <SemesterDropdown
                 semesters={semesterControl.semesters}
                 selectedId={semesterControl.selectedId}
@@ -420,7 +430,7 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
       {/* Narrow: compact bottom navigation bar below `md`. */}
       <M3eNavBar
         id="app-nav-bar"
-        className="md:hidden fixed bottom-0 inset-x-0 z-[60]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-(--md-sys-color-surface-container)"
         mode="compact"
         aria-label="Primary navigation"
         style={navColorTokens}
@@ -454,10 +464,10 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
             className="nav-bar-menu-trigger min-w-12 min-h-12 px-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-(--text-muted) hover:text-(--text-main) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) cursor-pointer shrink-0"
             aria-haspopup="menu"
             aria-controls="bottom-category-menu"
-            aria-expanded={mobileDrilldown.isOpen}
+            aria-expanded={mobileMenuOpen}
             aria-label="VTOP menu"
             title="VTOP menu"
-            onClick={(event) => mobileDrilldown.toggleMenu(event.currentTarget)}
+            onClick={(event) => toggleMobileMenu(event.currentTarget)}
           >
             <M3eIcon name="apps" variant="rounded" />
             <span>Menu</span>
@@ -468,32 +478,63 @@ export const AppNavRail: React.FC<AppNavRailProps> = ({
       {categories.length > 0 && (
         <>
           <M3eMenu
-            ref={railDrilldown.menuRef}
+            ref={menuRef}
             id="rail-category-menu"
             position-x="after"
             position-y="below"
-            onToggle={railDrilldown.handleToggle}
+            onToggle={handleToggle}
+            onPointerEnter={cancelClose}
+            onPointerLeave={scheduleClose}
           >
-            {renderCategoryMenuItems(
-              categories,
-              railDrilldown.activeCategory,
-              railDrilldown.setActiveCategoryId,
-              railDrilldown.handleLink,
-            )}
+            {(
+              categories.find((category) => category.id === activeCategory)
+                ?.links || []
+            ).map((link) => (
+              <M3eMenuItem key={link.url} onClick={() => handleLink(link)}>
+                {link.title}
+              </M3eMenuItem>
+            ))}
           </M3eMenu>
 
           <M3eMenu
-            ref={mobileDrilldown.menuRef}
+            ref={mobileMenuRef}
             id="bottom-category-menu"
             position-x="before"
             position-y="above"
-            onToggle={mobileDrilldown.handleToggle}
+            onToggle={handleMobileToggle}
           >
-            {renderCategoryMenuItems(
-              categories,
-              mobileDrilldown.activeCategory,
-              mobileDrilldown.setActiveCategoryId,
-              mobileDrilldown.handleLink,
+            {activeMobileCategory ? (
+              <>
+                <M3eMenuItem
+                  onClick={(event: React.MouseEvent<HTMLElement>) => {
+                    event.preventDefault();
+                    setMobileCategoryId(null);
+                  }}
+                >
+                  <M3eIcon slot="icon" name="arrow_back" variant="rounded" />
+                  {activeMobileCategory.title}
+                </M3eMenuItem>
+                {activeMobileCategory.links.map((link) => (
+                  <M3eMenuItem
+                    key={link.url}
+                    onClick={() => handleMobileLink(link)}
+                  >
+                    {link.title}
+                  </M3eMenuItem>
+                ))}
+              </>
+            ) : (
+              categories.map((category) => (
+                <M3eMenuItem
+                  key={category.id}
+                  onClick={(event: React.MouseEvent<HTMLElement>) => {
+                    event.preventDefault();
+                    setMobileCategoryId(category.id);
+                  }}
+                >
+                  {category.title}
+                </M3eMenuItem>
+              ))
             )}
           </M3eMenu>
         </>

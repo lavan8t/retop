@@ -1,7 +1,13 @@
 import React from 'react';
 import { UpcomingClass } from '../../utils/timetable-slots';
 import { Assignment, Event } from '../../types/vtop';
-import { ScheduleRow, AssignmentRow, EventRow, ExamRow } from './HomeRows';
+import {
+  ScheduleRow,
+  AssignmentRow,
+  EventRow,
+  ExamRow,
+  HolidayRow,
+} from './HomeRows';
 import { ExamGroup, isSameDayExam } from '../../parsers/exam-schedule';
 import { useDataStore } from '../../store/dataStore';
 import {
@@ -13,10 +19,7 @@ import { useIsDark } from '../../hooks/useTheme';
 import { parseVtopDate, TimeFormatMode } from '../../utils/formatting';
 import { openAssignmentInDA } from '../../utils/daNavigation';
 
-import {
-  School,
-  KeyboardArrowDown,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { KeyboardArrowDown } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 
 interface LazyCalendarDayProps {
   d: Date;
@@ -64,7 +67,8 @@ export const LazyCalendarDay = React.memo(
       isDark,
     );
 
-    const isToday = d.toDateString() === new Date().toDateString();
+    const isToday =
+      d.toDateString() === new Date(2026, 10, 29, 9, 30, 0).toDateString();
 
     let calEvent: any = null;
     for (const monthData of calGridData) {
@@ -156,13 +160,13 @@ export const LazyCalendarDay = React.memo(
     }
 
     const calculateProgress = (evt: any): number => {
-      const todayZero = new Date();
+      const todayZero = new Date(2026, 10, 29);
       todayZero.setHours(0, 0, 0, 0);
 
       if (d < todayZero) return 1.0;
       if (!isToday) return 0.0;
 
-      const now = new Date();
+      const now = new Date(2026, 10, 29, 9, 30, 0);
       const nowMins = now.getHours() * 60 + now.getMinutes();
 
       if (evt.type === 'class') {
@@ -226,14 +230,13 @@ export const LazyCalendarDay = React.memo(
     return (
       <div
         ref={isToday ? todayRef : undefined}
-        className="@container mb-2 sm:mb-4 flex gap-2 sm:gap-2 relative select-none animate-home-item"
+        className="@container py-[2px] flex gap-2.5 items-start relative select-none animate-home-item"
         style={{ animationDelay: `${Math.min(dIdx, 8) * 40}ms` }}
       >
-        {' '}
         {/* Left Date Column */}
-        <div className="flex flex-col items-center shrink-0 w-8 sm:w-12 pt-0.5 sm:pt-1 sticky top-4 h-fit z-10 select-none">
+        <div className="flex flex-col items-center shrink-0 min-w-[40px] pt-[2px] sticky top-4 h-fit z-10 select-none">
           <div
-            className={`flex items-center justify-center font-bold transition-all w-8 h-8 rounded-full text-sm ${
+            className={`flex items-center justify-center font-bold tracking-normal transition-all min-w-8 h-8 px-1 rounded-full text-[14px] leading-5 ${
               isToday
                 ? 'bg-(--md-sys-color-tertiary-container) text-(--md-sys-color-on-tertiary-container)'
                 : 'bg-transparent text-(--text-main)'
@@ -242,45 +245,29 @@ export const LazyCalendarDay = React.memo(
             {d.getDate()}
           </div>
           <div
-            className={`text-[11px] sm:text-[12px] font-expanded font-medium uppercase mt-0.5 ${
+            className={`text-[12px] leading-4 font-bold tracking-normal whitespace-nowrap ${
               isToday ? 'text-(--md-sys-color-tertiary)' : 'text-(--text-muted)'
             }`}
           >
             {d.toLocaleDateString('en-US', { weekday: 'short' })}
           </div>
-
-          {/* Instructional Day: Graduate Cap Icon below date on left */}
-          {calEvent && calEvent.isInstructional && !calEvent.isHoliday && (
-            <span
-              title="Instructional Day"
-              className="mt-1 flex items-center justify-center"
-            >
-              <School className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-(--accent-base) shrink-0" />
-            </span>
-          )}
-
-          {/* Holiday: Red Dot below date on left */}
-          {calEvent && calEvent.isHoliday && (
-            <div
-              className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 mt-1 shrink-0 shadow-xs"
-              title="Holiday"
-            />
-          )}
         </div>
-        {/* Right Content Area — borderless M3E tonal separation */}
-        <div className="flex flex-col gap-px flex-1 min-w-0 pb-2 sm:pb-4 pl-1.5 sm:pl-2">
-          {/* Holiday text */}
+        {/* Right Content Area */}
+        <div className="flex flex-col gap-[2px] flex-1 min-w-0">
+          {/* Holiday row */}
           {calEvent?.isHoliday && (
-            <div className="w-full text-left py-0.5 sm:py-1 text-xs md:text-sm font-medium text-(--text-main) tracking-wide select-none">
-              {calEvent.info
-                ? calEvent.info.replace(/^holiday\s*[:•\-]?\s*/i, '').trim()
-                : 'No Classes'}
-            </div>
+            <HolidayRow
+              text={
+                calEvent.info
+                  ? calEvent.info.replace(/^holiday\s*[:•\-]?\s*/i, '').trim()
+                  : 'No Classes'
+              }
+            />
           )}
 
           {/* Exam Day line */}
           {dayExams.length > 0 ? (
-            <div className="w-full text-left py-0.5 sm:py-1 text-xs md:text-sm font-medium text-(--accent-base) tracking-wide select-none">
+            <div className="w-full text-left px-3 py-1 text-[12px] leading-4 font-medium tracking-normal text-(--accent-base) select-none">
               {dayExams[0]?.groupType
                 ? `${dayExams[0].groupType} Examination`
                 : 'Examination Day'}
@@ -288,7 +275,7 @@ export const LazyCalendarDay = React.memo(
           ) : (
             calEvent?.info &&
             /exam|cat\s*\d|fat|mid\s*term/i.test(calEvent.info) && (
-              <div className="w-full text-left py-0.5 sm:py-1 text-xs md:text-sm font-medium text-(--accent-base) tracking-wide select-none">
+              <div className="w-full text-left px-3 py-1 text-[12px] leading-4 font-medium tracking-normal text-(--accent-base) select-none">
                 {calEvent.info.trim()}
               </div>
             )
@@ -318,20 +305,17 @@ export const LazyCalendarDay = React.memo(
               return groups.map((group, gIdx) => (
                 <div
                   key={`${keyPrefix}-group-${gIdx}`}
-                  className="flex flex-col gap-px rounded-xl sm:rounded-2xl overflow-hidden mb-1.5 sm:mb-2"
+                  className="flex flex-col gap-[2px]"
                 >
                   {group.items.map((evt, i) => {
-                    const radiusClass =
-                      'rounded-xs sm:rounded-sm first:rounded-t-xl sm:first:rounded-t-2xl last:rounded-b-xl sm:last:rounded-b-2xl';
+                    const radiusClass = 'rounded-[14px]';
                     return (
                       <div
                         key={`${keyPrefix}-${gIdx}-${i}`}
                         className={
                           evt.isDone || keyPrefix.includes('done')
                             ? 'opacity-40 grayscale contrast-75 saturate-0'
-                            : isToday
-                              ? 'opacity-100'
-                              : 'opacity-80'
+                            : 'opacity-100'
                         }
                       >
                         {evt.type === 'class' ? (
@@ -388,17 +372,17 @@ export const LazyCalendarDay = React.memo(
                             <React.Fragment />
                           ) : (
                             <div
-                              className={`w-full text-left p-3 flex flex-col gap-[2px] ${radiusClass}`}
+                              className={`w-full text-left px-3 py-2 flex flex-col gap-0.5 tracking-normal ${radiusClass}`}
                               style={{
                                 backgroundColor: calEventBg,
                                 color: calEventFg,
                               }}
                             >
-                              <span className="text-sm md:text-base font-medium leading-tight truncate">
+                              <span className="text-[14px] leading-[18px] font-medium tracking-normal truncate">
                                 {evt.data.info}
                               </span>
                               {evt.data.subInfo && (
-                                <span className="text-[11px] md:text-xs font-medium leading-tight text-(--text-muted) truncate">
+                                <span className="text-[12px] leading-4 font-medium tracking-normal text-(--text-muted) truncate">
                                   {evt.data.subInfo}
                                 </span>
                               )}
@@ -421,19 +405,19 @@ export const LazyCalendarDay = React.memo(
             return (
               <>
                 {isToday && doneEvents.length > 0 ? (
-                  <div className="mb-1.5 sm:mb-2">
+                  <div>
                     <button
                       type="button"
                       onClick={() => setShowCompleted((v) => !v)}
-                      className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-[14px] bg-(--md-sys-color-surface-container-low) hover:bg-(--md-sys-color-surface-container) text-[11px] sm:text-xs font-semibold font-expanded uppercase tracking-wider text-(--text-muted) hover:text-(--text-main) transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[14px] text-[12px] leading-4 font-semibold tracking-normal text-(--md-sys-color-on-surface-variant) hover:text-(--text-main) transition-colors cursor-pointer"
                     >
                       <span>Completed · {doneEvents.length}</span>
                       <KeyboardArrowDown
-                        className={`w-4 h-4 shrink-0 transition-transform duration-200 ${showCompleted ? 'rotate-180' : ''}`}
+                        className={`w-[18px] h-[18px] shrink-0 transition-transform duration-200 ${showCompleted ? 'rotate-180' : ''}`}
                       />
                     </button>
                     {showCompleted && (
-                      <div className="mt-1.5 sm:mt-2">
+                      <div className="mt-[2px] flex flex-col gap-[2px]">
                         {renderGroupedEvents(doneEvents, 'done')}
                       </div>
                     )}

@@ -150,6 +150,7 @@ export const DashboardApp = () => {
     SpotlightCategoryGroup[]
   >([]);
   const [isOmniboxOpen, setIsOmniboxOpen] = useState(false);
+  const [isRailExpanded, setIsRailExpanded] = useState(true);
   const [omniboxInitial, setOmniboxInitial] = useState('');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
@@ -1062,9 +1063,15 @@ export const DashboardApp = () => {
           onLinkClick={handleLinkClick}
           network={networkRef.current}
           onTimetableSemChange={handleTimetableSemChange}
+          expanded={isRailExpanded}
+          onToggleExpanded={() => setIsRailExpanded((v) => !v)}
         />
 
-        <div className="flex flex-col flex-1 min-h-0 mb-20 md:mb-0 md:ml-[88px] pointer-events-auto overflow-hidden">
+        <div
+          className={`flex flex-col flex-1 min-h-0 mb-20 md:mb-0 ${
+            isRailExpanded ? 'md:ml-[220px]' : 'md:ml-[88px]'
+          } pointer-events-auto overflow-hidden transition-[margin-left] duration-200`}
+        >
           <TopBar
             currentView={currentView}
             contentTitle={contentTitle}
@@ -1132,14 +1139,24 @@ export const DashboardApp = () => {
       {/* Search panel stays inside retop's shadow DOM so its CSS applies. */}
       {isOmniboxOpen && (
         <div
-          className="fixed inset-0 z-[999989] bg-black/40"
+          className={`fixed inset-0 z-[999989] bg-black/40 ${
+            isModernUI
+              ? isRailExpanded
+                ? 'md:left-[220px]'
+                : 'md:left-[88px]'
+              : ''
+          }`}
           onMouseDown={() => setIsOmniboxOpen(false)}
         />
       )}
       <aside
         aria-hidden={!isOmniboxOpen}
         className={`retop-search-panel fixed inset-y-0 left-0 z-[999990] flex w-full flex-col overflow-hidden bg-(--md-sys-color-surface-container) ${
-          isModernUI ? 'md:left-[88px]' : ''
+          isModernUI
+            ? isRailExpanded
+              ? 'md:left-[220px]'
+              : 'md:left-[88px]'
+            : ''
         } md:w-[320px] ${isOmniboxOpen ? 'retop-search-panel-open' : ''}`}
       >
         <TopBarSearch

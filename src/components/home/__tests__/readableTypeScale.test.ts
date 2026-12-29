@@ -8,9 +8,7 @@ const source = (rel: string) => readFileSync(resolve(root, rel), 'utf-8');
 describe('minimum readable type scale', () => {
   it('raises dashboard weekday labels to at least 11px', () => {
     const day = source('src/components/home/LazyCalendarDay.tsx');
-    const label = day.match(
-      /className={`([^`]*uppercase mt-0\.5[^`]*)`}/,
-    );
+    const label = day.match(/className={`([^`]*uppercase mt-0\.5[^`]*)`}/);
     expect(label).not.toBeNull();
     expect(label![1]).toContain('text-[11px] sm:text-[12px]');
     expect(label![1]).not.toContain('text-[8px]');

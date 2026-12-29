@@ -74,11 +74,11 @@ export const GradeCourseRow: React.FC<GradeCourseRowProps> = ({
               </span>
             </span>
 
-            <span className="shrink-0 text-xs tabular-nums text-(--md-sys-color-on-surface-variant)">
+            <span className="shrink-0 text-xs text-(--md-sys-color-on-surface-variant)">
               {credits} <span className="text-[10px]">Cr</span>
             </span>
             <span
-              className="shrink-0 text-xl font-bold tabular-nums leading-none"
+              className="shrink-0 text-xl font-bold leading-none"
               style={{ color: gradeColorVar(currentGrade) }}
             >
               {currentGrade}

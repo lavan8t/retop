@@ -32,7 +32,10 @@ const assessment = (title: string): GradeAssessment => ({
   weightageMark: '',
 });
 
-const course = (courseId: string, assessments?: GradeAssessment[]): GradeCourse => ({
+const course = (
+  courseId: string,
+  assessments?: GradeAssessment[],
+): GradeCourse => ({
   code: courseId,
   title: courseId,
   type: 'TH',

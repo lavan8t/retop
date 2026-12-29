@@ -89,7 +89,10 @@ const isCollapseOrDropdownToggle = (el: Element): boolean => {
 };
 
 const normalizeUrl = (raw: string): string =>
-  raw.replace(/^\/?vtop\//i, '').trim().toLowerCase();
+  raw
+    .replace(/^\/?vtop\//i, '')
+    .trim()
+    .toLowerCase();
 
 /**
  * Locates the native VTOP navigation element for a link without matching
@@ -202,8 +205,7 @@ export function findLegacyTarget(
 }
 
 export type LegacyActivation =
-  | { kind: 'click'; selector: string }
-  | { kind: 'code'; code: string };
+  { kind: 'click'; selector: string } | { kind: 'code'; code: string };
 
 const clickSelector = (el: HTMLElement): string => {
   const parts: string[] = [];

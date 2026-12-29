@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { VTOPNetwork } from '../utils/network';
+import { refreshEventFor } from '../utils/routes';
 import { parseCoursePage } from '../parsers/course-page';
 import { parseStudentMarks } from '../parsers/marks';
 import { parseGrades } from '../parsers/grades';
@@ -200,10 +201,11 @@ export const useCoursePageData = (
     const handleRefresh = () => {
       fetchDetails();
     };
-    window.addEventListener('retop-refresh-coursepage', handleRefresh);
+    const event = refreshEventFor('coursePage');
+    window.addEventListener(event, handleRefresh);
     return () => {
       isMounted = false;
-      window.removeEventListener('retop-refresh-coursepage', handleRefresh);
+      window.removeEventListener(event, handleRefresh);
     };
   }, [selectedOptionId, selectedSem, cpOptions]);
 

@@ -62,7 +62,7 @@ const GradeSpectrum: React.FC<SpectrumProps> = ({ grade, mean }) => {
 
         {youPos !== null && (
           <span
-            className="absolute -top-5 -translate-x-1/2 text-[10px] font-bold whitespace-nowrap tabular-nums"
+            className="absolute -top-5 -translate-x-1/2 text-[10px] font-bold whitespace-nowrap"
             style={{ left: `${youPos * 100}%`, color: gradeColorVar(grade) }}
           >
             You
@@ -70,7 +70,7 @@ const GradeSpectrum: React.FC<SpectrumProps> = ({ grade, mean }) => {
         )}
         {meanPos !== null && (
           <span
-            className="absolute -top-5 -translate-x-1/2 text-[10px] font-medium text-(--md-sys-color-on-surface) whitespace-nowrap tabular-nums"
+            className="absolute -top-5 -translate-x-1/2 text-[10px] font-medium text-(--md-sys-color-on-surface) whitespace-nowrap"
             style={{ left: `${meanPos * 100}%` }}
           >
             Mean
@@ -92,7 +92,7 @@ const Stat = ({ label, value }: { label: string; value?: string }) => (
     <span className="text-[11px] text-(--md-sys-color-on-surface-variant) text-center">
       {label}
     </span>
-    <span className="text-sm font-bold tabular-nums text-(--md-sys-color-on-surface)">
+    <span className="text-sm font-bold text-(--md-sys-color-on-surface)">
       {value && value !== '-' ? value : '—'}
     </span>
   </div>
@@ -143,7 +143,7 @@ export const CourseDetailBody: React.FC<CourseDetailBodyProps> = ({
             {isPredicted ? ' · Predicted' : ''}
           </span>
           <span
-            className="text-5xl font-bold font-expanded tabular-nums leading-none"
+            className="text-5xl font-bold font-expanded leading-none"
             style={{ color: gradeColorVar(currentGrade) }}
           >
             {currentGrade}
@@ -153,7 +153,7 @@ export const CourseDetailBody: React.FC<CourseDetailBodyProps> = ({
           {(['l', 'p', 'j', 'c'] as const).map((key) => (
             <span
               key={key}
-              className="rounded-lg bg-(--md-sys-color-surface-container-highest) px-2 py-1 text-[10px] text-(--md-sys-color-on-surface-variant) tabular-nums"
+              className="rounded-lg bg-(--md-sys-color-surface-container-highest) px-2 py-1 text-[10px] text-(--md-sys-color-on-surface-variant)"
             >
               {key} {course[key] || '0'}
             </span>
@@ -183,7 +183,7 @@ export const CourseDetailBody: React.FC<CourseDetailBodyProps> = ({
                 >
                   {letter}
                 </span>
-                <span className="text-[10px] text-(--md-sys-color-on-surface-variant) tabular-nums">
+                <span className="text-[10px] text-(--md-sys-color-on-surface-variant)">
                   {range.replace('#', '')}
                 </span>
               </div>
@@ -212,7 +212,7 @@ export const CourseDetailBody: React.FC<CourseDetailBodyProps> = ({
                     Absent
                   </span>
                 ) : (
-                  <span className="shrink-0 font-bold tabular-nums">
+                  <span className="shrink-0 font-bold">
                     {asm.scoredMark}
                     <span className="text-(--md-sys-color-on-surface-variant)">
                       /{asm.maxMark}

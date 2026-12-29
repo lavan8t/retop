@@ -25,6 +25,8 @@ describe('timetable grid horizontal scroll affordance', () => {
       '#retop-root .search-scrollbar::-webkit-scrollbar-thumb,\n#retop-root .always-visible-scrollbar::-webkit-scrollbar-thumb {',
     );
     expect(css).toContain('scrollbar-width: thin;');
-    expect(css).not.toContain('#retop-root .always-visible-scrollbar::-webkit-scrollbar {\n  display: none;');
+    expect(css).not.toContain(
+      '#retop-root .always-visible-scrollbar::-webkit-scrollbar {\n  display: none;',
+    );
   });
 });

@@ -8,7 +8,8 @@ const MAX_SEM_ID_LENGTH = 64;
 
 export const coursePageSemesterKey = (
   account: string = currentCacheAccount(),
-): string => `retop_cp_sem_${(account || currentCacheAccount()).trim() || 'anon'}`;
+): string =>
+  `retop_cp_sem_${(account || currentCacheAccount()).trim() || 'anon'}`;
 
 export function readLastCoursePageSemester(account?: string): string | null {
   if (typeof localStorage === 'undefined') return null;

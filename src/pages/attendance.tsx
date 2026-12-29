@@ -1,5 +1,6 @@
 import { M3eSnackbar, M3eSplitPane } from '../components/attendance/m3eTags';
 import { ensureM3eComponents } from '../utils/m3e';
+import { refreshEventFor } from '../utils/routes';
 import { useCallback, useEffect, useState } from 'react';
 import { useDataStore } from '../store/dataStore';
 import { VTOPNetwork } from '../utils/network';
@@ -100,9 +101,9 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
 
   useEffect(() => {
     const handleRefresh = () => void load(true);
-    window.addEventListener('retop-refresh-attendance', handleRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-attendance', handleRefresh);
+    const event = refreshEventFor('attendance');
+    window.addEventListener(event, handleRefresh);
+    return () => window.removeEventListener(event, handleRefresh);
   }, [load]);
 
   useEffect(() => {

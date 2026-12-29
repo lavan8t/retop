@@ -44,7 +44,9 @@ describe('findLegacyTarget', () => {
       document,
     );
     expect(leaveTarget).not.toBeNull();
-    expect(leaveTarget?.getAttribute('data-url')).toBe('hostels/student/leave/1');
+    expect(leaveTarget?.getAttribute('data-url')).toBe(
+      'hostels/student/leave/1',
+    );
     expect(leaveTarget?.textContent?.trim()).toBe('Leave Request');
 
     const lateTarget = findLegacyTarget(
@@ -154,9 +156,9 @@ describe('getLegacyActivation', () => {
     });
     // The selector resolves in the page's main world to the same anchor,
     // without triggering a javascript:-URL CSP violation from the extension.
-    expect(document.querySelector((getLegacyActivation(target!) as any).selector)).toBe(
-      target,
-    );
+    expect(
+      document.querySelector((getLegacyActivation(target!) as any).selector),
+    ).toBe(target);
   });
 
   it('keeps executing real legacy JS calls and plain onclick targets', () => {

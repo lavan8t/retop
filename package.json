@@ -19,6 +19,8 @@
     "build": "bun ./node_modules/typescript/lib/tsc.js --noEmit && bun run build.ts",
     "build:prod": "bun ./node_modules/typescript/lib/tsc.js --noEmit && bun run build.ts --prod",
     "serve:idcard": "bun run scripts/serve-idcard.ts",
+    "verify:browser": "bun run scripts/verify-browser.ts",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "css:watch": "bun ./node_modules/@tailwindcss/cli/dist/index.mjs -i src/input.css -o dist/style.css --watch"
   },
   "dependencies": {

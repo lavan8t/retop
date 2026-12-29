@@ -48,7 +48,7 @@ const Stepper = ({
         disabled={value === 0}
       />
       <span
-        className="min-w-8 text-center font-expanded font-black text-xl tabular-nums text-(--md-sys-color-on-surface)"
+        className="min-w-8 text-center font-expanded font-black text-xl text-(--md-sys-color-on-surface)"
         aria-live="polite"
         aria-label={`${label}: ${value} classes`}
       >
@@ -150,7 +150,7 @@ export const WhatIfCalculator = ({
               </div>
               <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
                 <span
-                  className={`font-expanded font-black text-4xl leading-none tabular-nums ${TONE_TEXT_CLASS[tone]}`}
+                  className={`font-expanded font-black text-4xl leading-none ${TONE_TEXT_CLASS[tone]}`}
                 >
                   {projection.invalid ? '>100%' : `${projection.percentage}%`}
                 </span>

@@ -41,7 +41,14 @@ describe('fetchWithCache parse failures', () => {
     const network = new VTOPNetwork('csrf', ACCOUNT);
 
     await expect(
-      network.fetchWithCache(KEY, async () => HTML, false, undefined, undefined, throwingParser),
+      network.fetchWithCache(
+        KEY,
+        async () => HTML,
+        false,
+        undefined,
+        undefined,
+        throwingParser,
+      ),
     ).rejects.toBe(parseError);
 
     expect(tiers[CACHE_KEY]).toBeUndefined();
@@ -52,7 +59,14 @@ describe('fetchWithCache parse failures', () => {
     const network = new VTOPNetwork('csrf', ACCOUNT);
 
     await expect(
-      network.fetchWithCache(KEY, async () => HTML, false, undefined, undefined, throwingParser),
+      network.fetchWithCache(
+        KEY,
+        async () => HTML,
+        false,
+        undefined,
+        undefined,
+        throwingParser,
+      ),
     ).rejects.toBe(parseError);
 
     expect(tiers[CACHE_KEY]).toBeUndefined();

@@ -18,9 +18,7 @@ describe('calendar month grid', () => {
   });
 
   it('does not clamp event titles to three lines on desktop', () => {
-    expect(source).toContain(
-      'line-clamp-2 md:line-clamp-3 lg:line-clamp-none',
-    );
+    expect(source).toContain('line-clamp-2 md:line-clamp-3 lg:line-clamp-none');
   });
 
   it('labels otherwise blank cells so their color is explained', () => {
@@ -29,7 +27,7 @@ describe('calendar month grid', () => {
     expect(source).toContain('!day.isHoliday &&');
     expect(source).toContain('!day.isExam &&');
     expect(source).toContain('!day.isInstructional;');
-    expect(source).toContain("{hasNoEvent && (");
+    expect(source).toContain('{hasNoEvent && (');
     expect(source).toContain("? 'Weekend'");
     expect(source).toContain(": 'No event'}");
     expect(source).toContain('day.dateObj.getDay()');

@@ -63,6 +63,36 @@ import {
 } from './sessionFacts';
 import { currentAuthId } from './attendanceSemester';
 import { stripProfilePhotosForCache } from './profileCache';
+import { Versioned } from '../parsers/version';
+import { LeaveEntry, PaymentReceiptsData, SwfEventsData } from '../types/vtop';
+
+/**
+ * Offline gate for cached reads: the bundled offline demo surface, a real
+ * offline browser, or a non-VTOP origin skips the network entirely.
+ */
+const isOfflineNetworkEnv = (): boolean =>
+  !isNativeAndroidBridgeAvailable() &&
+  ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
+    (typeof navigator !== 'undefined' && !navigator.onLine) ||
+    (typeof location !== 'undefined' &&
+      !location.hostname.includes('vit.ac.in') &&
+      !location.hostname.includes('vitap.ac.in') &&
+      !location.protocol.includes('chrome-extension') &&
+      !location.protocol.includes('moz-extension')));
+
+/**
+ * Offline gate for live VTOP requests. Same surface/origin rules as the
+ * cache-read gate, except a browser-reported offline state
+ * (`navigator.onLine`) does not block the request here.
+ */
+const isOfflineRequestEnv = (): boolean =>
+  !isNativeAndroidBridgeAvailable() &&
+  ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
+    (typeof location !== 'undefined' &&
+      !location.hostname.includes('vit.ac.in') &&
+      !location.hostname.includes('vitap.ac.in') &&
+      !location.protocol.includes('chrome-extension') &&
+      !location.protocol.includes('moz-extension')));
 
 export const getParserForKey = (
   key: string,
@@ -340,14 +370,7 @@ export class VTOPNetwork {
         ? input
         : (input as any).url || input.toString();
 
-    const isOfflineMode =
-      !isNativeAndroidBridgeAvailable() &&
-      ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
-        (typeof location !== 'undefined' &&
-          !location.hostname.includes('vit.ac.in') &&
-          !location.hostname.includes('vitap.ac.in') &&
-          !location.protocol.includes('chrome-extension') &&
-          !location.protocol.includes('moz-extension')));
+    const isOfflineMode = isOfflineRequestEnv();
 
     if (isOfflineMode) {
       return new Response('', { status: 200 });
@@ -452,14 +475,7 @@ export class VTOPNetwork {
     endpoint: string,
     params: Record<string, string> = {},
   ): Promise<string> {
-    const isOfflineMode =
-      !isNativeAndroidBridgeAvailable() &&
-      ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
-        (typeof location !== 'undefined' &&
-          !location.hostname.includes('vit.ac.in') &&
-          !location.hostname.includes('vitap.ac.in') &&
-          !location.protocol.includes('chrome-extension') &&
-          !location.protocol.includes('moz-extension')));
+    const isOfflineMode = isOfflineRequestEnv();
 
     if (isOfflineMode) {
       return '';
@@ -646,15 +662,7 @@ export class VTOPNetwork {
 
       const age = Date.now() - (cachedInfo.timestamp || 0);
 
-      const isOffline =
-        !isNativeAndroidBridgeAvailable() &&
-        ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
-          (typeof navigator !== 'undefined' && !navigator.onLine) ||
-          (typeof location !== 'undefined' &&
-            !location.hostname.includes('vit.ac.in') &&
-            !location.hostname.includes('vitap.ac.in') &&
-            !location.protocol.includes('chrome-extension') &&
-            !location.protocol.includes('moz-extension')));
+      const isOffline = isOfflineNetworkEnv();
 
       let resolvedData = cachedInfo.data;
       if (typeof resolvedData === 'string' && parser) {
@@ -697,15 +705,7 @@ export class VTOPNetwork {
       return resolvedData;
     }
 
-    const isOffline =
-      !isNativeAndroidBridgeAvailable() &&
-      ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
-        (typeof navigator !== 'undefined' && !navigator.onLine) ||
-        (typeof location !== 'undefined' &&
-          !location.hostname.includes('vit.ac.in') &&
-          !location.hostname.includes('vitap.ac.in') &&
-          !location.protocol.includes('chrome-extension') &&
-          !location.protocol.includes('moz-extension')));
+    const isOffline = isOfflineNetworkEnv();
 
     if (isOffline) {
       // cache.ts already migrated any legacy generic copy into this scope.
@@ -1797,8 +1797,8 @@ export class VTOPNetwork {
     return this.fetchVtopApi(endpoint, payload);
   }
 
-  /** Gets pending/active hostel leave status list (cached). */
-  async getLeaveStatus(forceRefresh = false): Promise<string> {
+  /** Pending/active hostel leave rows. Cached and parsed before cache write. */
+  async getLeaveStatus(forceRefresh = false): Promise<Versioned<LeaveEntry[]>> {
     return this.fetchWithCache(
       'leave_status',
       () =>
@@ -1826,8 +1826,10 @@ export class VTOPNetwork {
     });
   }
 
-  /** Gets hostel leave history list (cached). */
-  async getLeaveHistory(forceRefresh = false): Promise<string> {
+  /** Hostel leave history rows. Cached and parsed before cache write. */
+  async getLeaveHistory(
+    forceRefresh = false,
+  ): Promise<Versioned<LeaveEntry[]>> {
     return this.fetchWithCache(
       'leave_history',
       () =>
@@ -1842,8 +1844,10 @@ export class VTOPNetwork {
 
   // ── Finance Payment Receipts ──────────────────────────────────────────
 
-  /** Lists student payment receipts (cached). */
-  async getStudentReceipts(forceRefresh = false): Promise<string> {
+  /** Student payment receipts. Cached and parsed before cache write. */
+  async getStudentReceipts(
+    forceRefresh = false,
+  ): Promise<Versioned<PaymentReceiptsData>> {
     return this.fetchWithCache(
       'student_receipts',
       () =>
@@ -1888,8 +1892,11 @@ export class VTOPNetwork {
 
   // ── SWF Events & Registration ─────────────────────────────────────────
 
-  /** Loads upcoming/registered SWF events and board member certificates (cached). */
-  async getSwfEvents(forceRefresh = false): Promise<string> {
+  /**
+   * Upcoming/registered SWF events and board member certificates.
+   * Cached and parsed before cache write.
+   */
+  async getSwfEvents(forceRefresh = false): Promise<Versioned<SwfEventsData>> {
     return this.fetchWithCache(
       'swf_events',
       () =>

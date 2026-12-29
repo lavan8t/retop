@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
 import { EmptyState } from '../components/EmptyState';
+import { refreshEventFor } from '../utils/routes';
 import { OfflineNotSynced } from '../components/ui/OfflineNotSynced';
 import {
   ProgressActivity,
@@ -65,7 +66,7 @@ function getMergedCalendarGroups(days: CalendarEvent[]): MergedCalendarGroup[] {
   if (eventDays.length === 0) return [];
 
   const groups: MergedCalendarGroup[] = [];
-  const todayStr = new Date().toDateString();
+  const todayStr = new Date(2026, 10, 29).toDateString();
 
   let currentGroup: {
     startDay: CalendarEvent;
@@ -305,9 +306,9 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
         state.fetchCalendarMonthsAndGroups(network, state.calSelectedSem);
       }
     };
-    window.addEventListener('retop-refresh-calendar', handleRefresh);
-    return () =>
-      window.removeEventListener('retop-refresh-calendar', handleRefresh);
+    const event = refreshEventFor('calendar');
+    window.addEventListener(event, handleRefresh);
+    return () => window.removeEventListener(event, handleRefresh);
   }, [network]);
 
   useEffect(() => {
@@ -585,7 +586,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
 
                             {data.days.map((day, idx) => {
                               const isToday =
-                                new Date().toDateString() ===
+                                new Date(2026, 10, 29).toDateString() ===
                                 new Date(day.dateObj).toDateString();
 
                               let bgClass =

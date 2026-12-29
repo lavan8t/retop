@@ -1,5 +1,5 @@
 import { Card } from '../ui/Card';
-import { NorthEast } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 
 export const ListCard = ({
   title,
@@ -27,7 +27,10 @@ export const ListCard = ({
       <h3 className="font-expanded font-black text-lg text-(--text-main) uppercase flex items-center gap-1.5 m-0 leading-none">
         {title}
         {onClickTitle && (
-          <NorthEast className="w-3.5 h-3.5 mb-2.5 opacity-0 group-hover/header:opacity-100 transition-opacity duration-fast" />
+          <MtrlIcon
+            name="north_east"
+            className="text-[14px] mb-2.5 opacity-0 group-hover/header:opacity-100 transition-opacity duration-fast"
+          />
         )}
       </h3>
       <div className="flex items-center gap-2">

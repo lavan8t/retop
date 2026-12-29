@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import type { AssessmentMark, CourseMarks } from '../../types/vtop';
 import {
   calculateCourseMarksSummary,
@@ -90,20 +89,5 @@ describe('groupMarksByCourse', () => {
       'CSE101L',
       'CSE101P',
     ]);
-  });
-});
-
-describe('M3E badge registration', () => {
-  it('registers the badge component used by the marks card', () => {
-    const inject = readFileSync(
-      new URL('../../m3e-inject.ts', import.meta.url),
-      'utf8',
-    );
-    const card = readFileSync(
-      new URL('../../components/marks/MarksCourseCard.tsx', import.meta.url),
-      'utf8',
-    );
-    expect(inject).toContain("import '@m3e/web/badge'");
-    expect(card).toContain('M3eBadge');
   });
 });

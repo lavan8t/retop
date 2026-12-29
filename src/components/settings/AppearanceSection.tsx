@@ -9,13 +9,12 @@ import { ColorCirclePicker } from './ColorCirclePicker';
 import { SettingsDropdown } from '../ui/Dropdown';
 import { MaterialSwitch } from '../MaterialSwitch';
 import { useIsDark } from '../../hooks/useTheme';
-import { M3eButton, M3eButtonGroup, M3eIcon } from '../attendance/m3eTags';
-import { LocationOn } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlButtonGroup, MtrlIcon } from '../mtrl';
 
 const THEME_MODES = [
-  { value: 'light', label: 'Light', icon: 'light_mode' },
-  { value: 'dark', label: 'Dark', icon: 'dark_mode' },
-  { value: 'auto', label: 'System', icon: 'computer' },
+  { value: 'light', label: 'Light', text: 'Light', icon: 'light_mode' },
+  { value: 'dark', label: 'Dark', text: 'Dark', icon: 'dark_mode' },
+  { value: 'auto', label: 'System', text: 'System', icon: 'computer' },
 ] as const;
 
 interface AppearanceSectionProps {
@@ -47,65 +46,30 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
   const dummyEventBg = getMaterialThemeColor(activeEventKey, isDark);
   const dummyEventFg = getMaterialOnThemeColor(activeEventKey, isDark);
 
+  const activeThemeMode =
+    settings.themeMode === 'amoled' ? 'dark' : settings.themeMode;
+
   return (
     <>
       <SettingTopicList title="Theme & Color Scheme">
-        <m3e-list-item className="min-h-0">
-          <M3eButtonGroup
-            variant="connected"
-            size="medium"
-            aria-label="Color scheme"
-            className="w-full max-w-md"
-            style={
-              {
-                display: 'flex',
-                '--m3e-button-container-height': '48px',
-                '--m3e-button-label-text-font-size': '13px',
-                '--m3e-button-label-text-font-weight': '700',
-                '--m3e-button-icon-size': '20px',
-                '--m3e-button-unselected-label-text-color':
-                  'var(--md-sys-color-on-surface)',
-                '--m3e-button-unselected-icon-color':
-                  'var(--md-sys-color-on-surface-variant)',
-                '--m3e-button-selected-container-color':
-                  'var(--md-sys-color-secondary-container)',
-                '--m3e-button-selected-label-text-color':
-                  'var(--md-sys-color-on-secondary-container)',
-                '--m3e-button-selected-icon-color':
-                  'var(--md-sys-color-on-secondary-container)',
-              } as React.CSSProperties
-            }
-          >
-            {THEME_MODES.map((mode) => (
-              <M3eButton
-                key={mode.value}
-                toggle
-                value={mode.value}
-                selected={
-                  (settings.themeMode === 'amoled'
-                    ? 'dark'
-                    : settings.themeMode) === mode.value
-                }
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  handleThemeChange(e.nativeEvent, mode.value);
-                }}
-                className="flex-1"
-              >
-                <M3eIcon slot="icon" name={mode.icon} />
-                {mode.label}
-              </M3eButton>
-            ))}
-          </M3eButtonGroup>
-        </m3e-list-item>
+        <div>
+          <MtrlButtonGroup
+            ariaLabel="Color scheme"
+            size="m"
+            variant="tonal"
+            options={THEME_MODES}
+            value={activeThemeMode}
+            onChange={(mode) => handleThemeChange(null, mode)}
+          />
+        </div>
 
-        <m3e-list-item>
+        <div>
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-(--text-main)">
+              <span className="text-sm font-semibold text-(--mtrl-sys-color-on-surface)">
                 Use Pure Black
               </span>
-              <span className="text-xs text-(--text-muted)">
+              <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
                 Deeper black background for the dark theme
               </span>
             </div>
@@ -123,15 +87,15 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
               }}
             />
           </div>
-        </m3e-list-item>
+        </div>
 
-        <m3e-list-item>
+        <div>
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-(--text-main)">
+              <span className="text-sm font-semibold text-(--mtrl-sys-color-on-surface)">
                 Apply theme to classic <span className="font-vtop">VTOP</span>
               </span>
-              <span className="text-xs text-(--text-muted)">
+              <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
                 Match the legacy portal to your theme
               </span>
             </div>
@@ -142,15 +106,15 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
               }
             />
           </div>
-        </m3e-list-item>
+        </div>
 
-        <m3e-list-item>
-          <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-(--text-main)">
+              <span className="text-sm font-semibold text-(--mtrl-sys-color-on-surface)">
                 Accent Color
               </span>
-              <span className="text-xs text-(--text-muted)">
+              <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
                 Select primary accent color across retop
               </span>
             </div>
@@ -161,12 +125,12 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
               label="Accent color"
             />
           </div>
-        </m3e-list-item>
+        </div>
       </SettingTopicList>
 
       <SettingTopicList title="Calendar Card Theme Colors">
-        <m3e-list-item className="min-h-0">
-          <div className="flex flex-col gap-2 rounded-xl overflow-hidden w-full max-w-md bg-(--bg-main) p-3">
+        <div>
+          <div className="flex flex-col gap-2 rounded-xl overflow-hidden w-full max-w-md bg-(--mtrl-sys-color-surface) p-3">
             <div
               className="flex flex-col p-3 rounded-xl transition-colors"
               style={{
@@ -176,15 +140,13 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <span className="font-mono text-xs font-semibold shrink-0">
-                    08:00
-                  </span>
+                  <span className="text-xs font-semibold shrink-0">08:00</span>
                   <span className="text-sm font-semibold truncate">
                     Operating Systems
                   </span>
                 </div>
-                <span className="text-xs font-semibold font-mono shrink-0 flex items-center gap-1 opacity-90">
-                  <LocationOn className="w-3 h-3" />
+                <span className="text-xs font-semibold shrink-0 flex items-center gap-1 opacity-90">
+                  <MtrlIcon name="location_on" className="text-[12px]" />
                   SJT 412
                 </span>
               </div>
@@ -207,15 +169,15 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
               </div>
             </div>
           </div>
-        </m3e-list-item>
+        </div>
 
-        <m3e-list-item>
-          <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-(--text-main)">
+              <span className="text-sm font-semibold text-(--mtrl-sys-color-on-surface)">
                 Classes Color
               </span>
-              <span className="text-xs text-(--text-muted)">
+              <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
                 Theme tone for timetable class cards
               </span>
             </div>
@@ -226,15 +188,15 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
               label="Classes color"
             />
           </div>
-        </m3e-list-item>
+        </div>
 
-        <m3e-list-item>
-          <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-(--text-main)">
+              <span className="text-sm font-semibold text-(--mtrl-sys-color-on-surface)">
                 Events Color
               </span>
-              <span className="text-xs text-(--text-muted)">
+              <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
                 Theme tone for event &amp; custom cards
               </span>
             </div>
@@ -245,37 +207,39 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
               label="Events color"
             />
           </div>
-        </m3e-list-item>
+        </div>
       </SettingTopicList>
 
       <SettingTopicList title="Font Scaling & Weight">
-        <m3e-list-item>
+        <div>
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-(--text-main)">
+              <span className="text-sm font-semibold text-(--mtrl-sys-color-on-surface)">
                 Font Size
               </span>
-              <span className="text-xs text-(--text-muted)">
+              <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
                 Scale text size across retop
               </span>
             </div>
-            <SettingsDropdown
-              options={[
-                { label: '80% (Compact)', value: 80 },
-                { label: '90% (Small)', value: 90 },
-                { label: '100% (Default)', value: 100 },
-                { label: '110% (Large)', value: 110 },
-                { label: '120% (Extra Large)', value: 120 },
-                { label: '130% (Huge)', value: 130 },
-              ]}
-              value={settings.fontScale ?? 100}
-              onChange={(val) => {
-                updateSetting('fontScale', val);
-                document.documentElement.style.fontSize = `${val}%`;
-              }}
-            />
+            <div className="w-48 shrink-0">
+              <SettingsDropdown
+                options={[
+                  { label: '80% (Compact)', value: 80 },
+                  { label: '90% (Small)', value: 90 },
+                  { label: '100% (Default)', value: 100 },
+                  { label: '110% (Large)', value: 110 },
+                  { label: '120% (Extra Large)', value: 120 },
+                  { label: '130% (Huge)', value: 130 },
+                ]}
+                value={settings.fontScale ?? 100}
+                onChange={(val) => {
+                  updateSetting('fontScale', val);
+                  document.documentElement.style.fontSize = `${val}%`;
+                }}
+              />
+            </div>
           </div>
-        </m3e-list-item>
+        </div>
       </SettingTopicList>
     </>
   );

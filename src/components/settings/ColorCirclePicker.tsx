@@ -1,5 +1,4 @@
 import React from 'react';
-import { M3eFilterChip, M3eFilterChipSet } from '../attendance/m3eTags';
 
 export interface ColorOption {
   id: string;
@@ -7,46 +6,39 @@ export interface ColorOption {
   label: string;
 }
 
-const circleStyle = (hex: string): React.CSSProperties =>
-  ({
-    '--m3e-chip-container-shape': '9999px',
-    '--m3e-chip-container-height': '32px',
-    '--m3e-chip-padding-start': '0px',
-    '--m3e-chip-padding-end': '0px',
-    '--m3e-chip-label-text-color': 'transparent',
-    '--m3e-chip-selected-label-text-color': 'transparent',
-    '--m3e-elevated-chip-container-color': hex,
-    '--m3e-chip-selected-container-color': hex,
-    '--m3e-chip-selected-outline-thickness': '3px',
-    '--m3e-chip-selected-outline-color': 'var(--md-sys-color-on-surface)',
-  }) as React.CSSProperties;
-
 export const ColorCirclePicker: React.FC<{
   colors: ColorOption[];
   value: string;
   onChange: (id: string) => void;
   label: string;
 }> = ({ colors, value, onChange, label }) => (
-  <M3eFilterChipSet
+  <div
+    role="radiogroup"
     aria-label={label}
-    hide-selection-indicator
     className="flex flex-wrap items-center gap-2"
   >
-    {colors.map((color) => (
-      <M3eFilterChip
-        key={color.id}
-        value={color.id}
-        selected={value === color.id}
-        aria-label={color.label}
-        title={color.label}
-        variant="elevated"
-        style={circleStyle(color.hex)}
-        className="w-8 h-8"
-        onClick={(e: React.MouseEvent) => {
-          e.stopPropagation();
-          onChange(color.id);
-        }}
-      />
-    ))}
-  </M3eFilterChipSet>
+    {colors.map((color) => {
+      const selected = value === color.id;
+      return (
+        <button
+          key={color.id}
+          type="button"
+          role="radio"
+          aria-checked={selected}
+          aria-label={color.label}
+          title={color.label}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange(color.id);
+          }}
+          className={`w-8 h-8 rounded-full border-0 cursor-pointer transition-transform active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) focus-visible:ring-offset-2 ${
+            selected
+              ? 'ring-[3px] ring-(--mtrl-sys-color-on-surface) ring-offset-2 ring-offset-(--mtrl-sys-color-surface-container)'
+              : 'hover:scale-105'
+          }`}
+          style={{ backgroundColor: color.hex }}
+        />
+      );
+    })}
+  </div>
 );

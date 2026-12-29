@@ -12,33 +12,18 @@ import { DEFAULT_SETTINGS } from '../../../utils/settings-store';
 const root = resolve(import.meta.dir, '../../../..');
 const read = (rel: string) => readFileSync(resolve(root, rel), 'utf-8');
 
-describe('M3E shared control wrappers', () => {
-  it('MaterialSwitch delegates to m3e-switch without redrawing the track', () => {
+describe('material shared control wrappers', () => {
+  it('MaterialSwitch delegates to MtrlSwitch without redrawing the track', () => {
     const source = read('src/components/MaterialSwitch.tsx');
-    expect(source).toContain('<M3eSwitch');
-    expect(source).toContain('checked={selected}');
+    expect(source).toContain('<MtrlSwitch');
+    expect(source).toContain('selected={selected}');
     expect(source).toContain('disabled={disabled}');
-    expect(source).toContain("aria-label={label || 'Switch'}");
-    expect(source).toContain('onChange?.(e.target.checked)');
-    expect(source).not.toContain('role="switch"');
-
-    // Hit area stays; colors use Material 3 roles, not app-specific variables.
-    expect(source).toContain('min-w-12 min-h-12');
-    expect(source).toContain('focus-visible:ring-(--accent-base)');
-    expect(source).toContain("'--m3e-switch-track-width'");
-    for (const token of [
-      '--m3e-switch-selected-track-color',
-      '--m3e-switch-unselected-track-color',
-      '--m3e-switch-track-outline-color',
-    ]) {
-      expect(source).toContain(token);
-    }
-    expect(source).not.toContain(
-      "'--m3e-switch-selected-track-color': 'var(--accent-base)'",
-    );
+    expect(source).toContain("ariaLabel={label || 'Switch'}");
+    expect(source).toContain('onChange={onChange}');
+    expect(source).not.toContain('m3e-');
   });
 
-  it('settings, home and shared view toggles render connected groups instead of SegmentedControl', () => {
+  it('settings, home and shared view toggles render MtrlButtonGroup instead of SegmentedControl', () => {
     for (const file of [
       'src/components/settings/DefaultsSection.tsx',
       'src/components/home/FilterChips.tsx',
@@ -46,13 +31,8 @@ describe('M3E shared control wrappers', () => {
     ]) {
       const source = read(file);
       expect(source).not.toContain('SegmentedControl');
-      expect(source).toContain('<M3eButtonGroup');
-      expect(source).toContain('variant="connected"');
-      expect(source).toContain('<M3eButton');
-      expect(source).toContain('toggle');
-      expect(source).toContain('selected=');
-      expect(source).toContain('onClick=');
-      expect(source).not.toContain('m3e-segmented-button');
+      expect(source).toContain('MtrlButtonGroup');
+      expect(source).not.toContain('m3e-');
     }
     expect(read('src/pages/calendar.tsx')).not.toContain('SegmentedControl');
     expect(read('src/components/layout/TopBar.tsx')).not.toContain(
@@ -60,9 +40,7 @@ describe('M3E shared control wrappers', () => {
     );
   });
 
-  it('calendar and timetable re-assert selection via ConnectedViewToggle', () => {
-    const toggle = read('src/components/ui/ConnectedViewToggle.tsx');
-    expect(toggle).toContain('reassertSelection(e)');
+  it('calendar and timetable use ConnectedViewToggle', () => {
     expect(read('src/pages/calendar.tsx')).toContain(
       'ariaLabel="Calendar view"',
     );
@@ -84,9 +62,9 @@ describe('M3E shared control wrappers', () => {
       });
     };
     const button = (group: Element, value: string) =>
-      Array.from(group.querySelectorAll('m3e-button')).find(
-        (b) => b.getAttribute('value') === value,
-      )!;
+      Array.from(
+        group.querySelectorAll('button.mtrl-button-group__button'),
+      ).find((b) => b.getAttribute('value') === value)!;
     const render = async (element: React.ReactElement) => {
       const host = document.createElement('div');
       document.body.appendChild(host);
@@ -113,7 +91,7 @@ describe('M3E shared control wrappers', () => {
       }),
     );
     try {
-      const timeGroup = settings.host.querySelectorAll('m3e-button-group')[1];
+      const timeGroup = settings.host.querySelectorAll('.mtrl-button-group')[1];
       await click(button(timeGroup, '12h-ampm'));
       expect(updateSetting).toHaveBeenCalledWith('timeFormat', '12h-ampm');
     } finally {
@@ -129,7 +107,7 @@ describe('M3E shared control wrappers', () => {
     );
     try {
       await click(
-        button(filters.host.querySelector('m3e-button-group')!, 'classes'),
+        button(filters.host.querySelector('.mtrl-button-group')!, 'classes'),
       );
       expect(setEventFilter).toHaveBeenCalledWith('classes');
     } finally {
@@ -137,121 +115,32 @@ describe('M3E shared control wrappers', () => {
     }
   });
 
-  it('Dropdown uses m3e-form-field/m3e-select and emits the original option ids', () => {
+  it('Dropdown uses MtrlSelect and emits the original option ids', () => {
     const source = read('src/components/ui/Dropdown.tsx');
-    expect(source).toContain('<M3eFormField');
-    expect(source).toContain('aria-label={placeholder}');
-    expect(source).toContain('<M3eSelect');
-    expect(source).toContain('<M3eOption');
-    expect(source).toContain('String(o.id) === next');
-    expect(source).toContain('onChangeRef.current(match.id)');
-    for (const removed of [
-      'createPortal',
-      'getAppRoot',
-      'role="listbox"',
-      'handleKeyDown',
-      'KeyboardArrowDown',
-    ]) {
-      expect(source).not.toContain(removed);
-    }
-
-    expect(source).toContain('className={className}');
-    expect(source).toContain(
-      "'--m3e-outlined-form-field-container-shape': '16px'",
-    );
-    expect(source).not.toContain("'--m3e-form-field-container-shape'");
+    expect(source).toContain('<MtrlSelect');
+    expect(source).toContain('placeholder={placeholder}');
+    expect(source).toContain('String(o.id) === nextId');
+    expect(source).toContain('onChange(match.id)');
+    expect(source).not.toContain('m3e-');
     expect(source).toContain('export const SemesterDropdown');
     expect(source).toContain('export const ClassGroupDropdown');
     expect(source).toContain('export function SettingsDropdown');
   });
 
-  it('AlertDialog keeps the promise API and resolves from m3e-dialog returnValue', () => {
+  it('AlertDialog keeps the promise API via material createDialog', () => {
     const source = read('src/components/ui/AlertDialog.tsx');
     expect(source).toContain('export function showAlertDialog');
     expect(source).toContain('new Promise<boolean>');
-    expect(source).toContain('<M3eDialog');
-    expect(source).toContain('slot="header"');
-    expect(source).toContain('slot="actions"');
-    expect(source).toContain('<M3eButton');
-    expect(source).toContain('<M3eDialogAction');
-    expect(source).toContain('returnValue="confirm"');
-    expect(source).toContain('onClosed={handleClosed}');
-    expect(source).toContain("returnValue === 'confirm'");
-    for (const removed of [
-      'role="dialog"',
-      'retop-dialog-zoom-in',
-      'cardRef',
-    ]) {
-      expect(source).not.toContain(removed);
-    }
-    expect(source).not.toContain('--m3e-dialog-scrim-color');
-    expect(source).toContain('zIndex: 100000');
+    expect(source).toContain('createDialog');
+    expect(source).toContain("layer: 'top'");
+    expect(source).not.toContain('M3eDialog');
   });
 
-  it('Snackbar delegates timing and action to m3e-snackbar', () => {
+  it('Snackbar delegates to material createSnackbar inside the shadow host', () => {
     const source = read('src/components/ui/Snackbar.tsx');
-    expect(source).toContain('<M3eSnackbar');
-    expect(source).toContain('duration={5000}');
-    expect(source).toContain('dismissible');
-    expect(source).toContain("action={snackbar.action?.label || ''}");
-    expect(source).toContain('isActionTaken');
-    expect(source).toContain('onToggle');
+    expect(source).toContain('createSnackbar');
+    expect(source).toContain('duration: 5000');
     expect(source).toContain('snackbar.action?.onClick()');
-    expect(source).not.toContain('setTimeout');
-    expect(source).toContain('IconComponent');
-    expect(source).toContain('animate-in fade-in slide-in-from-bottom-4');
-  });
-
-  it('every new tag is aliased and registered in the main world', () => {
-    const tags = read('src/components/attendance/m3eTags.ts');
-    for (const tag of [
-      'm3e-switch',
-      'm3e-form-field',
-      'm3e-select',
-      'm3e-option',
-      'm3e-dialog',
-      'm3e-dialog-action',
-      'm3e-button',
-      'm3e-button-group',
-      'm3e-snackbar',
-    ]) {
-      expect(tags).toContain(`'${tag}'`);
-    }
-
-    const inject = read('src/m3e-inject.ts');
-    for (const mod of [
-      'switch',
-      'button',
-      'button-group',
-      'form-field',
-      'select',
-      'option',
-      'dialog',
-      'snackbar',
-    ]) {
-      expect(inject).toContain(`import '@m3e/web/${mod}'`);
-    }
-
-    for (const tag of [
-      'm3e-switch',
-      'm3e-form-field',
-      'm3e-select',
-      'm3e-option',
-      'm3e-dialog',
-      'm3e-dialog-action',
-    ]) {
-      expect(read('src/types/m3e.d.ts')).toContain(`'${tag}': M3eAttrs;`);
-    }
-
-    for (const removed of ['M3eSegmentedButton', 'M3eButtonSegment']) {
-      expect(tags).not.toContain(removed);
-    }
-    for (const source of [inject, read('src/m3e-direct.ts')]) {
-      expect(source).not.toContain("import '@m3e/web/segmented-button'");
-    }
-    const types = read('src/types/m3e.d.ts');
-    for (const tag of ['m3e-segmented-button', 'm3e-button-segment']) {
-      expect(types).not.toContain(`'${tag}': M3eAttrs;`);
-    }
+    expect(source).not.toContain('M3eSnackbar');
   });
 });

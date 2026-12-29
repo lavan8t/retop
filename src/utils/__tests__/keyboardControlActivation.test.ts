@@ -22,7 +22,7 @@ const keyEvent = (
 };
 
 describe('Space activation stays with focused controls', () => {
-  it('recognizes native buttons, links, and M3E buttons', () => {
+  it('recognizes native buttons, links, and role=button controls', () => {
     const link = document.createElement('a');
     link.href = '/next';
     const roleButton = document.createElement('div');
@@ -31,8 +31,6 @@ describe('Space activation stays with focused controls', () => {
       document.createElement('button'),
       link,
       roleButton,
-      document.createElement('m3e-button'),
-      document.createElement('m3e-icon-button'),
     ];
 
     for (const control of controls) {
@@ -61,7 +59,7 @@ describe('Space activation stays with focused controls', () => {
   });
 
   it('keeps Backspace with a focused control', () => {
-    const navButton = document.createElement('m3e-button');
+    const navButton = document.createElement('button');
     expect(isControlActivationEvent(keyEvent('Backspace', navButton))).toBe(
       true,
     );

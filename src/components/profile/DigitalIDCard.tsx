@@ -1,7 +1,7 @@
 import React from 'react';
 import { StudentProfile } from '../../types/vtop';
 import { VitLogo } from '../VitLogo';
-import { Person } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 import { Barcode } from '../common/Barcode';
 import { campusLabel, currentCampus } from '../../utils/campus';
 import type { VtopCampus } from '../../utils/vtopClient';
@@ -89,7 +89,10 @@ export const DigitalIDCard = ({ data }: { data: StudentProfile }) => {
                       alt="Student"
                     />
                   ) : (
-                    <Person className="w-20 h-20 text-content" />
+                    <MtrlIcon
+                      name="person"
+                      className="text-[72px] text-content"
+                    />
                   )}
                 </div>
               </div>
@@ -161,7 +164,10 @@ export const DigitalIDCard = ({ data }: { data: StudentProfile }) => {
                       alt="Student"
                     />
                   ) : (
-                    <Person className="w-20 h-20 text-content" />
+                    <MtrlIcon
+                      name="person"
+                      className="text-[72px] text-content"
+                    />
                   )}
                 </div>
               </div>

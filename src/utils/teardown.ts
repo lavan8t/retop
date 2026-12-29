@@ -102,6 +102,7 @@ export function dismantleRetopMods(): void {
     const isRetopVar = (prop: string) =>
       prop.startsWith('--accent-') ||
       prop.startsWith('--md-sys-color-') ||
+      prop.startsWith('--mtrl-sys-color-') ||
       prop.startsWith('--retop-') ||
       prop === '--app-font-wght' ||
       prop === '--anim-scale';

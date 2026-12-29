@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Headless extension smoke harness using mocked VTOP HTML responses.
- * Verifies `#retop-host` mounting, M3E custom element registration, and zero
+ * Verifies `#retop-host` mounting, splash loader dismissal, and zero
  * browser extension runtime errors without requiring live VTOP credentials.
  *
  * Usage:
@@ -218,23 +218,21 @@ async function runFirefoxCheck(
       });
 
       const deadline = Date.now() + 12_000;
-      let diag: { host: boolean; loader: boolean; m3e: boolean } = {
+      let diag: { host: boolean; loader: boolean } = {
         host: false,
         loader: false,
-        m3e: false,
       };
       while (Date.now() < deadline) {
         const res = await call('script.evaluate', {
           expression: `JSON.stringify({
             host: !!document.getElementById('retop-host'),
-            loader: !!document.getElementById('retop-open-loader'),
-            m3e: typeof customElements !== 'undefined' && !!customElements.get('m3e-nav-rail')
+            loader: !!document.getElementById('retop-open-loader')
           })`,
           target: { context: ctx },
           awaitPromise: false,
         });
         diag = JSON.parse(res.result?.value || '{}');
-        if (diag.host && (r === 'login' || (!diag.loader && diag.m3e))) break;
+        if (diag.host && (r === 'login' || !diag.loader)) break;
         await new Promise((resWait) => setTimeout(resWait, 300));
       }
 
@@ -242,9 +240,9 @@ async function runFirefoxCheck(
       if (!diag.host) {
         throw new Error(`#retop-host failed to mount on /vtop/${r}`);
       }
-      if (r === 'content' && (!diag.m3e || diag.loader)) {
+      if (r === 'content' && diag.loader) {
         throw new Error(
-          `Dashboard stalled or M3E failed to register on /vtop/${r}: ${JSON.stringify(diag)}`,
+          `Dashboard stalled on /vtop/${r}: ${JSON.stringify(diag)}`,
         );
       }
 

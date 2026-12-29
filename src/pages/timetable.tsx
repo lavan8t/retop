@@ -1,11 +1,7 @@
 import React, { useEffect } from 'react';
 import { TimetableCourse, CourseSummary } from '../types/vtop';
 import { TimeFormatMode } from '../utils/formatting';
-import {
-  CalendarMonth,
-  GridView,
-  List,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../components/mtrl';
 import { ConnectedViewToggle } from '../components/ui/ConnectedViewToggle';
 import { EmptyState } from '../components/EmptyState';
 import { TimetableGrid } from '../components/timetable/TimetableGrid';
@@ -54,9 +50,9 @@ export const TimetableContentView: React.FC<TimetableContentViewProps> = ({
           <ConnectedViewToggle
             ariaLabel="Timetable view"
             options={[
-              { value: 'grid', label: 'Grid View', Icon: GridView },
-              { value: 'list', label: 'List View', Icon: List },
-              { value: 'week', label: 'Week View', Icon: CalendarMonth },
+              { value: 'grid', label: 'Grid View', icon: 'grid_view' },
+              { value: 'list', label: 'List View', icon: 'list' },
+              { value: 'week', label: 'Week View', icon: 'calendar_month' },
             ]}
             value={viewMode}
             onChange={setViewMode}
@@ -68,7 +64,9 @@ export const TimetableContentView: React.FC<TimetableContentViewProps> = ({
           {courses.length === 0 && !loading ? (
             <div className="h-full p-4">
               <EmptyState
-                icon={CalendarMonth}
+                icon={() => (
+                  <MtrlIcon name="calendar_month" className="text-[40px]" />
+                )}
                 msg="No timetable found"
                 subMsg={
                   <>

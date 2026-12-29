@@ -5,11 +5,7 @@ import {
   removeCacheKey,
 } from '../utils/cache';
 import { useDataStore } from '../store/dataStore';
-import {
-  Delete,
-  KeyboardArrowDown,
-  KeyboardArrowUp,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from './mtrl';
 
 const formatTimeAgo = (timestamp: number) => {
   const seconds = Math.floor((Date.now() - timestamp) / 1000);
@@ -290,11 +286,14 @@ export const SyncManager = () => {
                       title={isExpanded ? 'Hide details' : 'See details'}
                     >
                       <span>{isExpanded ? 'Less' : 'See More'}</span>
-                      {isExpanded ? (
-                        <KeyboardArrowUp className="w-4 h-4" />
-                      ) : (
-                        <KeyboardArrowDown className="w-4 h-4" />
-                      )}
+                      <MtrlIcon
+                        name={
+                          isExpanded
+                            ? 'keyboard_arrow_up'
+                            : 'keyboard_arrow_down'
+                        }
+                        className="text-[16px]"
+                      />
                     </button>
 
                     <button
@@ -337,7 +336,7 @@ export const SyncManager = () => {
                             className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/15 transition-all border-0 cursor-pointer shrink-0"
                             title="Delete this cached endpoint"
                           >
-                            <Delete className="w-4 h-4" />
+                            <MtrlIcon name="delete" className="text-[16px]" />
                           </button>
                         </div>
                       ))}

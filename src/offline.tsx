@@ -1,15 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import {
-  AccountCircle,
-  Add,
-  Upload,
-  Key,
-  CheckCircle,
-  Check,
-  KeyboardArrowDown,
-  Error as ErrorIcon,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlButton, MtrlIcon, ensureMtrlSetup } from './components/mtrl';
 import { renderDashboard } from './pages/app';
 import {
   getStorageData,
@@ -26,7 +17,7 @@ import {
 } from './utils/pinSecurity';
 import { importBackupFromText } from './utils/backupImport';
 import { REG_NO_PATTERN } from './utils/loginValidation';
-import './m3e-direct';
+ensureMtrlSetup();
 import { AsciiPanel } from './components/asciiArt';
 import { applyTheme, DEFAULT_SETTINGS } from './utils/settings-store';
 import { VitLogo } from './components/VitLogo';
@@ -116,7 +107,7 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen((o) => !o)}
-        className="w-full flex items-center justify-between gap-3 bg-(--bg-surface) hover:bg-(--bg-highlight) text-(--text-main) rounded-full px-5 py-3.5 sm:px-6 sm:py-4 transition-all cursor-pointer group shadow-lg border border-(--border-dim)/40"
+        className="w-full flex items-center justify-between gap-3 bg-(--mtrl-sys-color-surface-container-high) hover:bg-(--mtrl-sys-color-surface-container-highest) text-(--mtrl-sys-color-on-surface) rounded-full px-5 py-3.5 sm:px-6 sm:py-4 transition-all cursor-pointer group border border-(--mtrl-sys-color-outline-variant)"
         style={GSF}
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -127,17 +118,18 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
               className="w-6 h-6 rounded-full bg-white px-px object-contain shrink-0"
             />
           ) : (
-            <div className="w-6 h-6 rounded-full bg-(--bg-highlight) flex items-center justify-center text-(--text-muted) shrink-0">
-              <AccountCircle className="w-4 h-4" />
+            <div className="w-6 h-6 rounded-full bg-(--mtrl-sys-color-secondary-container) flex items-center justify-center text-(--mtrl-sys-color-on-secondary-container) shrink-0">
+              <MtrlIcon name="account_circle" className="text-[16px]" />
             </div>
           )}
-          <span className="text-xs sm:text-sm font-bold text-(--text-main) leading-none truncate">
+          <span className="text-xs sm:text-sm font-bold text-(--mtrl-sys-color-on-surface) leading-none truncate">
             {activeLabel}
           </span>
         </div>
-        <KeyboardArrowDown
-          className={`w-5 h-5 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-          style={{ color: 'var(--accent-base)' }}
+        <MtrlIcon
+          name="keyboard_arrow_down"
+          className={`text-[20px] shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+          style={{ color: 'var(--mtrl-sys-color-primary)' }}
         />
       </button>
 
@@ -147,7 +139,7 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
           className="absolute z-50 left-0 right-0 top-full pt-2 animate-in fade-in slide-in-from-top-1 duration-150"
           style={{ willChange: 'transform, opacity' }}
         >
-          <div className="w-full bg-(--bg-surface) rounded-3xl overflow-hidden shadow-2xl p-2 space-y-1.5 border border-(--border-dim)/50 text-(--text-main)">
+          <div className="mtrl-card mtrl-card--elevated w-full bg-(--mtrl-sys-color-surface-container) rounded-3xl overflow-hidden shadow-2xl p-2 space-y-1.5 border border-(--mtrl-sys-color-outline-variant)/60 text-(--mtrl-sys-color-on-surface)">
             <div className="max-h-56 overflow-y-auto space-y-1.5 custom-scrollbar p-1">
               {users.map((u) => {
                 const isSelected =
@@ -162,16 +154,11 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
                       onSelect(u);
                       setIsOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl transition-all cursor-pointer text-left ${
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl transition-all cursor-pointer text-left border-0 ${
                       isSelected
-                        ? 'text-(--text-inverse) font-bold shadow-md'
-                        : 'text-(--text-muted) hover:bg-(--bg-highlight) hover:text-(--text-main)'
+                        ? 'bg-(--mtrl-sys-color-primary) text-(--mtrl-sys-color-on-primary) font-bold shadow-md'
+                        : 'bg-transparent text-(--mtrl-sys-color-on-surface-variant) hover:bg-(--mtrl-sys-color-surface-container-highest) hover:text-(--mtrl-sys-color-on-surface)'
                     }`}
-                    style={{
-                      backgroundColor: isSelected
-                        ? 'var(--accent-base)'
-                        : undefined,
-                    }}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {fixBase64Image(u.profileImgBase64) ? (
@@ -181,8 +168,11 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
                           className="w-6 h-6 rounded-full bg-white px-px object-contain shrink-0"
                         />
                       ) : (
-                        <div className="w-6 h-6 rounded-full bg-(--bg-highlight) flex items-center justify-center text-(--text-muted) shrink-0">
-                          <AccountCircle className="w-4 h-4" />
+                        <div className="w-6 h-6 rounded-full bg-(--mtrl-sys-color-secondary-container) flex items-center justify-center text-(--mtrl-sys-color-on-secondary-container) shrink-0">
+                          <MtrlIcon
+                            name="account_circle"
+                            className="text-[16px]"
+                          />
                         </div>
                       )}
                       <span className="text-xs sm:text-sm truncate">
@@ -190,14 +180,17 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
                       </span>
                     </div>
                     {isSelected && (
-                      <Check className="w-5 h-5 shrink-0 text-(--text-inverse)" />
+                      <MtrlIcon
+                        name="check"
+                        className="text-[20px] shrink-0 text-(--mtrl-sys-color-on-primary)"
+                      />
                     )}
                   </button>
                 );
               })}
             </div>
             {/* Account Actions in dropdown footer */}
-            <div className="border-t border-(--border-dim)/50 pt-1.5 mt-1 space-y-1">
+            <div className="border-t border-(--mtrl-sys-color-outline-variant)/60 pt-1.5 mt-1 space-y-1">
               {onAddAccount && (
                 <button
                   type="button"
@@ -205,12 +198,13 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
                     onAddAccount();
                     setIsOpen(false);
                   }}
-                  className="w-full flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl text-(--text-muted) hover:text-(--text-main) hover:bg-(--bg-highlight) transition-all cursor-pointer text-xs font-bold text-left"
+                  className="w-full flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl bg-transparent border-0 text-(--mtrl-sys-color-on-surface-variant) hover:text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest) transition-all cursor-pointer text-xs font-bold text-left"
                   style={GSF}
                 >
-                  <AccountCircle
-                    className="w-5 h-5 shrink-0"
-                    style={{ color: 'var(--accent-base)' }}
+                  <MtrlIcon
+                    name="account_circle"
+                    className="text-[20px] shrink-0"
+                    style={{ color: 'var(--mtrl-sys-color-primary)' }}
                   />
                   <span>Add VTOP account</span>
                 </button>
@@ -221,12 +215,13 @@ const AccountDropdown: React.FC<AccountDropdownProps> = ({
                   onImport();
                   setIsOpen(false);
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl text-(--text-muted) hover:text-(--text-main) hover:bg-(--bg-highlight) transition-all cursor-pointer text-xs font-bold text-left"
+                className="w-full flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl bg-transparent border-0 text-(--mtrl-sys-color-on-surface-variant) hover:text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest) transition-all cursor-pointer text-xs font-bold text-left"
                 style={GSF}
               >
-                <Add
-                  className="w-5 h-5 shrink-0"
-                  style={{ color: 'var(--accent-base)' }}
+                <MtrlIcon
+                  name="add"
+                  className="text-[20px] shrink-0"
+                  style={{ color: 'var(--mtrl-sys-color-primary)' }}
                 />
                 <span>Import backup JSON</span>
               </button>
@@ -860,35 +855,34 @@ const OfflineApp = () => {
                 </p>
               </div>
 
-              <div className="bg-(--bg-surface) border border-(--border-dim)/40 rounded-3xl p-6 space-y-4 shadow-2xl">
+              <div className="mtrl-card mtrl-card--filled rounded-3xl p-6 space-y-4">
                 <p
-                  className="text-sm text-(--text-muted) leading-relaxed"
+                  className="text-sm text-(--mtrl-sys-color-on-surface-variant) leading-relaxed"
                   style={GSF}
                 >
                   This page is offline-only. Sign in on VTOP once and the
                   extension mirrors your timetable, attendance, marks and
                   profile here.
                 </p>
-                <a
-                  href={vtopLoginUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-primary w-full inline-flex items-center justify-center cursor-pointer active:scale-98 transition-all no-underline"
-                >
-                  <span>GO TO VTOP AND SIGN IN</span>
-                </a>
+                <MtrlButton
+                  variant="filled"
+                  size="m"
+                  text="Go to VTOP and Sign In"
+                  className="w-full"
+                  onClick={() =>
+                    window.open(vtopLoginUrl, '_blank', 'noopener,noreferrer')
+                  }
+                />
               </div>
 
-              <div className="text-center pt-2">
-                <button
-                  type="button"
+              <div className="flex justify-center pt-2">
+                <MtrlButton
+                  variant="text"
+                  size="s"
+                  icon="upload"
+                  text="Or import a backup JSON file"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-xs font-bold text-(--text-muted) hover:text-(--text-main) flex items-center justify-center gap-2 mx-auto cursor-pointer transition-colors"
-                  style={GSF}
-                >
-                  <Upload className="w-3.5 h-3.5 text-(--accent-base)" />
-                  <span>Or import a backup JSON file</span>
-                </button>
+                />
               </div>
             </div>
           )}
@@ -921,44 +915,51 @@ const OfflineApp = () => {
 
                     {pinError && (
                       <div className="text-red-400 text-xs font-medium bg-red-500/10 border border-red-500/20 p-3 rounded-2xl flex items-center justify-center gap-2 text-center animate-in fade-in duration-150">
-                        <ErrorIcon className="w-4 h-4 shrink-0" />
+                        <MtrlIcon
+                          name="error"
+                          className="text-[16px] shrink-0"
+                        />
                         <span>Incorrect Security PIN. Please try again.</span>
                       </div>
                     )}
 
                     {pinSuccessMsg && (
                       <div className="text-emerald-400 text-xs font-medium bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-2xl flex items-center justify-center gap-2 text-center animate-in fade-in duration-150">
-                        <CheckCircle className="w-4 h-4 shrink-0" />
+                        <MtrlIcon
+                          name="check_circle"
+                          className="text-[16px] shrink-0"
+                        />
                         <span>{pinSuccessMsg}</span>
                       </div>
                     )}
 
                     <div className="flex items-center justify-center gap-3 text-xs pt-1">
-                      <button
+                      <MtrlButton
+                        variant="text"
+                        size="s"
+                        text="Re-sync on VTOP"
                         onClick={() =>
                           window.open(vtopLoginUrl, '_blank', 'noopener')
                         }
-                        className="px-4 py-2 rounded-full bg-transparent hover:bg-(--bg-surface) border border-transparent hover:border-(--border-dim)/50 text-(--accent-base) font-semibold text-xs transition-all cursor-pointer"
-                        style={GSF}
-                      >
-                        Re-sync on VTOP
-                      </button>
-                      <span className="text-(--text-muted)/40">•</span>
-                      <button
+                      />
+                      <span className="text-(--mtrl-sys-color-on-surface-variant)/40">
+                        •
+                      </span>
+                      <MtrlButton
+                        variant="text"
+                        size="s"
+                        text="Forgot PIN?"
                         onClick={() => setShowForgotPinModal(true)}
-                        className="px-4 py-2 rounded-full bg-transparent hover:bg-(--bg-surface) border border-transparent hover:border-(--border-dim)/50 text-(--text-muted) hover:text-(--text-main) text-xs font-medium transition-all cursor-pointer"
-                        style={GSF}
-                      >
-                        Forgot PIN?
-                      </button>
+                      />
                     </div>
                   </>
                 ) : (
-                  <div className="bg-(--bg-surface) border border-(--border-dim)/40 rounded-3xl p-6 space-y-4 text-center shadow-2xl">
-                    <h4 className="text-xs font-bold text-(--text-main) flex items-center justify-center gap-2 uppercase tracking-wider">
-                      <Key
-                        className="w-4 h-4"
-                        style={{ color: 'var(--accent-base)' }}
+                  <div className="mtrl-card mtrl-card--filled rounded-3xl p-6 space-y-4 text-center">
+                    <h4 className="text-xs font-bold text-(--mtrl-sys-color-on-surface) flex items-center justify-center gap-2 uppercase tracking-wider">
+                      <MtrlIcon
+                        name="key"
+                        className="text-[16px]"
+                        style={{ color: 'var(--mtrl-sys-color-primary)' }}
                       />
                       <span>
                         {hasPinSet
@@ -966,7 +967,7 @@ const OfflineApp = () => {
                           : 'Setup Offline PIN'}
                       </span>
                     </h4>
-                    <p className="text-xs text-(--text-muted) text-center">
+                    <p className="text-xs text-(--mtrl-sys-color-on-surface-variant) text-center">
                       {hasPinSet
                         ? 'Enter a new 4–10 digit PIN to update your offline encryption passcode.'
                         : 'Please create a 4–10 digit Security PIN to protect & access your offline data.'}
@@ -977,22 +978,23 @@ const OfflineApp = () => {
                       onSubmit={handleSaveNewPin}
                       prompt={hasPinSet ? 'Enter new PIN' : 'Create PIN'}
                     />
-                    <div className="flex gap-2.5 pt-1">
-                      <button
-                        onClick={handleSaveNewPin}
+                    <div className="flex gap-2.5 pt-1 justify-center">
+                      <MtrlButton
+                        variant="filled"
+                        size="s"
+                        text="Save Encrypted PIN"
                         disabled={newPin.length < 4 || newPin.length > 10}
-                        className="flex-1 text-(--text-inverse) font-bold text-xs py-3 rounded-full transition-all cursor-pointer hover:opacity-90 disabled:opacity-50"
-                        style={{ backgroundColor: 'var(--accent-base)' }}
-                      >
-                        Save Encrypted PIN
-                      </button>
+                        onClick={handleSaveNewPin}
+                        className="flex-1"
+                      />
                       {hasPinSet && (
-                        <button
+                        <MtrlButton
+                          variant="outlined"
+                          size="s"
+                          text="Cancel"
                           onClick={() => setIsSettingPin(false)}
-                          className="flex-1 bg-(--bg-main) hover:bg-(--bg-highlight) text-(--text-muted) font-bold text-xs py-3 rounded-full transition-all cursor-pointer border border-(--border-dim)/50"
-                        >
-                          Cancel
-                        </button>
+                          className="flex-1"
+                        />
                       )}
                     </div>
                   </div>
@@ -1052,27 +1054,27 @@ const OfflineApp = () => {
 
       {/* Forgot PIN Confirmation Modal */}
       {showForgotPinModal && (
-        <div className="fixed inset-0 z-100 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-100 bg-(--mtrl-sys-color-scrim)/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div
-            className="bg-(--bg-surface) border border-red-500/30 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl text-left"
+            className="mtrl-card mtrl-card--elevated bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-error)/30 rounded-[28px] max-w-md w-full p-6 space-y-4 shadow-2xl text-left"
             style={GSF}
           >
-            <div className="flex items-center gap-3 text-red-400">
-              <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-xl shrink-0 font-bold">
-                ⚠️
+            <div className="flex items-center gap-3 text-(--mtrl-sys-color-error)">
+              <div className="w-10 h-10 rounded-full bg-(--mtrl-sys-color-error-container) text-(--mtrl-sys-color-on-error-container) flex items-center justify-center shrink-0">
+                <MtrlIcon name="warning" className="text-[20px]" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-(--text-main) leading-snug">
+                <h3 className="text-base font-bold text-(--mtrl-sys-color-on-surface) leading-snug">
                   Forgot Security PIN?
                 </h3>
-                <p className="text-xs text-red-400 font-semibold">
+                <p className="text-xs text-(--mtrl-sys-color-error) font-semibold">
                   Action is irreversible
                 </p>
               </div>
             </div>
 
             <p
-              className="text-(--text-muted) text-xs leading-relaxed"
+              className="text-(--mtrl-sys-color-on-surface-variant) text-xs leading-relaxed"
               style={GSF}
             >
               You cannot access your offline profile without your PIN. Resetting
@@ -1080,20 +1082,18 @@ const OfflineApp = () => {
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-2">
-              <button
+              <MtrlButton
+                variant="text"
+                size="s"
+                text="Cancel"
                 onClick={() => setShowForgotPinModal(false)}
-                className="px-4 py-2.5 rounded-full border border-(--border-dim)/50 bg-(--bg-main) hover:bg-(--bg-highlight) text-(--text-muted) font-bold text-xs transition-colors cursor-pointer"
-                style={GSF}
-              >
-                Cancel
-              </button>
-              <button
+              />
+              <MtrlButton
+                variant="filled"
+                size="s"
+                text="Reset & Clear Cache"
                 onClick={handleResetCacheAndRedirect}
-                className="px-4 py-2.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md transition-colors cursor-pointer"
-                style={GSF}
-              >
-                Reset & Clear Cache
-              </button>
+              />
             </div>
           </div>
         </div>

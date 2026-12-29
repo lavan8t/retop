@@ -1,5 +1,5 @@
 import React, { forwardRef } from 'react';
-import { Check } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 
 /**
  * One deep module for every selectable/navigable row.
@@ -97,7 +97,7 @@ export const SelectionCheck = ({
       selected ? 'text-(--accent-base)' : 'text-transparent'
     } ${className}`}
   >
-    <Check className="w-4 h-4" />
+    <MtrlIcon name="check" className="text-[16px]" />
   </span>
 );
 

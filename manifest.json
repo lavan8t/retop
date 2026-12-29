@@ -4,7 +4,13 @@
   "description": "uni portal done better.",
   "version": "0.6.0",
 
-  "permissions": ["unlimitedStorage", "downloads", "storage", "identity", "scripting"],
+  "permissions": [
+    "unlimitedStorage",
+    "downloads",
+    "storage",
+    "identity",
+    "scripting"
+  ],
 
   "oauth2": {
     "client_id": "REPLACE-ME.apps.googleusercontent.com",
@@ -14,7 +20,6 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self';"
   },
-
 
   "host_permissions": [
     "https://vtop.vit.ac.in/*",
@@ -45,9 +50,7 @@
       "run_at": "document_start"
     },
     {
-      "matches": [
-        "https://getretop.web.app/*"
-      ],
+      "matches": ["https://getretop.web.app/*"],
       "js": ["webBridge.js"],
       "run_at": "document_start"
     }
@@ -61,7 +64,6 @@
     {
       "resources": [
         "injected.js",
-        "m3e-inject.js",
         "webBridge.js",
         "login.js",
         "dashboard.js",

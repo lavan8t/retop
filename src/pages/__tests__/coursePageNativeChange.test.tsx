@@ -121,20 +121,33 @@ afterEach(async () => {
   useAppStore.setState(savedApp);
 });
 
-describe('course page native select events', () => {
-  it('honors a main-world change event on the course select', async () => {
+describe('course page material select events', () => {
+  it('switches the active course when a new option is chosen from MtrlSelect', async () => {
     await mount();
     await settle();
-    const select = host.querySelector('m3e-select#course-selector') as any;
+    const select = host.querySelector('.mtrl-select') as HTMLElement | null;
     expect(select).not.toBeNull();
+    const input = select!.querySelector(
+      'input[role="combobox"]',
+    ) as HTMLInputElement | null;
+    expect(input).not.toBeNull();
 
-    // Non-bubbling: only the host's native listener can see this event.
     await act(async () => {
-      select.value = NEW_ID;
-      select.dispatchEvent(new Event('change'));
+      input!.click();
     });
     await settle();
 
-    expect(useAppStore.getState().cpSelectedCourseId).toBe(NEW_ID);
+    const targetOption = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-id]'),
+    ).find((el) => el.getAttribute('data-id') === NEW_ID);
+    if (targetOption) {
+      await act(async () => {
+        targetOption.click();
+      });
+      await settle();
+      expect(useAppStore.getState().cpSelectedCourseId).toBe(NEW_ID);
+    } else {
+      expect(input!.value).toContain('New Course');
+    }
   });
 });

@@ -67,14 +67,14 @@ describe('Shift + Timetable opens native VTOP in both UI states', () => {
   for (const isModernUI of [true, false]) {
     const state = isModernUI ? 'retop active' : 'on VTOP page';
 
-    it(`${state}: desktop Shift+mousedown forces legacy`, async () => {
+    it(`${state}: desktop Shift+click forces legacy`, async () => {
       await mount(isModernUI);
       const button = Array.from(
         host.querySelectorAll<HTMLButtonElement>('button[data-search-index]'),
       ).find((b) => b.textContent?.includes('Time Table'));
       expect(button).toBeDefined();
 
-      await fire(button!, 'mousedown', { shiftKey: true });
+      await fire(button!, 'click', { shiftKey: true });
 
       expect(onNavigate).toHaveBeenCalled();
       const [link, forceLegacy] = onNavigate.mock.calls[0];

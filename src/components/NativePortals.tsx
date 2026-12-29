@@ -1,15 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  School,
-  Badge,
-  FamilyRestroom,
-  WorkspacePremium,
-  Bolt,
-  Visibility,
-  Home,
-  OpenInNew,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from './mtrl';
 
 // Inject a React element into a native DOM container via portal
 const PortalInject: React.FC<{
@@ -204,36 +195,44 @@ export const NativePortals: React.FC = () => {
       {/* Role Card Icons for Vellore */}
       {targets.stdIconContainer && (
         <PortalInject container={targets.stdIconContainer}>
-          <School size="42px" />
+          <MtrlIcon name="school" filled style={{ fontSize: '42px' }} />
         </PortalInject>
       )}
       {targets.empIconContainer && (
         <PortalInject container={targets.empIconContainer}>
-          <Badge size="42px" />
+          <MtrlIcon name="badge" filled style={{ fontSize: '42px' }} />
         </PortalInject>
       )}
       {targets.parentIconContainer && (
         <PortalInject container={targets.parentIconContainer}>
-          <FamilyRestroom size="42px" />
+          <MtrlIcon
+            name="family_restroom"
+            filled
+            style={{ fontSize: '42px' }}
+          />
         </PortalInject>
       )}
       {targets.alumniIconContainer && (
         <PortalInject container={targets.alumniIconContainer}>
-          <WorkspacePremium size="42px" />
+          <MtrlIcon
+            name="workspace_premium"
+            filled
+            style={{ fontSize: '42px' }}
+          />
         </PortalInject>
       )}
 
       {/* Bolt Icons */}
       {targets.boltContainers.map((container, i) => (
         <PortalInject key={`bolt-${i}`} container={container}>
-          <Bolt size="16px" />
+          <MtrlIcon name="bolt" filled style={{ fontSize: '16px' }} />
         </PortalInject>
       ))}
 
       {/* Spotlight More... Button Icon */}
       {targets.moreBtnContainer && (
         <PortalInject container={targets.moreBtnContainer}>
-          <OpenInNew size="20px" />
+          <MtrlIcon name="open_in_new" style={{ fontSize: '20px' }} />
         </PortalInject>
       )}
 
@@ -248,7 +247,7 @@ export const NativePortals: React.FC = () => {
           }}
         >
           <div onClick={() => (window as any).toggleEye()}>
-            <Visibility size="24px" />
+            <MtrlIcon name="visibility" style={{ fontSize: '24px' }} />
           </div>
         </PortalReplacer>
       )}
@@ -261,7 +260,7 @@ export const NativePortals: React.FC = () => {
           wrapperStyle={{ display: 'inline-flex', cursor: 'pointer' }}
         >
           <div onClick={() => (window as any).gotoHome()}>
-            <Home size="24px" />
+            <MtrlIcon name="home" style={{ fontSize: '24px' }} />
           </div>
         </PortalReplacer>
       ))}

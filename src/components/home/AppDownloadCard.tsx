@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Close } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIconButton } from '../mtrl';
 import { getExtUrl } from '../../utils/url';
 import { isOfflineEnv } from '../../utils/offlineEnv';
 
@@ -37,7 +37,7 @@ export const AppDownloadCard: React.FC<{ className?: string }> = ({
   return (
     <section
       aria-label="Get the retop app"
-      className={`relative w-full rounded-3xl bg-(--md-sys-color-surface-container) p-4 sm:p-5 flex items-center gap-4 sm:gap-5 overflow-hidden ${className}`}
+      className={`mtrl-card mtrl-card--filled relative w-full rounded-3xl bg-(--mtrl-sys-color-surface-container) p-4 sm:p-5 flex items-center gap-4 sm:gap-5 overflow-hidden ${className}`}
     >
       <a
         href={APP_GET_URL}
@@ -56,20 +56,20 @@ export const AppDownloadCard: React.FC<{ className?: string }> = ({
       </a>
 
       <div className="min-w-0 flex flex-col items-start gap-1.5 pr-6">
-        <span className="text-[10px] sm:text-[11px] font-expanded font-bold uppercase tracking-wider text-(--md-sys-color-primary) leading-none">
+        <span className="text-[10px] sm:text-[11px] font-expanded font-bold uppercase tracking-wider text-(--mtrl-sys-color-primary) leading-none">
           retop for Android
         </span>
-        <h3 className="text-base sm:text-lg font-bold font-expanded text-(--md-sys-color-on-surface) leading-tight">
+        <h3 className="text-base sm:text-lg font-bold font-expanded text-(--mtrl-sys-color-on-surface) leading-tight">
           Scan to get the app
         </h3>
-        <p className="text-xs sm:text-sm text-(--md-sys-color-on-surface-variant) leading-snug">
+        <p className="text-xs sm:text-sm text-(--mtrl-sys-color-on-surface-variant) leading-snug">
           Your timetable, attendance and marks in your pocket.
         </p>
         <a
           href={PLAY_STORE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 inline-flex items-center gap-2 rounded-full bg-(--md-sys-color-primary) px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-(--md-sys-color-on-primary) transition-opacity hover:opacity-90 active:scale-95"
+          className="mt-1 inline-flex items-center gap-2 rounded-full bg-(--mtrl-sys-color-primary) px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-(--mtrl-sys-color-on-primary) transition-opacity hover:opacity-90 active:scale-95"
         >
           <svg
             className="w-4 h-4 shrink-0 fill-current"
@@ -82,14 +82,14 @@ export const AppDownloadCard: React.FC<{ className?: string }> = ({
         </a>
       </div>
 
-      <button
-        type="button"
+      <MtrlIconButton
+        icon="close"
+        variant="standard"
+        size="xs"
+        ariaLabel="Dismiss app download card"
         onClick={dismiss}
-        aria-label="Dismiss app download card"
-        className="absolute top-2 right-2 inline-flex items-center justify-center w-9 h-9 rounded-full text-(--md-sys-color-on-surface-variant) hover:bg-(--md-sys-color-surface-container-high) hover:text-(--md-sys-color-on-surface) transition-colors cursor-pointer"
-      >
-        <Close className="w-5 h-5" aria-hidden="true" />
-      </button>
+        className="absolute top-2 right-2"
+      />
     </section>
   );
 };

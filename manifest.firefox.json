@@ -54,7 +54,6 @@
     {
       "resources": [
         "injected.js",
-        "m3e-inject.js",
         "webBridge.js",
         "login.js",
         "dashboard.js",

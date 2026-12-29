@@ -54,8 +54,7 @@ export function isInputElement(el: EventTarget | null): boolean {
   return false;
 }
 
-const CONTROL_ACTIVATION_SELECTOR =
-  "button, a[href], [role='button'], m3e-button, m3e-icon-button";
+const CONTROL_ACTIVATION_SELECTOR = "button, a[href], [role='button']";
 
 /**
  * True when a focused native/Material control owns a Space or Backspace key

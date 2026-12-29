@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  GridView,
-  List,
-  CalendarMonth,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlFab } from '../mtrl';
 
 interface FloatingViewToggleProps {
   viewMode: 'grid' | 'list' | 'week';
@@ -63,8 +59,12 @@ export const FloatingViewToggle: React.FC<FloatingViewToggleProps> = ({
     else setViewMode('grid');
   };
 
-  const Icon =
-    viewMode === 'grid' ? GridView : viewMode === 'list' ? List : CalendarMonth;
+  const iconName =
+    viewMode === 'grid'
+      ? 'grid_view'
+      : viewMode === 'list'
+        ? 'list'
+        : 'calendar_month';
 
   return (
     <>
@@ -73,13 +73,13 @@ export const FloatingViewToggle: React.FC<FloatingViewToggleProps> = ({
           style={{ willChange: 'transform, opacity' }}
           className="fixed bottom-32 right-4 sm:hidden z-9990 flex transition-all duration-300 animate-in fade-in slide-in-from-bottom-5"
         >
-          <button
+          <MtrlFab
+            icon={iconName}
+            variant="primary-container"
+            size="small"
+            ariaLabel={`Current View: ${viewMode}`}
             onClick={cycleView}
-            className="p-3 bg-(--md-sys-color-primary-container) text-(--md-sys-color-on-primary-container) border-2 border-(--md-sys-color-outline) rounded-2xl shadow-none active:translate-y-px active:shadow-(--brutal-shadow-hover) transition-all"
-            title={`Current View: ${viewMode}`}
-          >
-            <Icon className="w-5 h-5" />
-          </button>
+          />
         </div>
       )}
     </>

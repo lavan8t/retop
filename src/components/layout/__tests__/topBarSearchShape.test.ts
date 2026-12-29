@@ -9,13 +9,10 @@ const source = readFileSync(
 );
 
 describe('omnibox field shape', () => {
-  it('uses one 16px radius on the injected base and both outline caps', () => {
-    expect(source).toContain('border-radius:16px!important');
-    expect(source).not.toContain('border-radius:999px!important');
-    expect(source).toContain("'--m3e-form-field-container-shape': '16px'");
-    expect(source).toContain(
-      "'--m3e-outlined-form-field-container-shape': '16px'",
-    );
-    expect(source).not.toMatch(/'9(?:99|999)px'/);
+  it('uses rounded-2xl (16px) outlined field styling with Material tokens', () => {
+    expect(source).toContain('rounded-2xl');
+    expect(source).toContain('border-(--mtrl-sys-color-outline)');
+    expect(source).toContain('bg-(--mtrl-sys-color-surface-container-low)');
+    expect(source).not.toContain('--m3e-form-field-container-shape');
   });
 });

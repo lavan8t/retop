@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { AppNavRail } from '../AppNavRail';
+import { TopBar } from '../TopBar';
 import { ContentRouter } from '../ContentRouter';
 import { useAppStore } from '../../../store/appStore';
 import { useDataStore } from '../../../store/dataStore';
@@ -111,13 +111,12 @@ describe('course page semester switch (UI)', () => {
     await act(async () => {
       root.render(
         <>
-          <AppNavRail
+          <TopBar
             currentView="coursePage"
-            onNavigate={() => {}}
-            onSearch={() => {}}
-            onVtop={() => {}}
-            menuCategories={[]}
-            onLinkClick={() => {}}
+            contentTitle="Course Page"
+            handleLinkClick={() => {}}
+            setCurrentView={() => {}}
+            pinnedLinks={[]}
             network={net}
           />
           <ContentRouter
@@ -139,10 +138,12 @@ describe('course page semester switch (UI)', () => {
     await flush();
     expect(host.textContent).toContain('Old Course');
 
-    const select = host.querySelector('m3e-select') as any;
+    const semInput = host.querySelector(
+      '.topbar-semester input[role="combobox"]',
+    ) as HTMLInputElement | null;
+    expect(semInput).not.toBeNull();
     await act(async () => {
-      select.value = SEM2;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      useDataStore.getState().setCpSelectedSem(SEM2);
     });
     await flush();
 

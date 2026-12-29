@@ -9,11 +9,9 @@ const source = readFileSync(
 );
 
 describe('course selector shape', () => {
-  it('matches the pill outline of its form-field container', () => {
-    expect(source).toContain(
-      "'--m3e-outlined-form-field-container-shape': '9999px'",
-    );
-    expect(source).toContain("'--m3e-select-container-shape': '9999px'");
-    expect(source).toContain('id="course-selector"');
+  it('uses MtrlSelect with the outlined variant for the course picker', () => {
+    expect(source).toContain('<MtrlSelect');
+    expect(source).toContain('variant="outlined"');
+    expect(source).toContain('label="Choose course"');
   });
 });

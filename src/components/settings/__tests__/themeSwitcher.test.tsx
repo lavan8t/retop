@@ -21,7 +21,7 @@ describe('shadow-DOM theme switcher', () => {
     host.remove();
   });
 
-  it('uses an M3E button group and fires from inside a shadow root', async () => {
+  it('uses a Material button group and fires from inside a shadow root', async () => {
     const handleThemeChange = mock((_e: unknown, _mode: string) => {});
     const container = document.createElement('div');
     host.shadowRoot!.appendChild(container);
@@ -38,11 +38,14 @@ describe('shadow-DOM theme switcher', () => {
       );
     });
 
-    const group = host.shadowRoot!.querySelector('m3e-button-group');
-    const buttons = Array.from(host.shadowRoot!.querySelectorAll('m3e-button'));
+    const group = host.shadowRoot!.querySelector('.mtrl-button-group');
+    const buttons = Array.from(
+      host.shadowRoot!.querySelectorAll('button.mtrl-button-group__button'),
+    );
     expect(group).not.toBeNull();
     expect(buttons).toHaveLength(3);
-    expect(host.shadowRoot!.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(group!.getAttribute('role')).toBe('group');
+    expect(group!.querySelector('[role="radiogroup"]')).toBeNull();
 
     const light = buttons.find(
       (button) => button.getAttribute('value') === 'light',

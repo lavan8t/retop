@@ -29,6 +29,7 @@ import { NativePortals } from '../components/NativePortals';
 import { VIT_EMBLEM_SVG_RAW } from '../components/common/VitEmblemSvg';
 import { interceptDashboardResponse } from '../utils/dashboardInterceptor';
 import { applyTheme } from '../utils/settings-store';
+import { ensureMtrlSetup } from '../utils/mtrlSetup';
 import { isStudentRegNo } from '../utils/studentId';
 import { readSessionFactsFromDocument } from '../utils/sessionFacts';
 
@@ -560,6 +561,7 @@ const run = async () => {
   // @font-face declarations MUST be in the main document to work across shadow DOM —
   // inject fonts only, NOT style.css (which would break native VTOP header/menu).
   injectGlobalFonts();
+  ensureMtrlSetup();
   cleanupLegacyHMenuBar();
 
   initializeContainer({ includeAppStylesheet: false });

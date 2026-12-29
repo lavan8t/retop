@@ -11,6 +11,9 @@ import { VtopClient, VtopCampus } from './utils/vtopClient';
 import { createSessionFacts } from './utils/sessionFacts';
 import { currentCampus } from './utils/campus';
 import { get as idbGet } from 'idb-keyval';
+import { ensureMtrlSetup } from './utils/mtrlSetup';
+
+ensureMtrlSetup();
 
 // Mark global standalone flag
 (window as any).__RETOP_STANDALONE__ = true;

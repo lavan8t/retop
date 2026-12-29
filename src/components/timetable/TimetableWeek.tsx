@@ -1,13 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { TimetableCourse, CourseSummary } from '../../types/vtop';
 import { getGridPositions, DAYS } from '../../utils/timetable-slots';
-import {
-  LocationOn,
-  EventBusy,
-  Schedule,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { Pill } from '../ui/Pill';
-import { M3eButton, M3eButtonGroup } from '../attendance/m3eTags';
+import { MtrlButtonGroup, MtrlIcon } from '../mtrl';
 import {
   getCourseAcronym,
   formatTimeStr,
@@ -15,19 +10,6 @@ import {
 } from '../../utils/formatting';
 
 import { useDataStore } from '../../store/dataStore';
-
-/** M3E toggles `selected` itself on click; keep the controlled value authoritative. */
-const reassertSelection = (e: React.MouseEvent<HTMLElement>) => {
-  const clicked = e.currentTarget;
-  clicked
-    .closest('m3e-button-group')
-    ?.querySelectorAll<HTMLElement>('m3e-button')
-    .forEach((button) => {
-      const selected = button === clicked;
-      button.setAttribute('selected', String(selected));
-      (button as HTMLElement & { selected?: boolean }).selected = selected;
-    });
-};
 
 export const TimetableWeek = React.memo(
   ({
@@ -153,30 +135,19 @@ export const TimetableWeek = React.memo(
         {/* --- MOBILE VIEW (Fully Rounded Pills) --- */}
         <div className="md:hidden flex flex-col h-full w-full">
           {/* Day Tabs */}
-          <div className="p-3 bg-(--bg-surface) shrink-0 overflow-x-auto custom-scrollbar">
-            <M3eButtonGroup
-              variant="connected"
-              size="medium"
-              aria-label="Week day"
+          <div className="p-3 bg-(--mtrl-sys-color-surface-container) shrink-0 overflow-x-auto custom-scrollbar">
+            <MtrlButtonGroup
+              ariaLabel="Week day"
               className="w-full"
-            >
-              {activeDays.map((day, i) => (
-                <M3eButton
-                  key={`tab-${i}`}
-                  toggle
-                  value={String(i)}
-                  selected={selectedDay === i}
-                  aria-label={day}
-                  onClick={(e: React.MouseEvent<HTMLElement>) => {
-                    reassertSelection(e);
-                    setSelectedDay(i);
-                  }}
-                  className="flex-1 min-w-0"
-                >
-                  {day.substring(0, 3)}
-                </M3eButton>
-              ))}
-            </M3eButtonGroup>
+              size="s"
+              options={activeDays.map((day, i) => ({
+                value: String(i),
+                label: day,
+                text: day.substring(0, 3),
+              }))}
+              value={String(selectedDay)}
+              onChange={(next) => setSelectedDay(Number(next))}
+            />
           </div>
 
           {/* Classes List */}
@@ -185,9 +156,12 @@ export const TimetableWeek = React.memo(
               {mobileActiveEvents.length === 0 ? (
                 <div
                   key="empty"
-                  className="flex flex-col items-center justify-center h-full text-(--text-muted) py-20"
+                  className="flex flex-col items-center justify-center h-full text-(--mtrl-sys-color-on-surface-variant) py-20"
                 >
-                  <EventBusy className="w-12 h-12 opacity-50 mb-3" />
+                  <MtrlIcon
+                    name="event_busy"
+                    className="text-[48px] opacity-50 mb-3"
+                  />
                   <span className="font-expanded font-bold text-xs uppercase">
                     No Classes Scheduled
                   </span>
@@ -255,7 +229,10 @@ export const TimetableWeek = React.memo(
                             </h4>
 
                             <Pill variant="main" className="w-fit">
-                              <LocationOn className="w-3.5 h-3.5 text-(--accent-base) shrink-0" />
+                              <MtrlIcon
+                                name="location_on"
+                                className="text-[14px] text-(--mtrl-sys-color-primary) shrink-0"
+                              />
                               <span className="truncate max-w-36">
                                 {course.venue}
                               </span>
@@ -272,7 +249,7 @@ export const TimetableWeek = React.memo(
         </div>
 
         {/* --- DESKTOP VIEW (Borderless M3 Day Columns) --- */}
-        <div className="hidden md:flex h-full w-full bg-(--bg-main) gap-3 p-4 overflow-hidden">
+        <div className="hidden md:flex h-full w-full bg-(--mtrl-sys-color-surface) gap-3 p-4 overflow-hidden">
           {activeDays.map((day, i) => {
             const dayEvents = mergeEvents(
               Object.entries(schedule[i] || {})
@@ -286,20 +263,23 @@ export const TimetableWeek = React.memo(
             return (
               <div
                 key={day}
-                className="flex-1 flex flex-col h-full min-w-0 bg-(--bg-surface) rounded-3xl overflow-hidden shadow-xs border-0"
+                className="flex-1 flex flex-col h-full min-w-0 bg-(--mtrl-sys-color-surface-container) rounded-3xl overflow-hidden"
               >
                 {/* Day Header */}
-                <div className="bg-(--bg-highlight)/60 p-3.5 text-center border-b border-(--border-dim) shrink-0">
-                  <span className="font-expanded font-black text-xs lg:text-sm uppercase text-(--text-main) tracking-wider">
+                <div className="bg-(--mtrl-sys-color-surface-container-high) p-3.5 text-center border-b border-(--mtrl-sys-color-outline-variant)/40 shrink-0">
+                  <span className="font-expanded font-bold text-xs lg:text-sm uppercase text-(--mtrl-sys-color-on-surface) tracking-wider">
                     {day.substring(0, 3)}
                   </span>
                 </div>
 
                 {/* Day Classes */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3 pb-32">
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-2.5 space-y-2 pb-16">
                   {dayEvents.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-(--text-muted) opacity-40">
-                      <EventBusy className="w-8 h-8 mb-2" />
+                    <div className="flex flex-col items-center justify-center h-full text-(--mtrl-sys-color-on-surface-variant) opacity-45">
+                      <MtrlIcon
+                        name="event_busy"
+                        className="text-[32px] mb-2"
+                      />
                       <span className="text-xs font-bold uppercase tracking-wider">
                         Free
                       </span>
@@ -320,13 +300,17 @@ export const TimetableWeek = React.memo(
                               onSelectCourse?.(course.code);
                             }
                           }}
-                          className="w-full text-left p-3.5 rounded-2xl bg-(--bg-main) hover:bg-(--bg-highlight) flex flex-col gap-2 cursor-pointer border-0 transition-colors shadow-none"
+                          className={`w-full text-left p-3 rounded-2xl flex flex-col gap-2 cursor-pointer border-0 transition-colors ${
+                            isLab
+                              ? 'bg-(--mtrl-sys-color-secondary-container) hover:brightness-110 text-(--mtrl-sys-color-on-secondary-container)'
+                              : 'bg-(--mtrl-sys-color-surface-container-highest) hover:bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface)'
+                          }`}
                         >
                           <div className="flex justify-between items-start w-full gap-2">
-                            <span className="font-black font-expanded text-xs lg:text-sm text-(--text-main) truncate flex-1">
+                            <span className="font-bold font-expanded text-xs lg:text-sm truncate flex-1">
                               {getCourseAcronym(course.title)}
                             </span>
-                            <span className="text-[10px] font-mono font-bold text-(--text-muted) shrink-0">
+                            <span className="text-[11px] font-medium text-(--mtrl-sys-color-on-surface-variant) shrink-0">
                               {formatTimeStr(
                                 `${startHour < 10 ? '0' + startHour : startHour}:00`,
                                 use24HourTime,
@@ -334,12 +318,15 @@ export const TimetableWeek = React.memo(
                             </span>
                           </div>
 
-                          <div className="flex justify-between items-center w-full pt-1">
+                          <div className="flex justify-between items-center w-full pt-0.5">
                             <Pill variant={isLab ? 'main' : 'accent'}>
                               {isLab ? 'P' : 'L'}
                             </Pill>
-                            <span className="text-xs font-bold text-(--text-muted) flex items-center gap-1 truncate max-w-[65%]">
-                              <LocationOn className="w-3.5 h-3.5 text-(--accent-base) shrink-0" />
+                            <span className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant) flex items-center gap-1 truncate max-w-[65%]">
+                              <MtrlIcon
+                                name="location_on"
+                                className="text-[14px] text-(--mtrl-sys-color-primary) shrink-0"
+                              />
                               <span className="truncate">{course.venue}</span>
                             </span>
                           </div>

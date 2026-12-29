@@ -18,14 +18,11 @@ export const Card = ({
   className = '',
   onClick,
   clickable = false,
-  borderClass = 'border-(--border-main)',
   label,
   ...rest
 }: CardProps) => {
   const isClickable = clickable || !!onClick;
 
-  // A div adapter keeps cards with nested controls valid HTML while the
-  // selectable-row module still owns role, focus, target size and keys.
   const row = isClickable
     ? selectableRowProps({
         onActivate: () => onClick?.(),
@@ -37,12 +34,9 @@ export const Card = ({
   return (
     <div
       {...(row ? { ...row, role: row.role || 'button' } : {})}
-      className={`
-        border-4 ${borderClass} shadow-none transition-all duration-200
-        ${isClickable ? 'cursor-pointer active:translate-y-0 active:shadow-(--brutal-shadow-active)' : ''}
-        ${row ? row.className : ''}
-        ${className}
-      `}
+      className={`mtrl-card mtrl-card--filled transition-colors duration-200 ${
+        isClickable ? 'mtrl-card--interactive cursor-pointer' : ''
+      } ${row ? row.className : ''} ${className}`}
       {...rest}
     >
       {children}

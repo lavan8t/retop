@@ -1,6 +1,7 @@
 import React from 'react';
 import { SettingTopicList } from './SettingTopicList';
 import { SyncManager } from '../SyncManager';
+import { MtrlButton } from '../mtrl';
 
 interface DataStorageSectionProps {
   handleClearAllCache: () => void;
@@ -13,42 +14,42 @@ export const DataStorageSection: React.FC<DataStorageSectionProps> = ({
 }) => {
   return (
     <SettingTopicList title="Cache & Storage Management">
-      <m3e-list-item>
+      <div>
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-(--text-main)">
+            <span className="text-sm font-semibold text-(--mtrl-sys-color-on-surface)">
               Clear All Portal Cache
             </span>
-            <span className="text-xs text-(--text-muted)">
+            <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
               Removes offline cached data for timetable, marks, attendance, and
               assignments
             </span>
           </div>
-          <button
+          <MtrlButton
+            variant="filled"
+            size="s"
+            text="Clear Cache"
             onClick={handleClearAllCache}
-            className="min-h-12 px-5 rounded-full text-sm font-semibold bg-(--md-sys-color-error) text-(--md-sys-color-on-error) outline-none focus-visible:ring-2 focus-visible:ring-(--md-sys-color-error) transition-colors border-0 cursor-pointer disabled:opacity-50 hover:opacity-90 ml-2"
-          >
-            Clear Cache
-          </button>
+          />
         </div>
-      </m3e-list-item>
+      </div>
 
       {clearStatus && (
-        <m3e-list-item>
-          <span className="text-xs font-semibold text-(--text-muted)">
+        <div>
+          <span className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
             {clearStatus}
           </span>
-        </m3e-list-item>
+        </div>
       )}
 
-      <m3e-list-item className="min-h-0">
+      <div>
         <div className="w-full">
-          <span className="text-xs font-semibold uppercase font-expanded text-(--text-muted) mb-2 block">
+          <span className="text-xs font-semibold uppercase font-expanded text-(--mtrl-sys-color-on-surface-variant) mb-2 block">
             Cached Endpoint Explorer
           </span>
           <SyncManager />
         </div>
-      </m3e-list-item>
+      </div>
     </SettingTopicList>
   );
 };

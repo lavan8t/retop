@@ -50,34 +50,20 @@ const mount = async (currentView: 'timetable' | 'calendar' = 'timetable') => {
 };
 
 const groups = () =>
-  Array.from(host.querySelectorAll('m3e-button-group[variant="connected"]'));
+  Array.from(host.querySelectorAll('.mtrl-button-group--connected'));
 
 const buttonsOf = (group: Element) =>
-  Array.from(group.querySelectorAll('m3e-button')) as HTMLElement[];
+  Array.from(
+    group.querySelectorAll('button.mtrl-button-group__button'),
+  ) as HTMLButtonElement[];
 
-const isSelected = (button: Element) => {
-  const selected = button.getAttribute('selected');
-  return selected !== null && selected !== 'false';
-};
+const isSelected = (button: Element) =>
+  button.getAttribute('aria-pressed') === 'true';
 
 const selectedButtons = (group: Element) => buttonsOf(group).filter(isSelected);
 
 const selectedValue = (group: Element) =>
   buttonsOf(group).find(isSelected)?.getAttribute('value');
-
-/** happy-dom has no M3E upgrade: mimic its self-toggle so re-taps are covered. */
-const simulateM3eClickToggle = () => {
-  for (const group of groups()) {
-    const items = buttonsOf(group);
-    for (const button of items) {
-      button.addEventListener('click', () => {
-        const wasSelected = isSelected(button);
-        items.forEach((item) => item.setAttribute('selected', 'false'));
-        if (!wasSelected) button.setAttribute('selected', 'true');
-      });
-    }
-  }
-};
 
 const click = async (element: Element) => {
   await act(async () => {
@@ -117,7 +103,7 @@ afterEach(async () => {
 });
 
 describe('timetable view switcher', () => {
-  it('uses connected M3E toggle groups for grid/list/week', async () => {
+  it('uses connected Material toggle groups for grid/list/week', async () => {
     await mount('timetable');
     expect(groups()).toHaveLength(1);
 
@@ -129,7 +115,6 @@ describe('timetable view switcher', () => {
       'week',
     ]);
     for (const button of buttons) {
-      expect(button.hasAttribute('toggle')).toBe(true);
       expect(button.getAttribute('aria-label')).toBeTruthy();
     }
     expect(selectedValue(group)).toBe('grid');
@@ -151,7 +136,6 @@ describe('timetable view switcher', () => {
 
   it('re-tapping the selected view leaves one selected button and unchanged state', async () => {
     await mount('timetable');
-    simulateM3eClickToggle();
     const group = groups()[0];
 
     for (const value of ['grid', 'list'] as ViewMode[]) {
@@ -160,7 +144,7 @@ describe('timetable view switcher', () => {
       )!;
       await click(button);
       expect(useAppStore.getState().ttViewMode).toBe(value);
-      await click(button); // M3E would toggle it off; controlled state must win.
+      await click(button);
       expect(useAppStore.getState().ttViewMode).toBe(value);
       expect(selectedButtons(group)).toEqual([button]);
     }
@@ -168,7 +152,7 @@ describe('timetable view switcher', () => {
 });
 
 describe('calendar view switcher', () => {
-  it('uses connected M3E toggle groups for grid/list', async () => {
+  it('uses connected Material toggle groups for grid/list', async () => {
     await mount('calendar');
     expect(groups()).toHaveLength(1);
 
@@ -177,7 +161,6 @@ describe('calendar view switcher', () => {
       buttonsOf(group).map((button) => button.getAttribute('value')),
     ).toEqual(['grid', 'list']);
     for (const button of buttonsOf(group)) {
-      expect(button.hasAttribute('toggle')).toBe(true);
       expect(button.getAttribute('aria-label')).toBeTruthy();
     }
     expect(selectedValue(group)).toBe('grid');
@@ -185,7 +168,6 @@ describe('calendar view switcher', () => {
 
   it('re-tapping the selected view leaves one selected button and unchanged state', async () => {
     await mount('calendar');
-    simulateM3eClickToggle();
     const group = groups()[0];
 
     for (const value of ['grid', 'list'] as const) {
@@ -194,7 +176,7 @@ describe('calendar view switcher', () => {
       )!;
       await click(button);
       expect(useAppStore.getState().calViewMode).toBe(value);
-      await click(button); // M3E would toggle it off; controlled state must win.
+      await click(button);
       expect(useAppStore.getState().calViewMode).toBe(value);
       expect(selectedButtons(group)).toEqual([button]);
     }

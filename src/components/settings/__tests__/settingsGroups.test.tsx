@@ -26,7 +26,7 @@ describe('settings groups', () => {
     root = undefined;
   });
 
-  it('uses segmented M3E lists and keeps time format without date format', async () => {
+  it('uses segmented settings lists and keeps time format without date format', async () => {
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
@@ -40,10 +40,10 @@ describe('settings groups', () => {
       );
     });
 
-    expect(host.querySelectorAll('m3e-list[variant="segmented"]')).toHaveLength(
-      3,
-    );
-    expect(host.querySelectorAll('m3e-list-item').length).toBeGreaterThan(0);
+    expect(host.querySelectorAll('.retop-settings-list')).toHaveLength(3);
+    expect(
+      host.querySelectorAll('.mtrl-button-group').length,
+    ).toBeGreaterThanOrEqual(2);
     expect(host.textContent).not.toContain('Date Format Pattern');
     expect(host.textContent).toContain('Time Format');
     expect('dateFormat' in DEFAULT_SETTINGS).toBe(false);
@@ -66,12 +66,12 @@ describe('settings groups', () => {
       );
     });
 
-    const chips = Array.from(host.querySelectorAll('m3e-filter-chip'));
-    expect(chips).toHaveLength(COLORS.length * 3);
-    expect(chips[0].getAttribute('aria-label')).toBe('Blue');
+    const radios = Array.from(host.querySelectorAll('button[role="radio"]'));
+    expect(radios).toHaveLength(COLORS.length * 3);
+    expect(radios[0].getAttribute('aria-label')).toBe('Blue');
 
     await act(async () => {
-      chips[0].dispatchEvent(
+      radios[0].dispatchEvent(
         new MouseEvent('click', { bubbles: true, composed: true }),
       );
     });

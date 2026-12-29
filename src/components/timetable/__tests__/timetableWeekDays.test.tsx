@@ -16,12 +16,12 @@ let host: HTMLDivElement;
 let root: Root | undefined;
 
 const buttons = () =>
-  Array.from(host.querySelectorAll('m3e-button')) as HTMLElement[];
+  Array.from(
+    host.querySelectorAll('button.mtrl-button-group__button'),
+  ) as HTMLButtonElement[];
 
-const isSelected = (button: Element) => {
-  const selected = button.getAttribute('selected');
-  return selected !== null && selected !== 'false';
-};
+const isSelected = (button: Element) =>
+  button.getAttribute('aria-pressed') === 'true';
 
 const selectedValue = () => buttons().find(isSelected)?.getAttribute('value');
 
@@ -31,18 +31,6 @@ const click = async (element: Element) => {
       new MouseEvent('click', { bubbles: true, composed: true }),
     );
   });
-};
-
-/** happy-dom has no M3E upgrade: mimic its self-toggle so re-taps are covered. */
-const simulateM3eClickToggle = () => {
-  const items = buttons();
-  for (const button of items) {
-    button.addEventListener('click', () => {
-      const wasSelected = isSelected(button);
-      items.forEach((item) => item.setAttribute('selected', 'false'));
-      if (!wasSelected) button.setAttribute('selected', 'true');
-    });
-  }
 };
 
 beforeEach(() => {
@@ -58,12 +46,12 @@ afterEach(async () => {
 });
 
 describe('timetable week day selector', () => {
-  it('uses one connected M3E group and moves selection on click', async () => {
+  it('uses one connected Material button group and moves selection on click', async () => {
     await act(async () => {
       root!.render(<TimetableWeek courses={[]} attendance={[]} />);
     });
 
-    const group = host.querySelector('m3e-button-group[variant="connected"]')!;
+    const group = host.querySelector('.mtrl-button-group--connected');
     expect(group).not.toBeNull();
     expect(buttons().map((button) => button.getAttribute('value'))).toEqual([
       '0',
@@ -72,9 +60,6 @@ describe('timetable week day selector', () => {
       '3',
       '4',
     ]);
-    for (const button of buttons()) {
-      expect(button.hasAttribute('toggle')).toBe(true);
-    }
 
     await click(buttons()[2]);
     expect(selectedValue()).toBe('2');
@@ -101,7 +86,6 @@ describe('timetable week day selector', () => {
     await act(async () => {
       root!.render(<TimetableWeek courses={[]} attendance={[]} />);
     });
-    simulateM3eClickToggle();
     const initial = buttons().find(isSelected)!;
 
     await click(initial);
@@ -111,7 +95,7 @@ describe('timetable week day selector', () => {
 
     const other = buttons().find((button) => button !== initial)!;
     await click(other);
-    await click(other); // M3E would toggle it off; controlled state must win.
+    await click(other);
     expect(buttons().filter(isSelected)).toEqual([other]);
     expect(selectedValue()).toBe(other.getAttribute('value'));
   });

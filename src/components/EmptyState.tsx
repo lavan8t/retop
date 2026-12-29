@@ -1,10 +1,13 @@
 import React, { ElementType } from 'react';
-import { SearchOff } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from './mtrl';
+
+const DefaultEmptyIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <MtrlIcon name="search_off" className={`${className ?? ''} text-[40px]`} />
+);
 
 interface EmptyStateProps {
   msg: React.ReactNode;
   subMsg?: React.ReactNode;
-  /** Pick an icon that matches the empty context (e.g. Event, SearchOff). */
   icon?: ElementType;
   className?: string;
   size?: 'sm' | 'md' | 'lg';
@@ -13,7 +16,7 @@ interface EmptyStateProps {
 export const EmptyState: React.FC<EmptyStateProps> = ({
   msg,
   subMsg,
-  icon: Icon = SearchOff,
+  icon: Icon = DefaultEmptyIcon,
   className = '',
   size = 'lg',
 }) => {
@@ -37,14 +40,16 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center h-full w-full text-(--text-muted) ${containerSizeClass} ${className}`}
+      className={`flex flex-col items-center justify-center h-full w-full text-(--mtrl-sys-color-on-surface-variant) ${containerSizeClass} ${className}`}
     >
-      <Icon
+      <div
         aria-hidden="true"
-        className={`${iconSizeClass} text-(--accent-base) shrink-0`}
-      />
+        className={`${iconSizeClass} flex items-center justify-center text-(--mtrl-sys-color-primary) shrink-0`}
+      >
+        <Icon className="w-full h-full flex items-center justify-center" />
+      </div>
       <span
-        className={`${textSizeClass} text-center font-medium font-expanded`}
+        className={`${textSizeClass} text-center font-medium font-expanded text-(--mtrl-sys-color-on-surface)`}
       >
         {msg}
       </span>

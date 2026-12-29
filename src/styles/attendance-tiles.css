@@ -1,6 +1,6 @@
 /* Exact Android AttendanceTileCell container/content roles
    (ClassHistoryTilesView.kt:291-328). App-owned colours, so they live here
-   instead of the Material Web foundation tokens (m3e-tokens.css). */
+   instead of the Material foundation tokens. */
 
 :root,
 [data-theme='dark'],
@@ -20,9 +20,12 @@
 
 /* Declared on #retop-root so the M3 dynamic accent roles are already resolved. */
 #retop-root {
-  --att-other-tile: var(--md-sys-color-tertiary-container, var(--bg-highlight));
+  --att-other-tile: var(
+    --mtrl-sys-color-tertiary-container,
+    var(--bg-highlight)
+  );
   --att-on-other-tile: var(
-    --md-sys-color-on-tertiary-container,
+    --mtrl-sys-color-on-tertiary-container,
     var(--text-main)
   );
   --att-upcoming-tile: var(--bg-highlight);

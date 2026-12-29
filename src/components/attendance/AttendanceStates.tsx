@@ -1,35 +1,31 @@
-import { M3eButton, M3eCard } from './m3eTags';
-import {
-  Error,
-  School,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlButton, MtrlIcon } from '../mtrl';
 
 export const AttendanceLoading = () => (
   <div
-    className="h-full w-full bg-(--bg-main) flex overflow-hidden"
+    className="h-full w-full bg-(--mtrl-sys-color-surface) flex overflow-hidden"
     aria-busy="true"
   >
     <div className="hidden lg:flex flex-1 h-full">
       <div className="w-2/5 shrink-0 flex flex-col gap-2 px-6 pt-4">
-        <div className="h-10 w-2/3 rounded-2xl bg-(--bg-highlight) animate-pulse" />
+        <div className="h-10 w-2/3 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse" />
         {[0, 1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="h-20 rounded-2xl bg-(--bg-highlight) animate-pulse"
+            className="h-20 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse"
           />
         ))}
       </div>
-      <div className="flex-1 flex flex-col gap-4 px-8 pt-4 border-l border-(--border-dim)">
-        <div className="h-8 w-1/2 rounded-xl bg-(--bg-highlight) animate-pulse" />
-        <div className="h-48 w-full rounded-3xl bg-(--bg-highlight) animate-pulse" />
-        <div className="h-24 w-full rounded-3xl bg-(--bg-highlight) animate-pulse" />
+      <div className="flex-1 flex flex-col gap-4 px-8 pt-4 border-l border-(--mtrl-sys-color-outline-variant)/40">
+        <div className="h-8 w-1/2 rounded-xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse" />
+        <div className="h-48 w-full rounded-3xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse" />
+        <div className="h-24 w-full rounded-3xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse" />
       </div>
     </div>
     <div className="lg:hidden flex-1 flex flex-col gap-2 px-4 pt-4">
       {[0, 1, 2, 3, 4].map((i) => (
         <div
           key={i}
-          className="h-20 rounded-2xl bg-(--bg-highlight) animate-pulse"
+          className="h-20 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse"
         />
       ))}
     </div>
@@ -37,36 +33,34 @@ export const AttendanceLoading = () => (
 );
 
 export const AttendanceEmpty = () => (
-  <div className="h-full w-full flex items-center justify-center p-6 bg-(--bg-main)">
-    <M3eCard variant="filled" className="max-w-sm w-full">
+  <div className="h-full w-full flex items-center justify-center p-6 bg-(--mtrl-sys-color-surface)">
+    <div className="mtrl-card mtrl-card--filled max-w-sm w-full rounded-3xl">
       <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
-        <School
-          aria-hidden="true"
-          className="w-12 h-12 text-(--text-muted) opacity-50"
+        <MtrlIcon
+          name="school"
+          className="text-[48px] text-(--mtrl-sys-color-on-surface-variant) opacity-50"
         />
-        <p className="text-base font-bold text-(--text-main)">
+        <p className="text-base font-bold text-(--mtrl-sys-color-on-surface)">
           No attendance data
         </p>
-        <p className="text-sm text-(--text-muted)">
+        <p className="text-sm text-(--mtrl-sys-color-on-surface-variant)">
           Attendance is not available for the selected semester.
         </p>
       </div>
-    </M3eCard>
+    </div>
   </div>
 );
 
 export const AttendanceError = ({ onRetry }: { onRetry: () => void }) => (
   <div
     role="alert"
-    className="h-full w-full flex items-center justify-center p-6 bg-(--bg-main)"
+    className="h-full w-full flex items-center justify-center p-6 bg-(--mtrl-sys-color-surface)"
   >
-    <div className="flex flex-col items-center gap-3 rounded-2xl bg-(--att-danger-container) text-(--att-danger) px-6 py-6 text-center max-w-sm">
-      <Error aria-hidden="true" />
+    <div className="flex flex-col items-center gap-3 rounded-3xl bg-(--att-danger-container) text-(--att-danger) px-6 py-6 text-center max-w-sm">
+      <MtrlIcon name="error" className="text-[32px]" />
       <p className="font-bold">Couldn’t load attendance</p>
       <p className="text-sm">Check your connection and try again.</p>
-      <M3eButton variant="tonal" onClick={onRetry}>
-        Retry
-      </M3eButton>
+      <MtrlButton variant="tonal" text="Retry" onClick={onRetry} />
     </div>
   </div>
 );

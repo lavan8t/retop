@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Apps } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon, MtrlIconButton } from '../mtrl';
 import {
   parseOfficialResources,
   OfficialResourceItem,
@@ -299,25 +299,21 @@ export const OfficialResourcesMenu: React.FC<OfficialResourcesMenuProps> = ({
       className="relative flex items-center pointer-events-auto"
     >
       {/* Apps Launcher Button */}
-      <button
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-label="Campus Applications"
+      <MtrlIconButton
+        icon="apps"
+        variant={isOpen ? 'tonal' : 'standard'}
+        size="s"
+        ariaLabel="Campus Applications"
         title="Campus Applications"
-        className={`w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-          isOpen
-            ? 'bg-(--bg-card) text-(--accent-base) shadow-inner border border-(--border-main)'
-            : 'hover:bg-(--bg-card) text-(--text-muted) hover:text-(--text-main)'
-        }`}
-      >
-        <Apps className="w-5 h-5 md:w-6 md:h-6" />
-      </button>
+        onClick={() => setIsOpen((prev) => !prev)}
+      />
 
       {/* Material 3 Compact Popover: 3 Columns Grid */}
       {isOpen && (
         <div
           onMouseDown={(e) => e.stopPropagation()}
           style={{ transformOrigin: 'right top' }}
-          className="absolute right-0 top-full mt-2 w-72 md:w-80 max-h-[50vh] overflow-y-auto search-scrollbar bg-(--bg-surface) border-2 border-(--border-main) rounded-3xl popup-shadow p-2.5 md:p-3 z-9999 animate-popup-open"
+          className="mtrl-card mtrl-card--elevated absolute right-0 top-full mt-2 w-72 md:w-80 max-h-[50vh] overflow-y-auto search-scrollbar bg-(--mtrl-sys-color-surface-container) border border-(--mtrl-sys-color-outline-variant)/60 rounded-3xl shadow-2xl p-2.5 md:p-3 z-9999 animate-popup-open"
         >
           {/* 3-Column Apps Grid */}
           <div className="grid grid-cols-3 gap-2 md:gap-2.5">

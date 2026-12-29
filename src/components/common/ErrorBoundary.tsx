@@ -1,8 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import {
-  Warning,
-  Refresh,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { clearAllStorage } from '../../utils/storageAdapter';
 import { isLoginTakeover, teardownRetop } from '../../utils/teardown';
@@ -146,7 +143,7 @@ export class ErrorBoundary extends Component<
           <div className="w-full max-w-lg bg-(--bg-surface) border-2 border-(--border-main) rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col gap-5 text-left animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
-                <Warning className="w-6 h-6" />
+                <MtrlIcon name="warning" className="text-[24px]" />
               </div>
               <div className="flex flex-col min-w-0 text-left">
                 <span className="text-xs font-bold text-(--text-muted) uppercase tracking-wider">
@@ -187,7 +184,7 @@ export class ErrorBoundary extends Component<
                 onClick={this.handleHardReload}
                 className="px-5 py-2.5 rounded-full bg-(--accent-base) text-(--text-inverse) text-xs font-bold shadow-md hover:opacity-90 active:scale-95 transition-all cursor-pointer border-none outline-none inline-flex items-center gap-1.5"
               >
-                <Refresh className="w-4 h-4" />
+                <MtrlIcon name="refresh" className="text-[16px]" />
                 Reload
               </button>
             </div>
@@ -215,7 +212,7 @@ export class ErrorBoundary extends Component<
     return (
       <div className="w-full bg-(--bg-surface) border-2 border-(--border-main) rounded-3xl p-6 md:p-8 flex flex-col items-center justify-center text-center gap-4 my-4 shadow-none">
         <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
-          <Warning className="w-6 h-6" />
+          <MtrlIcon name="warning" className="text-[24px]" />
         </div>
         <div className="flex flex-col gap-1 max-w-md">
           <h3 className="text-base font-bold font-expanded text-(--text-main)">
@@ -231,7 +228,7 @@ export class ErrorBoundary extends Component<
             onClick={this.handleReset}
             className="px-5 py-2 rounded-full bg-(--bg-highlight) text-(--text-main) hover:bg-(--accent-base) hover:text-(--text-inverse) text-xs font-bold transition-all duration-75 cursor-pointer shadow-none active:scale-95 border-none outline-none inline-flex items-center gap-1.5"
           >
-            <Refresh className="w-3.5 h-3.5" />
+            <MtrlIcon name="refresh" className="text-[14px]" />
             Retry View
           </button>
         </div>

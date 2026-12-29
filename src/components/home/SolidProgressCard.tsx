@@ -1,4 +1,4 @@
-import { TrendingUp } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 import { Card } from '../ui/Card';
 
 export const SolidProgressCard = ({ progress }: { progress: number }) => (
@@ -7,7 +7,10 @@ export const SolidProgressCard = ({ progress }: { progress: number }) => (
     className="bg-card-cyan rounded-3xl p-5 relative overflow-hidden group flex flex-col h-full min-h-35 lg:min-h-0 select-none"
   >
     <div className="absolute -right-4 -bottom-4 opacity-[0.15] group-hover:opacity-30 transition-all duration-normal group-hover:rotate-12 group-hover:scale-110 pointer-events-none">
-      <TrendingUp className="w-28 h-28 text-(--text-main)" />
+      <MtrlIcon
+        name="trending_up"
+        className="text-[112px] text-(--mtrl-sys-color-on-surface)"
+      />
     </div>
 
     <div className="relative z-10 w-full h-full flex flex-col justify-center gap-2">

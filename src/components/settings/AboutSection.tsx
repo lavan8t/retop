@@ -1,5 +1,5 @@
 import React from 'react';
-import { Language } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 
 declare const __BUILD_NUMBER__: string;
 
@@ -54,7 +54,7 @@ export const AboutSection: React.FC = () => {
           rel="noopener noreferrer"
           className="min-h-12 px-6 py-3 rounded-full text-sm font-semibold bg-(--accent-base) text-(--text-inverse) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) transition-colors border-0 hover:opacity-90 inline-flex items-center gap-2.5"
         >
-          <Language className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <MtrlIcon name="language" className="text-[20px] shrink-0" />
           <span>getretop.web.app</span>
         </a>
         <a

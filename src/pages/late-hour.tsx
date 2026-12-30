@@ -1,12 +1,5 @@
-import { Schedule } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import {
-  Add,
-  History,
-  CheckCircle,
-  HourglassEmpty,
-  Warning,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlButton, MtrlButtonGroup, MtrlIcon } from '../components/mtrl';
 import { VTOPNetwork } from '../utils/network';
 import { EmptyState } from '../components/EmptyState';
 import {
@@ -25,6 +18,7 @@ import { formatTimeStr, parseVtopDate } from '../utils/formatting';
 import { useNavigationGuard } from '../utils/navigationGuard';
 import { isOfflineEnv } from '../utils/offlineEnv';
 import { refreshEventFor } from '../utils/routes';
+import { useAppStore } from '../store/appStore';
 
 interface LateHourPageProps {
   network: VTOPNetwork;
@@ -70,40 +64,66 @@ const EVENT_TYPE_OPTS: SearchableOption[] = [
   { value: 'LHE4', label: 'Workshop and Conferences' },
 ];
 
-type Tab = 'request' | 'status' | 'history';
+type Tab = 'requests' | 'apply';
 
 export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
   const isOffline = useMemo(isOfflineEnv, []);
+  const draft = useAppStore((s) => s.lateHourDraft);
+  const setDraft = useAppStore((s) => s.setLateHourDraft);
+  const clearDraft = useAppStore((s) => s.clearLateHourDraft);
 
-  const [activeTab, setActiveTab] = useState<Tab>(() =>
-    isOffline ? 'status' : 'request',
-  );
+  const activeTab = isOffline ? 'requests' : draft.activeTab;
+  const setActiveTab = (tab: Tab) => setDraft({ activeTab: tab });
 
-  // Form values
-  const [school, setSchool] = useState('');
-  const [faculty, setFaculty] = useState('');
-  const [venueType, setVenueType] = useState('');
-  const [block, setBlock] = useState('');
-  const [venue, setVenue] = useState('');
-  const [eventType, setEventType] = useState('');
-  const [details, setDetails] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
-  const [fromTime, setFromTime] = useState('');
-  const [toTime, setToTime] = useState('');
+  // Form values persisted across tab switches and page navigation
+  const {
+    school,
+    faculty,
+    venueType,
+    block,
+    venue,
+    eventType,
+    details,
+    fromDate,
+    toDate,
+    fromTime,
+    toTime,
+    facultyOpts,
+    blockOpts,
+    venueOpts,
+  } = draft;
+  const fromTimeOpts =
+    draft.fromTimeOpts.length > 0 ? draft.fromTimeOpts : DEFAULT_TIME_OPTS;
+  const toTimeOpts =
+    draft.toTimeOpts.length > 0 ? draft.toTimeOpts : DEFAULT_TIME_OPTS;
+
+  const setSchool = (v: string) => setDraft({ school: v });
+  const setFaculty = (v: string) => setDraft({ faculty: v });
+  const setVenueType = (v: string) => setDraft({ venueType: v });
+  const setBlock = (v: string) => setDraft({ block: v });
+  const setVenue = (v: string) => setDraft({ venue: v });
+  const setEventType = (v: string) => setDraft({ eventType: v });
+  const setDetails = (v: string) => setDraft({ details: v });
+  const setFromDate = (v: string) => setDraft({ fromDate: v });
+  const setToDate = (v: string) => setDraft({ toDate: v });
+  const setFromTime = (v: string) => setDraft({ fromTime: v });
+  const setToTime = (v: string) => setDraft({ toTime: v });
 
   // Touch tracking for validation
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  // Cascading options
+  // School options fetched on mount; cascading options persist in store
   const [schoolOpts, setSchoolOpts] = useState<SearchableOption[]>([]);
-  const [facultyOpts, setFacultyOpts] = useState<SearchableOption[]>([]);
-  const [blockOpts, setBlockOpts] = useState<SearchableOption[]>([]);
-  const [venueOpts, setVenueOpts] = useState<SearchableOption[]>([]);
-  const [fromTimeOpts, setFromTimeOpts] =
-    useState<SearchableOption[]>(DEFAULT_TIME_OPTS);
-  const [toTimeOpts, setToTimeOpts] =
-    useState<SearchableOption[]>(DEFAULT_TIME_OPTS);
+  const setFacultyOpts = (opts: SearchableOption[]) =>
+    setDraft({ facultyOpts: opts });
+  const setBlockOpts = (opts: SearchableOption[]) =>
+    setDraft({ blockOpts: opts });
+  const setVenueOpts = (opts: SearchableOption[]) =>
+    setDraft({ venueOpts: opts });
+  const setFromTimeOpts = (opts: SearchableOption[]) =>
+    setDraft({ fromTimeOpts: opts });
+  const setToTimeOpts = (opts: SearchableOption[]) =>
+    setDraft({ toTimeOpts: opts });
 
   // Loading states
   const [loadingSchool, setLoadingSchool] = useState(false);
@@ -179,21 +199,46 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
 
   // Protect against accidental loss of in-progress late hour permit draft
   const hasDraftForm = Boolean(
-    activeTab === 'request' &&
-    (details.trim().length > 0 || faculty || fromDate || submitting),
+    !isOffline &&
+    (submitting ||
+      school ||
+      faculty ||
+      venueType ||
+      block ||
+      venue ||
+      eventType ||
+      details.trim().length > 0 ||
+      fromDate ||
+      toDate ||
+      fromTime ||
+      toTime),
   );
 
   useNavigationGuard(
     hasDraftForm,
     {
-      title: 'Discard Late Hour Application?',
+      title: 'Unsaved Late Hour Request',
       message:
-        'You have an in-progress late hour permit application. Navigating away will discard your draft. Are you sure you want to leave?',
-      confirmText: 'Discard & Exit',
+        'Are you sure you want to discard these changes? Your draft stays saved until you submit or clear it.',
+      confirmText: 'Leave',
       cancelText: 'Stay',
     },
     'late-hour-draft',
   );
+
+  const handleClearDraft = async () => {
+    const confirmed = await showAlertDialog({
+      title: 'Discard Late Hour Draft?',
+      message: 'Are you sure you want to discard these filled fields?',
+      confirmText: 'Discard',
+      cancelText: 'Keep',
+    });
+    if (!confirmed) return;
+    clearDraft();
+    setDraft({ activeTab: 'apply' });
+    setTouched({});
+    setSubmitMsg(null);
+  };
 
   // Step 1 & 2 Init: load school options
   useEffect(() => {
@@ -403,7 +448,7 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
 
   // Redo / Modify existing request from history or status
   const handleRedo = useCallback(async (entry: LateHourStatusEntry) => {
-    setActiveTab('request');
+    setActiveTab('apply');
     setSubmitMsg(null);
 
     if (entry.details) setDetails(entry.details);
@@ -498,9 +543,8 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
       setSubmitMsg(result);
 
       if (result.ok) {
-        setDetails('');
+        clearDraft();
         setTouched({});
-        setActiveTab('status');
         loadStatus(true);
       }
     } catch (e: any) {
@@ -542,44 +586,45 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
   );
 
   useEffect(() => {
-    if (activeTab === 'status') loadStatus();
-    if (activeTab === 'history') loadHistory();
-  }, [activeTab, loadStatus, loadHistory]);
+    loadStatus();
+    loadHistory();
+  }, [loadStatus, loadHistory]);
 
   // Listen to TopBar sync refresh event
   useEffect(() => {
     const onRefresh = () => {
-      if (activeTab === 'status') loadStatus(true);
-      if (activeTab === 'history') loadHistory(true);
+      loadStatus(true);
+      loadHistory(true);
     };
     const event = refreshEventFor('lateHour');
     window.addEventListener(event, onRefresh);
     return () => window.removeEventListener(event, onRefresh);
-  }, [activeTab, loadStatus, loadHistory]);
+  }, [loadStatus, loadHistory]);
 
-  const tabs: { id: Tab; label: string; icon: React.ElementType }[] =
-    useMemo(() => {
-      if (isOffline) {
-        return [
-          { id: 'status', label: 'My Requests', icon: HourglassEmpty },
-          { id: 'history', label: 'History', icon: History },
-        ];
-      }
-      return [
-        { id: 'request', label: 'New Request', icon: Add },
-        { id: 'status', label: 'My Requests', icon: HourglassEmpty },
-        { id: 'history', label: 'History', icon: History },
-      ];
-    }, [isOffline]);
+  const historyGroups = useMemo(() => {
+    const statusIds = new Set(statusEntries.map((s) => s.id).filter(Boolean));
+    const filtered = historyEntries.filter(
+      (h) => !h.id || !statusIds.has(h.id),
+    );
+    const byYear = new Map<string, LateHourStatusEntry[]>();
+    for (const item of filtered) {
+      const y =
+        (item.fromDate || item.toDate || '').match(/\b(20\d{2})\b/)?.[1] ||
+        'Previous Requests';
+      const list = byYear.get(y) || [];
+      list.push(item);
+      byYear.set(y, list);
+    }
+    return Array.from(byYear.entries()).sort(([a], [b]) => b.localeCompare(a));
+  }, [statusEntries, historyEntries]);
 
   const renderContent = () => {
     return (
-      <div className="flex flex-col gap-5 max-w-4xl w-full">
+      <div className="flex flex-col gap-4 w-full">
         {/* TAB 1: NEW REQUEST (Online only) */}
-        {!isOffline && activeTab === 'request' && (
-          <div className="flex flex-col gap-4 w-full">
-            {/* Form hint — the top bar already names the page */}
-            <p className="text-xs text-(--text-muted)">
+        {!isOffline && activeTab === 'apply' && (
+          <div className="bg-(--mtrl-sys-color-surface-container) rounded-3xl p-5 md:p-6 flex flex-col gap-4 w-full">
+            <p className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
               Fill in your faculty guide, venue, and designated working hours
             </p>
 
@@ -660,8 +705,8 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
                   />
                 </>
               ) : (
-                <div className="flex flex-col justify-center px-4 py-2 rounded-2xl bg-(--bg-surface) border border-(--border-dim)/50 text-xs text-(--text-muted)">
-                  <span className="font-semibold text-(--text-main) mb-0.5">
+                <div className="flex flex-col justify-center px-4 py-2 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-xs text-(--mtrl-sys-color-on-surface-variant)">
+                  <span className="font-semibold text-(--mtrl-sys-color-on-surface) mb-0.5">
                     Fixed Facility Venue
                   </span>
                   Location is pre-assigned for this category.
@@ -684,10 +729,10 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="lh-details"
-                  className="text-xs font-semibold text-(--text-muted) flex items-center gap-1"
+                  className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant) flex items-center gap-1"
                 >
                   Brief Work Summary
-                  <span className="text-xs font-medium text-(--text-muted)">
+                  <span className="text-xs font-medium text-(--mtrl-sys-color-on-surface-variant)">
                     (Required)
                   </span>
                 </label>
@@ -706,18 +751,18 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
                     touch('details');
                   }}
                   onBlur={() => touch('details')}
-                  placeholder="e.g. Project prototype testing & validation"
-                  className={`w-full min-h-12 px-4 rounded-2xl bg-(--bg-surface) border text-sm font-medium text-(--text-main) placeholder:text-(--text-muted)/50 outline-none focus-visible:ring-2 transition-all ${
+                  placeholder="e.g. Project prototype testing"
+                  className={`w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border text-sm font-medium text-(--mtrl-sys-color-on-surface) placeholder:text-(--mtrl-sys-color-on-surface-variant)/60 outline-none focus-visible:ring-2 transition-all ${
                     touched.details && errors.details
-                      ? 'border-(--md-sys-color-error) focus-visible:ring-(--md-sys-color-error)'
-                      : 'border-(--border-dim)/50 focus-visible:border-(--accent-base) focus-visible:ring-(--accent-base)'
+                      ? 'border-(--mtrl-sys-color-error) focus-visible:ring-(--mtrl-sys-color-error)'
+                      : 'border-(--mtrl-sys-color-outline-variant) focus-visible:border-(--mtrl-sys-color-primary) focus-visible:ring-(--mtrl-sys-color-primary)/30'
                   }`}
                 />
                 {touched.details && errors.details && (
                   <span
                     id="lh-details-error"
                     role="alert"
-                    className="text-xs font-medium text-(--md-sys-color-error)"
+                    className="text-xs font-medium text-(--mtrl-sys-color-error)"
                   >
                     {errors.details}
                   </span>
@@ -732,10 +777,10 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="lh-from-date"
-                    className="text-xs font-semibold text-(--text-muted) flex items-center gap-1"
+                    className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant) flex items-center gap-1"
                   >
                     From Date
-                    <span className="text-xs font-medium text-(--text-muted)">
+                    <span className="text-xs font-medium text-(--mtrl-sys-color-on-surface-variant)">
                       (Required)
                     </span>
                   </label>
@@ -758,17 +803,17 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
                       }
                     }}
                     onBlur={() => touch('fromDate')}
-                    className={`w-full min-h-12 px-4 rounded-2xl bg-(--bg-surface) border text-sm font-medium text-(--text-main) outline-none focus-visible:ring-2 transition-all ${
+                    className={`w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border text-sm font-medium text-(--mtrl-sys-color-on-surface) outline-none focus-visible:ring-2 transition-all ${
                       touched.fromDate && errors.fromDate
-                        ? 'border-(--md-sys-color-error) focus-visible:ring-(--md-sys-color-error)'
-                        : 'border-(--border-dim)/50 focus-visible:border-(--accent-base) focus-visible:ring-(--accent-base)'
+                        ? 'border-(--mtrl-sys-color-error) focus-visible:ring-(--mtrl-sys-color-error)'
+                        : 'border-(--mtrl-sys-color-outline-variant) focus-visible:border-(--mtrl-sys-color-primary) focus-visible:ring-(--mtrl-sys-color-primary)/30'
                     }`}
                   />
                   {touched.fromDate && errors.fromDate && (
                     <span
                       id="lh-from-date-error"
                       role="alert"
-                      className="text-xs font-medium text-(--md-sys-color-error)"
+                      className="text-xs font-medium text-(--mtrl-sys-color-error)"
                     >
                       {errors.fromDate}
                     </span>
@@ -792,10 +837,10 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="lh-to-date"
-                    className="text-xs font-semibold text-(--text-muted) flex items-center gap-1"
+                    className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant) flex items-center gap-1"
                   >
                     To Date
-                    <span className="text-xs font-medium text-(--text-muted)">
+                    <span className="text-xs font-medium text-(--mtrl-sys-color-on-surface-variant)">
                       (Required)
                     </span>
                   </label>
@@ -815,17 +860,17 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
                       touch('toDate');
                     }}
                     onBlur={() => touch('toDate')}
-                    className={`w-full min-h-12 px-4 rounded-2xl bg-(--bg-surface) border text-sm font-medium text-(--text-main) outline-none focus-visible:ring-2 transition-all ${
+                    className={`w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border text-sm font-medium text-(--mtrl-sys-color-on-surface) outline-none focus-visible:ring-2 transition-all ${
                       touched.toDate && errors.toDate
-                        ? 'border-(--md-sys-color-error) focus-visible:ring-(--md-sys-color-error)'
-                        : 'border-(--border-dim)/50 focus-visible:border-(--accent-base) focus-visible:ring-(--accent-base)'
+                        ? 'border-(--mtrl-sys-color-error) focus-visible:ring-(--mtrl-sys-color-error)'
+                        : 'border-(--mtrl-sys-color-outline-variant) focus-visible:border-(--mtrl-sys-color-primary) focus-visible:ring-(--mtrl-sys-color-primary)/30'
                     }`}
                   />
                   {touched.toDate && errors.toDate && (
                     <span
                       id="lh-to-date-error"
                       role="alert"
-                      className="text-xs font-medium text-(--md-sys-color-error)"
+                      className="text-xs font-medium text-(--mtrl-sys-color-error)"
                     >
                       {errors.toDate}
                     </span>
@@ -853,95 +898,103 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
                 role={submitMsg.ok ? 'status' : 'alert'}
                 className={`p-3.5 rounded-2xl font-semibold text-xs flex items-center gap-2.5 ${
                   submitMsg.ok
-                    ? 'bg-(--md-sys-color-success-container) text-(--md-sys-color-on-success-container) border border-(--md-sys-color-success)/30'
-                    : 'bg-(--md-sys-color-error-container) text-(--md-sys-color-on-error-container) border border-(--md-sys-color-error)/30'
+                    ? 'bg-(--att-safe-container) text-(--att-safe) border border-(--att-safe)/30'
+                    : 'bg-(--mtrl-sys-color-error-container) text-(--mtrl-sys-color-on-error-container) border border-(--mtrl-sys-color-error)/30'
                 }`}
               >
-                {submitMsg.ok ? (
-                  <CheckCircle className="w-4.5 h-4.5 shrink-0" />
-                ) : (
-                  <Warning className="w-4.5 h-4.5 shrink-0" />
-                )}
+                <MtrlIcon
+                  name={submitMsg.ok ? 'check_circle' : 'warning'}
+                  className="text-[18px] shrink-0"
+                />
                 <span>{submitMsg.text}</span>
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={submitting || !canSubmit}
-              className={`w-full h-12 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-2 border-0 shadow-md ${
-                canSubmit
-                  ? 'bg-(--accent-base) text-(--text-inverse) hover:opacity-90 active:scale-[0.99] cursor-pointer'
-                  : 'bg-(--bg-surface) text-(--text-muted) border border-(--border-dim)/50 opacity-60 cursor-not-allowed'
-              }`}
-            >
-              {submitting ? (
-                <>
-                  Submitting to{' '}
-                  <span className="font-vtop font-bold ml-1">VTOP</span>...
-                </>
-              ) : (
-                'Submit Late Hour Request'
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* TAB 2: MY REQUESTS (STATUS) */}
-        {activeTab === 'status' && (
-          <div className="flex flex-col gap-3">
-            {statusLoading ? (
-              <div className="flex flex-col gap-3">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-28 bg-(--bg-surface) rounded-3xl animate-pulse border border-(--border-dim)/40"
-                  />
-                ))}
-              </div>
-            ) : statusEntries.length > 0 ? (
-              statusEntries.map((e, idx) => (
-                <EntryCard
-                  key={idx}
-                  entry={e}
-                  onCancel={handleCancel}
-                  onRedo={handleRedo}
-                  cancelling={cancelling === e.id}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              {hasDraftForm && !submitting && (
+                <MtrlButton
+                  variant="text"
+                  size="m"
+                  text="Clear"
+                  onClick={handleClearDraft}
                 />
-              ))
-            ) : (
-              <EmptyState
-                icon={Schedule}
-                msg="No active requests"
-                subMsg="You do not have any pending or active late hour requests."
+              )}
+              <MtrlButton
+                variant="filled"
+                size="m"
+                disabled={submitting || !canSubmit}
+                text={submitting ? 'Submitting...' : 'Submit Late Hour Request'}
+                onClick={handleSubmit}
               />
-            )}
+            </div>
           </div>
         )}
 
-        {/* TAB 3: HISTORY */}
-        {activeTab === 'history' && (
-          <div className="flex flex-col gap-3">
-            {historyLoading ? (
-              <div className="flex flex-col gap-3">
+        {/* UNIFIED REQUESTS FEED (Active + Year-grouped history) */}
+        {activeTab === 'requests' && (
+          <div className="flex flex-col gap-5">
+            {statusLoading &&
+            historyLoading &&
+            statusEntries.length === 0 &&
+            historyEntries.length === 0 ? (
+              <div className="flex flex-col gap-[2px]">
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-28 bg-(--bg-surface) rounded-3xl animate-pulse border border-(--border-dim)/40"
+                    className="h-16 bg-(--mtrl-sys-color-surface-container) first:rounded-t-[18px] last:rounded-b-[18px] rounded-[4px] animate-pulse"
                   />
                 ))}
               </div>
-            ) : historyEntries.length > 0 ? (
-              historyEntries.map((e, idx) => (
-                <EntryCard key={idx} entry={e} onRedo={handleRedo} />
-              ))
-            ) : (
+            ) : statusEntries.length === 0 && historyGroups.length === 0 ? (
               <EmptyState
-                icon={History}
-                msg="No permission history"
-                subMsg="Previous late hour requests will show up here."
+                icon={() => (
+                  <MtrlIcon name="schedule" className="text-[40px]" />
+                )}
+                msg="No late hour requests"
+                subMsg="Active permissions and past late hour history appear here."
               />
+            ) : (
+              <>
+                {statusEntries.length > 0 && (
+                  <section className="flex flex-col gap-2">
+                    <h2 className="text-[15px] font-bold text-(--mtrl-sys-color-primary) px-1">
+                      Active requests
+                    </h2>
+                    <div className="flex flex-col gap-[2px]">
+                      {statusEntries.map((e, idx) => (
+                        <EntryCard
+                          key={e.id || idx}
+                          entry={e}
+                          index={idx}
+                          total={statusEntries.length}
+                          onCancel={handleCancel}
+                          onRedo={handleRedo}
+                          cancelling={cancelling === e.id}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {historyGroups.map(([year, entries]) => (
+                  <section key={year} className="flex flex-col gap-2">
+                    <h2 className="text-base font-bold text-(--mtrl-sys-color-on-surface) px-1">
+                      {year}
+                    </h2>
+                    <div className="flex flex-col gap-[2px]">
+                      {entries.map((e, idx) => (
+                        <EntryCard
+                          key={`${year}-${e.id || idx}`}
+                          entry={e}
+                          index={idx}
+                          total={entries.length}
+                          onRedo={handleRedo}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </>
             )}
           </div>
         )}
@@ -950,68 +1003,34 @@ export const LateHourPage: React.FC<LateHourPageProps> = ({ network }) => {
   };
 
   return (
-    <div className="h-full w-full flex flex-col bg-(--bg-main) text-(--text-main) py-0 px-2 md:px-6 lg:px-8 max-w-425 mx-auto overflow-hidden">
-      {/* DESKTOP 2-COLUMN VIEW (md:flex) */}
-      <div className="hidden md:flex w-full flex-1 flex-row gap-6 md:gap-8 min-h-0 overflow-hidden h-full">
-        {/* Left Column: Fixed Tabs Sidebar */}
-        <div className="w-52 lg:w-56 shrink-0 flex flex-col gap-1 h-fit pb-6">
-          <div className="flex flex-col p-1.5 bg-(--bg-surface) rounded-3xl border border-(--border-dim)/50 shadow-sm w-full gap-1">
-            {tabs.map((t) => {
-              const Icon = t.icon;
-              const isActive = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`w-full py-3 px-4 rounded-2xl text-xs font-bold transition-all flex items-center justify-start gap-2.5 cursor-pointer border-0 select-none ${
-                    isActive
-                      ? 'bg-(--accent-base) text-(--text-inverse) shadow-xs'
-                      : 'text-(--text-muted) hover:text-(--text-main) hover:bg-(--bg-highlight)/60'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.label}</span>
-                </button>
-              );
-            })}
+    <div className="h-full w-full overflow-y-auto custom-scrollbar bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface)">
+      <div className="w-full max-w-2xl mx-auto px-4 md:px-6 lg:pr-14 pb-28 pt-3 flex flex-col gap-4">
+        {!isOffline && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <MtrlButtonGroup
+              ariaLabel="Late hour tabs"
+              size="s"
+              variant="tonal"
+              options={[
+                {
+                  value: 'requests' as Tab,
+                  label: 'Requests',
+                  text: 'Requests',
+                  icon: 'schedule',
+                },
+                {
+                  value: 'apply' as Tab,
+                  label: 'Apply',
+                  text: 'Apply',
+                  icon: 'add',
+                },
+              ]}
+              value={activeTab}
+              onChange={setActiveTab}
+            />
           </div>
-        </div>
+        )}
 
-        {/* Right Column: Scrolling Main View (constrained width) */}
-        <div className="flex-1 max-w-2xl xl:max-w-3xl min-w-0 h-full overflow-y-auto custom-scrollbar pb-24 pr-1">
-          {renderContent()}
-        </div>
-      </div>
-
-      {/* MOBILE VIEW (md:hidden) */}
-      <div className="flex md:hidden flex-col w-full h-full overflow-y-auto custom-scrollbar pb-24">
-        {/* Sticky Mobile Tabs Bar */}
-        <div className="sticky top-0 z-30 bg-(--bg-main)/85 backdrop-blur-md py-2.5 mb-4 flex items-center justify-start shrink-0 -mx-4 px-4">
-          <div className="inline-flex items-center p-1 bg-(--bg-surface) rounded-full border border-(--border-dim)/50 shadow-sm">
-            {tabs.map((t) => {
-              const Icon = t.icon;
-              const isActive = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`py-2 px-4 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer border-0 select-none ${
-                    isActive
-                      ? 'bg-(--accent-base) text-(--text-inverse) shadow-xs'
-                      : 'text-(--text-muted) hover:text-(--text-main) hover:bg-(--bg-highlight)/60'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Mobile Main Content */}
         {renderContent()}
       </div>
     </div>

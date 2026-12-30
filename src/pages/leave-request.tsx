@@ -1,19 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Add,
-  Autorenew,
-  Cancel,
-  EventBusy,
-  History,
-  HourglassEmpty,
-  Luggage,
-  Person,
-  Schedule,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+  MtrlButton,
+  MtrlButtonGroup,
+  MtrlIcon,
+  MtrlIconButton,
+} from '../components/mtrl';
 import { VTOPNetwork } from '../utils/network';
 import { EmptyState } from '../components/EmptyState';
 import { SearchableDropdown } from '../components/ui/SearchableDropdown';
-import { StatusBadge } from '../components/late-hour/StatusBadge';
 import { showAlertDialog } from '../components/ui/AlertDialog';
 import { LeaveEntry, LeaveFormSpec } from '../types/vtop';
 import {
@@ -21,32 +15,100 @@ import {
   parseLeaveActionMsg,
   parseLeaveInitForm,
 } from '../parsers/leave';
+import { parseVtopDate, toTitleCase } from '../utils/formatting';
 import { isOfflineEnv } from '../utils/offlineEnv';
 import { refreshEventFor } from '../utils/routes';
+import { useNavigationGuard } from '../utils/navigationGuard';
+import { useAppStore } from '../store/appStore';
 
 interface LeaveRequestPageProps {
   network: VTOPNetwork;
 }
 
-type Tab = 'apply' | 'status' | 'history';
+type Tab = 'requests' | 'apply';
+
+const MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+function splitLeaveDateTime(raw: string): { date: string; time: string } {
+  if (!raw) return { date: '', time: '' };
+  const timeMatch = raw.match(/\b(\d{1,2}:\d{2}(?:\s*[AP]M)?)\b/i);
+  const time = timeMatch ? timeMatch[1].replace(/\s+/, ' ').toUpperCase() : '';
+  const datePart = timeMatch
+    ? raw.replace(timeMatch[0], '').trim()
+    : raw.trim();
+  const parsed = parseVtopDate(datePart);
+  if (!parsed) return { date: datePart, time };
+  const curYear = new Date().getFullYear();
+  const d = parsed.getDate();
+  const m = MONTH_SHORT[parsed.getMonth()];
+  const y = parsed.getFullYear();
+  return {
+    date: y === curYear ? `${d} ${m}` : `${d} ${m} ${y}`,
+    time,
+  };
+}
+
+function classifyLeaveStatus(status: string) {
+  const lower = (status || '').toLowerCase();
+  const isCancelledOrRejected =
+    lower.includes('cancel') ||
+    lower.includes('reject') ||
+    lower.includes('declin') ||
+    lower.includes('deni');
+  const isOverridden = !isCancelledOrRejected && lower.includes('overrid');
+  const isApproved =
+    !isCancelledOrRejected &&
+    !isOverridden &&
+    !lower.includes('pending') &&
+    !lower.includes('await') &&
+    lower.includes('approv');
+  const isPending = !isApproved && !isCancelledOrRejected && !isOverridden;
+  return { isCancelledOrRejected, isOverridden, isApproved, isPending };
+}
 
 export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
   network,
 }) => {
   const isOffline = useMemo(isOfflineEnv, []);
-  const [activeTab, setActiveTab] = useState<Tab>(() =>
-    isOffline ? 'status' : 'apply',
-  );
+  const draft = useAppStore((s) => s.leaveDraft);
+  const setDraft = useAppStore((s) => s.setLeaveDraft);
+  const clearDraft = useAppStore((s) => s.clearLeaveDraft);
+
+  const activeTab = isOffline ? 'requests' : draft.activeTab;
+  const setActiveTab = (tab: Tab) => setDraft({ activeTab: tab });
+  const {
+    leaveCode,
+    visitingPlace,
+    fromDate,
+    fromTime,
+    toDate,
+    toTime,
+    reason,
+    contactNumber,
+  } = draft;
+  const setLeaveCode = (v: string) => setDraft({ leaveCode: v });
+  const setVisitingPlace = (v: string) => setDraft({ visitingPlace: v });
+  const setFromDate = (v: string) => setDraft({ fromDate: v });
+  const setFromTime = (v: string) => setDraft({ fromTime: v });
+  const setToDate = (v: string) => setDraft({ toDate: v });
+  const setToTime = (v: string) => setDraft({ toTime: v });
+  const setReason = (v: string) => setDraft({ reason: v });
+  const setContactNumber = (v: string) => setDraft({ contactNumber: v });
 
   const [formSpec, setFormSpec] = useState<LeaveFormSpec | null>(null);
-  const [leaveCode, setLeaveCode] = useState('');
-  const [visitingPlace, setVisitingPlace] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [fromTime, setFromTime] = useState('');
-  const [toDate, setToDate] = useState('');
-  const [toTime, setToTime] = useState('');
-  const [reason, setReason] = useState('');
-  const [contactNumber, setContactNumber] = useState('');
 
   const [statusRows, setStatusRows] = useState<LeaveEntry[]>([]);
   const [historyRows, setHistoryRows] = useState<LeaveEntry[]>([]);
@@ -54,6 +116,44 @@ export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
   const [loadingLists, setLoadingLists] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [expandedLeaveKey, setExpandedLeaveKey] = useState<string | null>(null);
+
+  const hasDraft = Boolean(
+    !isOffline &&
+    (submitting ||
+      leaveCode ||
+      visitingPlace.trim() ||
+      fromDate ||
+      fromTime ||
+      toDate ||
+      toTime ||
+      reason.trim() ||
+      contactNumber.trim()),
+  );
+
+  useNavigationGuard(
+    hasDraft,
+    {
+      title: 'Unsaved Leave Application',
+      message:
+        'Are you sure you want to discard these changes? Your filled form stays saved until you submit or clear it.',
+      confirmText: 'Leave',
+      cancelText: 'Stay',
+    },
+    'leave-request-draft',
+  );
+
+  const handleClearDraft = async () => {
+    const confirmed = await showAlertDialog({
+      title: 'Discard Leave Draft?',
+      message: 'Are you sure you want to discard these filled fields?',
+      confirmText: 'Discard',
+      cancelText: 'Keep',
+    });
+    if (!confirmed) return;
+    clearDraft();
+    setActiveTab('apply');
+  };
 
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
@@ -74,7 +174,6 @@ export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
     async (force = false) => {
       setLoadingLists(true);
       try {
-        // The endpoints parse and cache before returning; never re-parse.
         const [status, history] = await Promise.all([
           network.getLeaveStatus(force),
           network.getLeaveHistory(force),
@@ -145,13 +244,7 @@ export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
         variant: res.ok ? 'default' : 'error',
       });
       if (res.ok) {
-        setVisitingPlace('');
-        setFromDate('');
-        setFromTime('');
-        setToDate('');
-        setToTime('');
-        setReason('');
-        setActiveTab('status');
+        clearDraft();
         void loadLists(true);
       }
     } catch (err: any) {
@@ -205,299 +298,530 @@ export const LeaveRequestPage: React.FC<LeaveRequestPageProps> = ({
     setActiveTab('apply');
   };
 
-  const renderCards = (items: LeaveEntry[], isStatusTab: boolean) => {
-    if (loadingLists && items.length === 0) {
+  const historyGroups = useMemo(() => {
+    const statusIds = new Set(statusRows.map((s) => s.id).filter(Boolean));
+    const filtered = historyRows.filter((h) => !h.id || !statusIds.has(h.id));
+    const byYear = new Map<string, LeaveEntry[]>();
+    for (const item of filtered) {
+      const y =
+        (item.fromDateTime || item.appliedDate || '').match(
+          /\b(20\d{2})\b/,
+        )?.[1] || 'Previous Requests';
+      const list = byYear.get(y) || [];
+      list.push(item);
+      byYear.set(y, list);
+    }
+    return Array.from(byYear.entries()).sort(([a], [b]) => b.localeCompare(a));
+  }, [statusRows, historyRows]);
+
+  const renderScheduleBox = (item: LeaveEntry, boxBg: string) => {
+    const from = splitLeaveDateTime(item.fromDateTime);
+    const to = splitLeaveDateTime(item.toDateTime);
+    if (!from.date && !to.date) return null;
+    return (
+      <div
+        className={`rounded-[16px] ${boxBg} px-4 py-3 flex items-center justify-between gap-3`}
+      >
+        <div className="min-w-0 flex flex-col gap-0.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-(--mtrl-sys-color-on-surface-variant)">
+            From
+          </span>
+          <span className="text-[16px] font-bold leading-tight">
+            {from.date || '—'}
+          </span>
+          {from.time && (
+            <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
+              {from.time}
+            </span>
+          )}
+        </div>
+        <MtrlIcon
+          name="arrow_forward"
+          className="text-[18px] text-(--mtrl-sys-color-on-surface-variant) shrink-0"
+        />
+        <div className="min-w-0 flex flex-col items-end text-right gap-0.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-(--mtrl-sys-color-on-surface-variant)">
+            To
+          </span>
+          <span className="text-[16px] font-bold leading-tight">
+            {to.date || '—'}
+          </span>
+          {to.time && (
+            <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
+              {to.time}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderOngoingCard = (item: LeaveEntry, idx: number) => {
+    const { isPending } = classifyLeaveStatus(item.status);
+    const active = isActiveLeaveStatus(item.status);
+    const cardBg = isPending
+      ? 'bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container)'
+      : 'bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface)';
+    const muted = isPending
+      ? 'text-(--mtrl-sys-color-on-primary-container)/80'
+      : 'text-(--mtrl-sys-color-on-surface-variant)';
+    const insetBg = isPending
+      ? 'bg-(--mtrl-sys-color-surface)/25'
+      : 'bg-(--mtrl-sys-color-surface-container)';
+
+    return (
+      <div
+        key={`ongoing-${item.id || idx}`}
+        className={`rounded-[24px] p-5 flex flex-col gap-3.5 ${cardBg}`}
+      >
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-[22px] font-bold leading-tight truncate">
+              {toTitleCase(item.place || item.leaveType || 'Hostel Leave')}
+            </h3>
+            {item.id && (
+              <span className={`text-xs font-medium shrink-0 pt-1 ${muted}`}>
+                {item.id}
+              </span>
+            )}
+          </div>
+          {item.leaveType && (
+            <p className="text-sm font-semibold leading-snug">
+              {toTitleCase(item.leaveType)}
+            </p>
+          )}
+          {item.status && (
+            <p className={`text-sm leading-snug ${muted}`}>{item.status}</p>
+          )}
+        </div>
+
+        {renderScheduleBox(item, insetBg)}
+
+        {item.reason && (
+          <div className="flex flex-col gap-0.5">
+            <span className={`text-[11px] font-medium ${muted}`}>Reason</span>
+            <p className="text-sm leading-snug">{item.reason}</p>
+          </div>
+        )}
+
+        {!isOffline && (
+          <div className="flex items-center justify-end gap-2 pt-0.5">
+            <MtrlButton
+              variant="text"
+              size="s"
+              text="Reuse"
+              onClick={() => handleReuse(item)}
+            />
+            {active && item.id && (
+              <MtrlButton
+                variant="tonal"
+                size="s"
+                disabled={cancellingId === item.id}
+                text={cancellingId === item.id ? 'Cancelling...' : 'Cancel'}
+                onClick={() => handleCancel(item)}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderRequests = () => {
+    const hasAny = statusRows.length > 0 || historyGroups.length > 0;
+    if (loadingLists && !hasAny) {
       return (
-        <div className="py-12 text-center text-sm text-(--text-muted)">
-          Loading leave records...
+        <div className="flex flex-col gap-[2px]">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-16 bg-(--mtrl-sys-color-surface-container) first:rounded-t-[18px] last:rounded-b-[18px] rounded-[4px] animate-pulse"
+            />
+          ))}
         </div>
       );
     }
-    if (items.length === 0) {
+    if (!hasAny) {
       return (
         <EmptyState
-          icon={isStatusTab ? HourglassEmpty : EventBusy}
-          msg={
-            isStatusTab ? 'No pending leave requests' : 'No leave history yet'
-          }
-          subMsg={
-            isStatusTab
-              ? 'Active and pending hostel leave applications appear here.'
-              : 'Past approved, rejected, and cancelled leaves appear here.'
-          }
+          icon={() => <MtrlIcon name="luggage" className="text-[40px]" />}
+          msg="No leave requests yet"
+          subMsg="Ongoing applications and past hostel leave history appear here."
         />
       );
     }
+
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {items.map((item, idx) => {
-          const active = isActiveLeaveStatus(item.status);
-          return (
-            <div
-              key={`${item.id || item.fromDateTime}-${idx}`}
-              className="bg-(--bg-surface) border border-(--border-dim)/40 rounded-3xl p-4 md:p-5 flex flex-col gap-3 shadow-xs"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-base font-bold text-(--text-main) truncate">
-                    {item.place || 'Hostel Leave'}
-                  </p>
-                  <p className="text-xs font-semibold text-(--accent-base) mt-0.5">
-                    {item.leaveType || 'Leave'}
-                  </p>
-                </div>
-                <StatusBadge status={item.status || 'Unknown'} />
-              </div>
-
-              {item.reason && (
-                <p className="text-xs text-(--text-muted) line-clamp-2">
-                  {item.reason}
-                </p>
-              )}
-
-              <div className="grid grid-cols-2 gap-2 text-xs text-(--text-muted) pt-1 border-t border-(--border-dim)/25">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Schedule className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{item.fromDateTime || '—'}</span>
-                </div>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Schedule className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{item.toDateTime || '—'}</span>
-                </div>
-                {item.approvedBy && (
-                  <div className="col-span-2 flex items-center gap-1.5 truncate">
-                    <Person className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{item.approvedBy}</span>
-                  </div>
-                )}
-              </div>
-
-              {!isOffline && (
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleReuse(item)}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold bg-(--bg-main) border border-(--border-dim)/60 text-(--text-main) hover:bg-(--accent-base) hover:text-(--text-inverse) transition-colors cursor-pointer"
-                  >
-                    <Autorenew className="w-3.5 h-3.5" />
-                    <span>Reuse</span>
-                  </button>
-                  {isStatusTab && active && item.id && (
-                    <button
-                      type="button"
-                      disabled={cancellingId === item.id}
-                      onClick={() => handleCancel(item)}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold bg-(--md-sys-color-error-container) text-(--md-sys-color-on-error-container) hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
-                    >
-                      <Cancel className="w-3.5 h-3.5" />
-                      <span>
-                        {cancellingId === item.id ? 'Cancelling...' : 'Cancel'}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              )}
+      <div className="flex flex-col gap-5">
+        {statusRows.length > 0 && (
+          <section className="flex flex-col gap-2.5">
+            <h2 className="text-[15px] font-bold text-(--mtrl-sys-color-primary) px-1">
+              Ongoing leave
+            </h2>
+            <div className="flex flex-col gap-3">
+              {statusRows.map((item, idx) => renderOngoingCard(item, idx))}
             </div>
-          );
-        })}
+          </section>
+        )}
+
+        {historyGroups.map(([year, groupItems]) => (
+          <section key={year} className="flex flex-col gap-2">
+            <h2 className="text-base font-bold text-(--mtrl-sys-color-on-surface) px-1">
+              {year}
+            </h2>
+            <div className="flex flex-col gap-[2px]">
+              {groupItems.map((item, idx) => {
+                const rowKey = `${year}-${item.id || item.fromDateTime}-${idx}`;
+                const expanded = expandedLeaveKey === rowKey;
+                const { isCancelledOrRejected, isOverridden, isPending } =
+                  classifyLeaveStatus(item.status);
+                const from = splitLeaveDateTime(item.fromDateTime);
+                const to = splitLeaveDateTime(item.toDateTime);
+                const dateRange = [from.date, to.date]
+                  .filter(Boolean)
+                  .join(' - ');
+
+                if (expanded) {
+                  const cardBg = isPending
+                    ? 'bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container)'
+                    : 'bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface)';
+                  const muted = isPending
+                    ? 'text-(--mtrl-sys-color-on-primary-container)/80'
+                    : 'text-(--mtrl-sys-color-on-surface-variant)';
+                  const insetBg = isPending
+                    ? 'bg-(--mtrl-sys-color-surface)/25'
+                    : 'bg-(--mtrl-sys-color-surface-container)';
+                  return (
+                    <div
+                      key={rowKey}
+                      className={`my-1.5 rounded-[24px] p-5 flex flex-col gap-3.5 ${cardBg}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex flex-col gap-0.5">
+                          <h3 className="text-[20px] font-bold leading-tight truncate">
+                            {toTitleCase(
+                              item.place || item.leaveType || 'Hostel Leave',
+                            )}
+                          </h3>
+                          {item.id && (
+                            <span className={`text-xs ${muted}`}>
+                              {item.id}
+                            </span>
+                          )}
+                          {item.status && (
+                            <span
+                              className={`text-xs font-medium mt-0.5 ${
+                                isCancelledOrRejected
+                                  ? 'text-(--mtrl-sys-color-error)'
+                                  : muted
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                          )}
+                        </div>
+                        <MtrlIconButton
+                          icon="close"
+                          variant="standard"
+                          size="s"
+                          ariaLabel="Close details"
+                          onClick={() => setExpandedLeaveKey(null)}
+                        />
+                      </div>
+                      {renderScheduleBox(item, insetBg)}
+                      {item.leaveType && (
+                        <div className="flex flex-col gap-0.5">
+                          <span className={`text-[11px] font-medium ${muted}`}>
+                            Leave Type
+                          </span>
+                          <p className="text-sm">
+                            {toTitleCase(item.leaveType)}
+                          </p>
+                        </div>
+                      )}
+                      {item.reason && (
+                        <div className="flex flex-col gap-0.5">
+                          <span className={`text-[11px] font-medium ${muted}`}>
+                            Reason
+                          </span>
+                          <p className="text-sm">{item.reason}</p>
+                        </div>
+                      )}
+                      {item.approvedBy && (
+                        <div className="flex flex-col gap-0.5">
+                          <span className={`text-[11px] font-medium ${muted}`}>
+                            Approved By
+                          </span>
+                          <p className="text-sm">{item.approvedBy}</p>
+                        </div>
+                      )}
+                      {!isOffline && (
+                        <div className="flex justify-end pt-0.5">
+                          <MtrlButton
+                            variant="tonal"
+                            size="s"
+                            text="Reuse"
+                            onClick={() => handleReuse(item)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                const shape =
+                  groupItems.length <= 1
+                    ? 'rounded-[18px]'
+                    : idx === 0
+                      ? 'rounded-t-[18px] rounded-b-[4px]'
+                      : idx === groupItems.length - 1
+                        ? 'rounded-t-[4px] rounded-b-[18px]'
+                        : 'rounded-[4px]';
+                const containerColors = isPending
+                  ? 'bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container)'
+                  : isOverridden
+                    ? 'bg-(--mtrl-sys-color-secondary-container) text-(--mtrl-sys-color-on-secondary-container)'
+                    : 'bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface)';
+                const mutedColor = isPending
+                  ? 'text-(--mtrl-sys-color-on-primary-container)/80'
+                  : isOverridden
+                    ? 'text-(--mtrl-sys-color-on-secondary-container)/80'
+                    : 'text-(--mtrl-sys-color-on-surface-variant)';
+
+                return (
+                  <button
+                    key={rowKey}
+                    type="button"
+                    onClick={() => setExpandedLeaveKey(rowKey)}
+                    className={`w-full text-left border-0 ${shape} ${containerColors} px-4 py-3 flex items-center gap-3 cursor-pointer hover:brightness-105 transition-all`}
+                  >
+                    <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                      <p className="text-[16px] font-bold leading-snug truncate">
+                        {toTitleCase(
+                          item.place || item.leaveType || 'Hostel Leave',
+                        )}
+                      </p>
+                      {dateRange && (
+                        <p className={`text-xs truncate ${mutedColor}`}>
+                          {dateRange}
+                        </p>
+                      )}
+                      {item.status && (
+                        <p
+                          className={`text-xs leading-snug ${
+                            isCancelledOrRejected
+                              ? 'text-(--mtrl-sys-color-error)'
+                              : mutedColor
+                          }`}
+                        >
+                          {item.status}
+                        </p>
+                      )}
+                    </div>
+                    {isPending && (
+                      <MtrlIcon
+                        name="warning"
+                        className="text-[22px] text-(--mtrl-sys-color-tertiary) shrink-0"
+                      />
+                    )}
+                    {isCancelledOrRejected && (
+                      <MtrlIcon
+                        name="close"
+                        className="text-[22px] text-(--mtrl-sys-color-error) shrink-0"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     );
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 md:px-6 pb-20 pt-3 flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 bg-(--bg-surface) p-1.5 rounded-2xl border border-(--border-dim)/40">
-          {!isOffline && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('apply')}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                activeTab === 'apply'
-                  ? 'bg-(--accent-base) text-(--text-inverse)'
-                  : 'text-(--text-muted) hover:text-(--text-main)'
-              }`}
-            >
-              <Add className="w-4 h-4" />
-              <span>Apply</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setActiveTab('status')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'status'
-                ? 'bg-(--accent-base) text-(--text-inverse)'
-                : 'text-(--text-muted) hover:text-(--text-main)'
-            }`}
-          >
-            <HourglassEmpty className="w-4 h-4" />
-            <span>Status ({statusRows.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'history'
-                ? 'bg-(--accent-base) text-(--text-inverse)'
-                : 'text-(--text-muted) hover:text-(--text-main)'
-            }`}
-          >
-            <History className="w-4 h-4" />
-            <span>History ({historyRows.length})</span>
-          </button>
-        </div>
+    <div className="h-full w-full overflow-y-auto custom-scrollbar bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface)">
+      <div className="w-full max-w-2xl mx-auto px-4 md:px-6 lg:pr-14 pb-28 pt-3 flex flex-col gap-4">
+        {!isOffline && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <MtrlButtonGroup
+              ariaLabel="Leave tabs"
+              size="s"
+              variant="tonal"
+              options={[
+                {
+                  value: 'requests' as Tab,
+                  label: 'Requests',
+                  text: 'Requests',
+                  icon: 'luggage',
+                },
+                {
+                  value: 'apply' as Tab,
+                  label: 'Apply',
+                  text: 'Apply',
+                  icon: 'add',
+                },
+              ]}
+              value={activeTab}
+              onChange={setActiveTab}
+            />
 
-        {formSpec?.approver && (
-          <div className="px-3.5 py-1.5 rounded-full bg-(--bg-surface) border border-(--border-dim)/40 text-xs text-(--text-muted)">
-            Proctor:{' '}
-            <span className="font-bold text-(--text-main)">
-              {formSpec.approver}
-            </span>
+            {formSpec?.approver && (
+              <div className="px-3.5 py-1.5 rounded-full bg-(--mtrl-sys-color-surface-container-high) text-xs text-(--mtrl-sys-color-on-surface-variant)">
+                Proctor:{' '}
+                <span className="font-bold text-(--mtrl-sys-color-on-surface)">
+                  {formSpec.approver}
+                </span>
+              </div>
+            )}
           </div>
         )}
-      </div>
 
-      {activeTab === 'apply' && !isOffline && (
-        <>
-          {!loadingInit && formSpec && !formSpec.formAvailable ? (
-            <EmptyState
-              icon={Luggage}
-              msg="Leave application unavailable"
-              subMsg={
-                formSpec.message ||
-                'VTOP is currently not accepting hostel leave requests for this account.'
-              }
-            />
-          ) : (
-            <form
-              onSubmit={handleSubmit}
-              className="bg-(--bg-surface) border border-(--border-dim)/40 rounded-3xl p-5 md:p-6 flex flex-col gap-4"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <SearchableDropdown
-                  label="Leave Type"
-                  required
-                  placeholder="— Choose Leave Type —"
-                  options={formSpec?.leaveTypes || []}
-                  value={leaveCode}
-                  loading={loadingInit}
-                  onChange={setLeaveCode}
-                />
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-(--text-muted)">
-                    Visiting Place
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={150}
-                    value={visitingPlace}
-                    onChange={(e) => setVisitingPlace(e.target.value)}
-                    placeholder="City / hometown / destination"
-                    className="w-full min-h-12 px-4 rounded-2xl bg-(--bg-main) border border-(--border-dim)/50 text-sm text-(--text-main) outline-none focus:border-(--accent-base)"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-(--text-muted)">
-                    From Date
-                  </label>
-                  <input
-                    type="date"
-                    min={todayStr}
-                    value={fromDate}
-                    onChange={(e) => {
-                      setFromDate(e.target.value);
-                      if (toDate && e.target.value > toDate) {
-                        setToDate(e.target.value);
-                      }
-                    }}
-                    className="w-full min-h-12 px-4 rounded-2xl bg-(--bg-main) border border-(--border-dim)/50 text-sm text-(--text-main) outline-none focus:border-(--accent-base)"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-(--text-muted)">
-                    From Time
-                  </label>
-                  <input
-                    type="time"
-                    value={fromTime}
-                    onChange={(e) => setFromTime(e.target.value)}
-                    className="w-full min-h-12 px-4 rounded-2xl bg-(--bg-main) border border-(--border-dim)/50 text-sm text-(--text-main) outline-none focus:border-(--accent-base)"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-(--text-muted)">
-                    To Date
-                  </label>
-                  <input
-                    type="date"
-                    min={fromDate || todayStr}
-                    value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    className="w-full min-h-12 px-4 rounded-2xl bg-(--bg-main) border border-(--border-dim)/50 text-sm text-(--text-main) outline-none focus:border-(--accent-base)"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-(--text-muted)">
-                    To Time
-                  </label>
-                  <input
-                    type="time"
-                    value={toTime}
-                    onChange={(e) => setToTime(e.target.value)}
-                    className="w-full min-h-12 px-4 rounded-2xl bg-(--bg-main) border border-(--border-dim)/50 text-sm text-(--text-main) outline-none focus:border-(--accent-base)"
-                  />
-                </div>
-              </div>
-
-              {formSpec?.contactFieldName && (
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-(--text-muted)">
-                    Contact Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={contactNumber}
-                    onChange={(e) => setContactNumber(e.target.value)}
-                    placeholder="Emergency contact phone"
-                    className="w-full min-h-12 px-4 rounded-2xl bg-(--bg-main) border border-(--border-dim)/50 text-sm text-(--text-main) outline-none focus:border-(--accent-base)"
-                  />
-                </div>
-              )}
+        {activeTab === 'requests' ? (
+          renderRequests()
+        ) : !loadingInit && formSpec && !formSpec.formAvailable ? (
+          <EmptyState
+            icon={() => <MtrlIcon name="luggage" className="text-[40px]" />}
+            msg="Leave application unavailable"
+            subMsg={
+              formSpec.message ||
+              'VTOP is currently not accepting hostel leave requests for this account.'
+            }
+          />
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            className="bg-(--mtrl-sys-color-surface-container) rounded-3xl p-5 md:p-6 flex flex-col gap-4"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <SearchableDropdown
+                label="Leave Type"
+                required
+                placeholder="— Choose Leave Type —"
+                options={formSpec?.leaveTypes || []}
+                value={leaveCode}
+                loading={loadingInit}
+                onChange={setLeaveCode}
+              />
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-(--text-muted)">
-                  Reason
+                <label className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                  Visiting Place
                 </label>
-                <textarea
-                  rows={3}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Purpose of leave"
-                  className="w-full p-4 rounded-2xl bg-(--bg-main) border border-(--border-dim)/50 text-sm text-(--text-main) outline-none focus:border-(--accent-base) resize-none"
+                <input
+                  type="text"
+                  maxLength={150}
+                  value={visitingPlace}
+                  onChange={(e) => setVisitingPlace(e.target.value)}
+                  placeholder="City / hometown / destination"
+                  className="w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-sm text-(--mtrl-sys-color-on-surface) placeholder:text-(--mtrl-sys-color-on-surface-variant)/60 outline-none focus:border-(--mtrl-sys-color-primary)"
                 />
               </div>
+            </div>
 
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={submitting || loadingInit}
-                  className="px-6 py-3 rounded-2xl bg-(--accent-base) text-(--text-inverse) text-sm font-bold disabled:opacity-50 hover:opacity-95 transition-opacity cursor-pointer"
-                >
-                  {submitting ? 'Submitting...' : 'Submit Leave Application'}
-                </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                  From Date
+                </label>
+                <input
+                  type="date"
+                  min={todayStr}
+                  value={fromDate}
+                  onChange={(e) => {
+                    setFromDate(e.target.value);
+                    if (toDate && e.target.value > toDate) {
+                      setToDate(e.target.value);
+                    }
+                  }}
+                  className="w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-sm text-(--mtrl-sys-color-on-surface) outline-none focus:border-(--mtrl-sys-color-primary)"
+                />
               </div>
-            </form>
-          )}
-        </>
-      )}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                  From Time
+                </label>
+                <input
+                  type="time"
+                  value={fromTime}
+                  onChange={(e) => setFromTime(e.target.value)}
+                  className="w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-sm text-(--mtrl-sys-color-on-surface) outline-none focus:border-(--mtrl-sys-color-primary)"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                  To Date
+                </label>
+                <input
+                  type="date"
+                  min={fromDate || todayStr}
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-sm text-(--mtrl-sys-color-on-surface) outline-none focus:border-(--mtrl-sys-color-primary)"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                  To Time
+                </label>
+                <input
+                  type="time"
+                  value={toTime}
+                  onChange={(e) => setToTime(e.target.value)}
+                  className="w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-sm text-(--mtrl-sys-color-on-surface) outline-none focus:border-(--mtrl-sys-color-primary)"
+                />
+              </div>
+            </div>
 
-      {activeTab === 'status' && renderCards(statusRows, true)}
-      {activeTab === 'history' && renderCards(historyRows, false)}
+            {formSpec?.contactFieldName && (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                  Contact Number
+                </label>
+                <input
+                  type="tel"
+                  value={contactNumber}
+                  onChange={(e) => setContactNumber(e.target.value)}
+                  placeholder="Emergency contact phone"
+                  className="w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-sm text-(--mtrl-sys-color-on-surface) placeholder:text-(--mtrl-sys-color-on-surface-variant)/60 outline-none focus:border-(--mtrl-sys-color-primary)"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                Reason
+              </label>
+              <textarea
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Purpose of leave"
+                className="w-full p-4 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) text-sm text-(--mtrl-sys-color-on-surface) placeholder:text-(--mtrl-sys-color-on-surface-variant)/60 outline-none focus:border-(--mtrl-sys-color-primary) resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              {hasDraft && !submitting && (
+                <MtrlButton
+                  variant="text"
+                  size="m"
+                  text="Clear"
+                  onClick={handleClearDraft}
+                />
+              )}
+              <MtrlButton
+                type="submit"
+                variant="filled"
+                size="m"
+                disabled={submitting || loadingInit}
+                text={submitting ? 'Submitting...' : 'Submit Leave Application'}
+              />
+            </div>
+          </form>
+        )}
+      </div>
     </div>
   );
 };

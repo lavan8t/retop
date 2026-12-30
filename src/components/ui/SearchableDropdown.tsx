@@ -7,12 +7,7 @@ import React, {
   useId,
 } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  KeyboardArrowDown,
-  Check,
-  Search,
-  Close,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon, MtrlIconButton } from '../mtrl';
 import { getAppRoot } from '../../utils/bridge';
 
 export interface SearchableOption {
@@ -214,16 +209,16 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
       {label && (
         <span
           id={labelId}
-          className="text-xs font-semibold text-(--text-muted) flex items-center justify-between"
+          className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant) flex items-center justify-between"
         >
           <span className="flex items-center gap-1">
             {label}
             {required && (
-              <span className="text-(--md-sys-color-error) font-bold">*</span>
+              <span className="text-(--mtrl-sys-color-error) font-bold">*</span>
             )}
           </span>
           {loading && (
-            <span className="text-(--accent-base) font-normal text-xs">
+            <span className="text-(--mtrl-sys-color-primary) font-normal text-xs">
               loading…
             </span>
           )}
@@ -243,31 +238,32 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         aria-describedby={error ? errorId : helperText ? helperId : undefined}
         onClick={() => setIsOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        className={`w-full h-12 px-4 py-2.5 rounded-2xl bg-(--bg-surface) hover:bg-(--bg-highlight)/60 border text-left text-sm font-medium transition-all flex items-center justify-between gap-2 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) ${
+        className={`w-full h-12 px-4 py-2.5 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) hover:bg-(--mtrl-sys-color-surface-container-highest) border text-left text-sm font-medium transition-all flex items-center justify-between gap-2 cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary)/30 ${
           error
-            ? 'border-(--md-sys-color-error)'
+            ? 'border-(--mtrl-sys-color-error)'
             : isOpen
-              ? 'border-(--accent-base) ring-2 ring-(--accent-base)/30'
-              : 'border-(--border-dim)/50 hover:border-(--border-dim) focus-visible:border-(--accent-base)'
+              ? 'border-(--mtrl-sys-color-primary) ring-2 ring-(--mtrl-sys-color-primary)/30'
+              : 'border-(--mtrl-sys-color-outline-variant) focus-visible:border-(--mtrl-sys-color-primary)'
         } ${
           disabled || loading || options.length === 0
-            ? 'opacity-50 cursor-not-allowed bg-(--bg-surface)/40'
+            ? 'opacity-50 cursor-not-allowed'
             : ''
         }`}
       >
         <span
           className={`truncate flex-1 ${
             selectedOpt
-              ? 'text-(--text-main) font-medium'
-              : 'text-(--text-muted)/70'
+              ? 'text-(--mtrl-sys-color-on-surface) font-medium'
+              : 'text-(--mtrl-sys-color-on-surface-variant)/70'
           }`}
         >
           {selectedOpt ? selectedOpt.label : placeholder}
         </span>
 
-        <KeyboardArrowDown
-          className={`w-4 h-4 text-(--text-muted) shrink-0 transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-(--accent-base)' : ''
+        <MtrlIcon
+          name="keyboard_arrow_down"
+          className={`text-[16px] text-(--mtrl-sys-color-on-surface-variant) shrink-0 transition-transform duration-150 ${
+            isOpen ? 'rotate-180 text-(--mtrl-sys-color-primary)' : ''
           }`}
         />
       </button>
@@ -277,13 +273,16 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         <span
           id={errorId}
           role="alert"
-          className="text-xs font-medium text-(--md-sys-color-error)"
+          className="text-xs font-medium text-(--mtrl-sys-color-error)"
         >
           {error}
         </span>
       )}
       {!error && helperText && (
-        <span id={helperId} className="text-xs text-(--text-muted)">
+        <span
+          id={helperId}
+          className="text-xs text-(--mtrl-sys-color-on-surface-variant)"
+        >
           {helperText}
         </span>
       )}
@@ -302,38 +301,40 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
               left: `${menuPos.left}px`,
               width: `${menuPos.width}px`,
             }}
-            className="z-[999999] max-h-72 overflow-hidden rounded-2xl bg-(--bg-surface) border border-(--border-dim) popup-shadow shadow-2xl flex flex-col text-(--text-main) animate-popup-open focus:outline-none"
+            className="z-[999999] max-h-72 overflow-hidden rounded-2xl bg-(--mtrl-sys-color-surface-container-high) border border-(--mtrl-sys-color-outline-variant) popup-shadow shadow-2xl flex flex-col text-(--mtrl-sys-color-on-surface) animate-popup-open focus:outline-none"
           >
             {/* Search Input Field */}
-            <div className="p-2 border-b border-(--border-dim)/50 bg-(--bg-main)/50 flex items-center gap-2">
-              <Search className="w-4 h-4 text-(--text-muted) shrink-0" />
+            <div className="p-2 border-b border-(--mtrl-sys-color-outline-variant) bg-(--mtrl-sys-color-surface-container) flex items-center gap-2">
+              <MtrlIcon
+                name="search"
+                className="text-[16px] text-(--mtrl-sys-color-on-surface-variant) shrink-0"
+              />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full bg-transparent text-sm font-medium text-(--text-main) placeholder:text-(--text-muted)/60 focus:outline-none"
+                className="w-full bg-transparent text-sm font-medium text-(--mtrl-sys-color-on-surface) placeholder:text-(--mtrl-sys-color-on-surface-variant)/60 focus:outline-none"
               />
               {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
+                <MtrlIconButton
+                  icon="close"
+                  variant="standard"
+                  size="xs"
+                  ariaLabel="Clear search"
                   onClick={() => setSearchQuery('')}
-                  className="min-w-12 min-h-12 flex items-center justify-center text-(--text-muted) hover:text-(--text-main) rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) cursor-pointer"
-                >
-                  <Close className="w-4 h-4" />
-                </button>
+                />
               )}
             </div>
 
             {/* Options List */}
             <div className="overflow-y-auto max-h-56 p-1.5 custom-scrollbar flex flex-col gap-0.5">
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-4 text-xs text-(--text-muted) text-center flex flex-col items-center gap-1">
+                <div className="px-3 py-4 text-xs text-(--mtrl-sys-color-on-surface-variant) text-center flex flex-col items-center gap-1">
                   <span>No matching options</span>
                   {searchQuery && (
-                    <span className="text-[10px] text-(--text-muted)/70">
+                    <span className="text-[10px] opacity-70">
                       Try different search keywords
                     </span>
                   )}
@@ -354,12 +355,12 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                       aria-selected={isSelected}
                       onClick={() => handleSelect(opt.value)}
                       onMouseEnter={() => setHighlightedIndex(idx)}
-                      className={`w-full min-h-12 text-left px-3 py-2 rounded-xl text-xs font-medium transition-all flex items-center justify-between gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) select-none ${
+                      className={`w-full min-h-12 text-left px-3 py-2 rounded-xl text-xs font-medium transition-all flex items-center justify-between gap-2 cursor-pointer border-0 outline-none focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) select-none ${
                         isSelected
-                          ? 'bg-(--accent-base) text-(--text-inverse) font-bold'
+                          ? 'bg-(--mtrl-sys-color-primary) text-(--mtrl-sys-color-on-primary) font-bold'
                           : isHighlighted
-                            ? 'bg-(--bg-highlight) text-(--text-main)'
-                            : 'text-(--text-main) hover:bg-(--bg-highlight)'
+                            ? 'bg-(--mtrl-sys-color-surface-container-highest) text-(--mtrl-sys-color-on-surface)'
+                            : 'bg-transparent text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest)'
                       }`}
                     >
                       <div className="flex flex-col min-w-0 flex-1">
@@ -368,15 +369,20 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                           <span
                             className={`text-[10px] truncate ${
                               isSelected
-                                ? 'text-(--text-inverse)/80'
-                                : 'text-(--text-muted)'
+                                ? 'text-(--mtrl-sys-color-on-primary)/80'
+                                : 'text-(--mtrl-sys-color-on-surface-variant)'
                             }`}
                           >
                             {opt.subLabel}
                           </span>
                         )}
                       </div>
-                      {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      {isSelected && (
+                        <MtrlIcon
+                          name="check"
+                          className="text-[14px] shrink-0"
+                        />
+                      )}
                     </button>
                   );
                 })

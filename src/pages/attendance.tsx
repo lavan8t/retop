@@ -1,5 +1,3 @@
-import { M3eSnackbar, M3eSplitPane } from '../components/attendance/m3eTags';
-import { ensureM3eComponents } from '../utils/m3e';
 import { refreshEventFor } from '../utils/routes';
 import { useCallback, useEffect, useState } from 'react';
 import { useDataStore } from '../store/dataStore';
@@ -10,7 +8,11 @@ import {
   AttendanceError,
   AttendanceLoading,
 } from '../components/attendance/AttendanceStates';
-import { CourseList, courseKey } from '../components/attendance/CourseList';
+import {
+  CourseList,
+  courseKey,
+  sortCoursesLowToHigh,
+} from '../components/attendance/CourseList';
 import { CourseDetail } from '../components/attendance/CourseDetail';
 import { Overview } from '../components/attendance/Overview';
 
@@ -46,13 +48,7 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [loadFailed, setLoadFailed] = useState(false);
-  const [snackbarOpen, setSnackbarOpen] = useState(false);
-  const [snackbarMessage, setSnackbarMessage] = useState('');
   const isWide = useIsWide();
-
-  useEffect(() => {
-    void ensureM3eComponents();
-  }, []);
 
   const selectedCourseObj = detailedAttendance.find(
     (course) => courseKey(course) === selectedCourse,
@@ -83,7 +79,7 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
       (course) => courseKey(course) === selectedCourse,
     );
     if (!exists) {
-      const first = detailedAttendance[0];
+      const first = sortCoursesLowToHigh(detailedAttendance)[0];
       const key = courseKey(first);
       setSelectedCourse(key);
       if (attSelectedSem && network) {
@@ -163,7 +159,7 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
   );
 
   const listPane = (
-    <div className="flex flex-col h-full min-h-0 overflow-y-auto custom-scrollbar pb-32 lg:pb-12 px-4 md:px-6">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto custom-scrollbar pb-32 lg:pb-24 px-4 md:px-6 gap-2">
       {overview}
       <CourseList
         courses={detailedAttendance}
@@ -175,7 +171,7 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
   );
 
   const detailPane = selectedCourseObj ? (
-    <div className="flex flex-col h-full min-h-0 overflow-y-auto custom-scrollbar pb-32 lg:pb-12 px-4 md:px-6 lg:px-8">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto custom-scrollbar pb-32 lg:pb-24 px-4 md:px-6 lg:pl-8 lg:pr-14">
       <CourseDetail
         course={selectedCourseObj}
         records={records}
@@ -188,42 +184,27 @@ export const AttendancePage = ({ network }: { network: VTOPNetwork }) => {
       />
     </div>
   ) : (
-    <div className="flex h-full items-center justify-center px-6 text-sm text-(--text-muted)">
+    <div className="flex h-full items-center justify-center px-6 text-sm text-(--mtrl-sys-color-on-surface-variant)">
       Select a course to see its details.
     </div>
   );
 
   return (
-    <div className="h-full w-full bg-(--bg-main) text-(--text-main) relative z-0 overflow-hidden">
+    <div className="h-full w-full bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface) relative z-0 overflow-hidden">
       {isWide ? (
-        <M3eSplitPane
-          className="h-full w-full"
-          value={28}
-          min={26}
-          max={55}
-          label="Resize course list and detail"
-        >
-          <div slot="start" className="h-full min-h-0 overflow-hidden">
+        <div className="flex h-full w-full min-w-0">
+          <div className="w-[34%] min-w-[280px] max-w-[460px] shrink-0 h-full min-h-0 overflow-hidden border-r border-(--mtrl-sys-color-outline-variant)/40">
             {listPane}
           </div>
-          <div slot="end" className="h-full min-h-0 overflow-hidden">
+          <div className="flex-1 min-w-0 h-full min-h-0 overflow-hidden">
             {detailPane}
           </div>
-        </M3eSplitPane>
+        </div>
       ) : (
         <div className="h-full w-full">
           {selectedCourseObj ? detailPane : listPane}
         </div>
       )}
-
-      <M3eSnackbar
-        open={snackbarOpen}
-        onToggle={(event: { newState?: string }) => {
-          if (event.newState === 'closed') setSnackbarOpen(false);
-        }}
-      >
-        {snackbarMessage}
-      </M3eSnackbar>
     </div>
   );
 };

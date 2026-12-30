@@ -1,7 +1,6 @@
-import { M3eListOption, M3eSelectionList } from './m3eTags';
-import type React from 'react';
-import type { KeyboardEvent } from 'react';
+import { useMemo, type KeyboardEvent } from 'react';
 import type { DetailedAttendanceCourse } from '../../types/vtop';
+import { Badge } from '../ui/Badge';
 import {
   attendanceTone,
   displayPercentage,
@@ -10,29 +9,40 @@ import {
 } from './attendanceView';
 
 const TONE_TEXT: Record<AttendanceTone, string> = {
-  na: 'text-(--text-muted)',
+  na: 'text-(--mtrl-sys-color-on-surface-variant)',
   critical: 'text-(--att-danger)',
   warning: 'text-(--att-warn)',
   safe: 'text-(--att-safe)',
-  neutral: 'text-(--text-muted)',
+  neutral: 'text-(--mtrl-sys-color-on-surface-variant)',
 };
-
-/** Spotlight-style connected rows: 2px gaps, p-3, rounded, no per-row card. */
-const listSurfaceStyle = {
-  overflowY: 'visible',
-  '--m3e-segmented-list-segment-gap': '2px',
-  '--m3e-segmented-list-container-shape': '1rem',
-  '--m3e-segmented-list-item-container-shape': '0.25rem',
-  '--m3e-list-item-padding-block': '0.75rem',
-  '--m3e-list-item-padding-inline': '0.75rem',
-  '--m3e-list-item-font-weight': '500',
-  '--m3e-list-item-supporting-text-font-weight': '500',
-  '--m3e-list-item-trailing-text-font-weight': '500',
-} as React.CSSProperties;
 
 export const courseKey = (course: DetailedAttendanceCourse): string =>
   `${course.courseId}-${course.classType}`;
 
+/** Sorts courses from lowest to highest attendance %, placing unconducted (N/A) rows last. */
+export const sortCoursesLowToHigh = (
+  courses: readonly DetailedAttendanceCourse[],
+): DetailedAttendanceCourse[] => {
+  const pctOf = (c: DetailedAttendanceCourse): number => {
+    if (c.total > 0) return (c.attended / c.total) * 100;
+    return Number.isFinite(c.percentage) && c.total > 0
+      ? c.percentage
+      : Number.POSITIVE_INFINITY;
+  };
+  return [...courses].sort((a, b) => {
+    const diff = pctOf(a) - pctOf(b);
+    if (Math.abs(diff) > 1e-6) return diff;
+    return (a.courseTitle || '').localeCompare(b.courseTitle || '');
+  });
+};
+
+/**
+ * Attendance overview list matching retop-app's AttendanceDetailCard:
+ * - Sorted low-to-high attendance % (unconducted courses last)
+ * - No course code on left rows (course title + attended/total ratio + optional Debarred badge)
+ * - Bare bold expanded percentage on the right (no background pill)
+ * - No .mtrl-list overflow clipping so every course scrolls cleanly without cutting the bottom row
+ */
 export const CourseList = ({
   courses,
   selectedKey,
@@ -44,34 +54,31 @@ export const CourseList = ({
   isNinePointer: boolean;
   onSelect: (key: string) => void;
 }) => {
-  // M3E moves focus on Arrow/Home/End; selection follows that focus.
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const option = (document.activeElement as HTMLElement | null)?.closest?.(
-      'm3e-list-option',
-    ) as (HTMLElement & { dataset: DOMStringMap }) | null;
-    const key = option?.dataset.courseKey;
-    if (key && key !== selectedKey) onSelect(key);
-  };
+  const sortedCourses = useMemo(() => sortCoursesLowToHigh(courses), [courses]);
 
-  const handleChange = (event: { target: EventTarget | null }) => {
-    const value = (event.target as HTMLElement & { value?: string })?.value;
-    if (typeof value === 'string' && value && value !== selectedKey) {
-      onSelect(value);
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const idx = sortedCourses.findIndex((c) => courseKey(c) === selectedKey);
+    if (sortedCourses.length === 0) return;
+    let nextIdx = -1;
+    if (event.key === 'ArrowDown') nextIdx = (idx + 1) % sortedCourses.length;
+    else if (event.key === 'ArrowUp')
+      nextIdx = (idx - 1 + sortedCourses.length) % sortedCourses.length;
+    else if (event.key === 'Home') nextIdx = 0;
+    else if (event.key === 'End') nextIdx = sortedCourses.length - 1;
+    if (nextIdx >= 0) {
+      event.preventDefault();
+      onSelect(courseKey(sortedCourses[nextIdx]));
     }
   };
 
   return (
-    <M3eSelectionList
-      hide-selection-indicator
+    <div
+      role="listbox"
       aria-label="Courses"
-      variant="segmented"
-      style={listSurfaceStyle}
-      onChange={handleChange}
       onKeyDown={handleKeyDown}
-      className="rounded-2xl overflow-hidden pt-1 pr-1"
+      className="flex shrink-0 flex-col gap-[2px] pt-1 overflow-visible"
     >
-      {courses.map((course) => {
+      {sortedCourses.map((course, idx) => {
         const key = courseKey(course);
         const tone = attendanceTone(
           course.percentage,
@@ -79,41 +86,58 @@ export const CourseList = ({
           course.total,
         );
         const selected = key === selectedKey;
+        const isFirst = idx === 0;
+        const isLast = idx === sortedCourses.length - 1;
+        const isBelow = course.debarStatus !== '-' || tone === 'critical';
         return (
-          <M3eListOption
+          <button
             key={key}
-            value={key}
-            selected={selected}
+            type="button"
+            role="option"
+            aria-selected={selected}
+            aria-current={selected ? 'true' : undefined}
+            aria-label={`${course.courseTitle}, ${displayPercentage(course.percentage, course.total)} attendance, ${TONE_LABEL[tone]}`}
             data-course-key={key}
             onClick={() => onSelect(key)}
-            aria-label={`${course.courseTitle}, ${course.courseCode}, ${displayPercentage(course.percentage, course.total)} attendance, ${TONE_LABEL[tone]}`}
-            aria-current={selected ? 'true' : undefined}
-            className="group first:rounded-t-2xl last:rounded-b-2xl"
+            className={`group flex w-full shrink-0 items-center justify-between gap-3 px-4 py-3 text-left border-0 cursor-pointer active:scale-[0.99] transition-[transform,background-color] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) ${
+              isFirst ? 'rounded-t-[18px]' : 'rounded-t-[4px]'
+            } ${isLast ? 'rounded-b-[18px]' : 'rounded-b-[4px]'} ${
+              selected
+                ? 'bg-(--mtrl-sys-color-surface-container-highest) text-(--mtrl-sys-color-on-surface)'
+                : 'bg-(--mtrl-sys-color-surface-container-high) hover:bg-(--mtrl-sys-color-surface-container-highest) text-(--mtrl-sys-color-on-surface)'
+            }`}
           >
-            <span
-              slot="supporting-text"
-              className="flex items-center gap-1.5 text-xs text-(--text-muted)"
-            >
-              <span className="font-medium">{course.courseCode}</span>
-              {course.debarStatus !== '-' && (
-                <span className="text-(--att-danger) font-medium">
-                  Debarred
+            <div className="flex flex-col min-w-0 flex-1 gap-0.5">
+              <span className="text-[14px] font-medium leading-snug break-words">
+                {course.courseTitle}
+              </span>
+              {(course.total > 0 || course.debarStatus !== '-') && (
+                <span className="flex items-center gap-1.5 text-[11px]">
+                  {course.total > 0 && (
+                    <span
+                      className={`font-medium ${
+                        isBelow
+                          ? 'text-(--att-danger)'
+                          : 'text-(--mtrl-sys-color-on-surface-variant)'
+                      }`}
+                    >
+                      {course.attended}/{course.total}
+                    </span>
+                  )}
+                  {course.debarStatus !== '-' && (
+                    <Badge tone="error">Debarred</Badge>
+                  )}
                 </span>
               )}
-            </span>
-            <span className="text-xs font-medium text-(--text-main) group-hover:text-(--accent-base) transition-colors wrap-break-words">
-              {course.courseTitle}
-            </span>
-            <div slot="trailing" className="shrink-0 text-right pl-2">
-              <span
-                className={`block font-medium text-sm leading-none group-hover:text-(--accent-base) transition-colors ${TONE_TEXT[tone]}`}
-              >
-                {displayPercentage(course.percentage, course.total)}
-              </span>
             </div>
-          </M3eListOption>
+            <span
+              className={`shrink-0 pl-2 font-expanded font-extrabold text-[22px] leading-none whitespace-nowrap ${TONE_TEXT[tone]}`}
+            >
+              {displayPercentage(course.percentage, course.total)}
+            </span>
+          </button>
         );
       })}
-    </M3eSelectionList>
+    </div>
   );
 };

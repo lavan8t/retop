@@ -83,6 +83,37 @@ describe('what-if forecast advice', () => {
 
   it('still shows forecast advice when classes exist', async () => {
     await mount(course(18, 20));
-    expect(host.textContent).toContain('Can skip');
+    expect(host.textContent).toContain(
+      'You can miss 5 of the 10 remaining classes.',
+    );
+  });
+
+  it('renders no circular progress ring and steps attendance with connected button groups', async () => {
+    await mount(course(18, 20));
+    expect(host.querySelector('[role="progressbar"]')).toBeNull();
+    expect(host.querySelector('svg circle')).toBeNull();
+
+    const groups = host.querySelectorAll('.mtrl-button-group--connected');
+    expect(groups.length).toBe(2);
+
+    const decAttend = host.querySelector(
+      'button[aria-label="Decrease Attend"]',
+    ) as HTMLButtonElement;
+    const incAttend = host.querySelector(
+      'button[aria-label="Increase Attend"]',
+    ) as HTMLButtonElement;
+    expect(decAttend.disabled).toBe(true);
+
+    await act(async () => {
+      incAttend.click();
+    });
+    expect(host.textContent).toContain('19/21 classes');
+    expect(decAttend.disabled).toBe(false);
+
+    await act(async () => {
+      decAttend.click();
+    });
+    expect(host.textContent).toContain('18/20 classes');
+    expect(decAttend.disabled).toBe(true);
   });
 });

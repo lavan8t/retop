@@ -10,55 +10,77 @@
   --font-size-badge: 0.6875rem;
   --font-size-mono: 0.75rem;
 
-  --accent-base: var(--md-sys-color-primary, #3b82f6);
-  --bg-main: var(--md-sys-color-background, #09090b);
-  --bg-card: var(--md-sys-color-surface, #18181b);
-  --bg-surface: var(--md-sys-color-surface-variant, #18181b);
+  --accent-base: var(--mtrl-sys-color-primary, #3b82f6);
+  --bg-main: var(--mtrl-sys-color-background, #09090b);
+  --bg-card: var(--mtrl-sys-color-surface, #18181b);
+  --bg-surface: var(--mtrl-sys-color-surface-variant, #18181b);
   --bg-primary-container: var(
-    --md-sys-color-primary-container,
+    --mtrl-sys-color-primary-container,
     color-mix(in srgb, var(--accent-base) 18%, var(--bg-card))
   );
   --text-on-primary-container: var(
-    --md-sys-color-on-primary-container,
+    --mtrl-sys-color-on-primary-container,
     var(--text-main)
   );
   --bg-highlight: color-mix(
     in srgb,
-    var(--md-sys-color-primary, #3b82f6) 15%,
-    var(--md-sys-color-surface, #18181b)
+    var(--mtrl-sys-color-primary, #3b82f6) 15%,
+    var(--mtrl-sys-color-surface, #18181b)
   );
   --border-main: var(
-    --md-sys-color-outline,
+    --mtrl-sys-color-outline,
     color-mix(in srgb, var(--text-muted, #94a3b8) 35%, transparent)
   );
   --border-dim: var(
-    --md-sys-color-outline-variant,
+    --mtrl-sys-color-outline-variant,
     color-mix(in srgb, var(--text-muted, #94a3b8) 20%, transparent)
   );
-  --text-main: var(--md-sys-color-on-background, #f8fafc);
-  --text-muted: var(--md-sys-color-on-surface-variant, #94a3b8);
+  --text-main: var(--mtrl-sys-color-on-background, #f8fafc);
+  --text-muted: var(--mtrl-sys-color-on-surface-variant, #94a3b8);
   --text-dim: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface-variant, #94a3b8) 70%,
+    var(--mtrl-sys-color-on-surface-variant, #94a3b8) 70%,
     transparent
   );
-  --text-inverse: var(--md-sys-color-on-primary, #ffffff);
+  --text-inverse: var(--mtrl-sys-color-on-primary, #ffffff);
   --shadow-main: transparent;
 
   /* Semantic roles alias injected Material 3 tokens — no standalone palette */
-  --color-success: var(--md-sys-color-success, var(--md-sys-color-primary));
-  --color-warning: var(--md-sys-color-warning, var(--md-sys-color-secondary));
-  --color-error: var(--md-sys-color-error);
-  --color-info: var(--md-sys-color-info, var(--md-sys-color-primary));
-  --color-purple: var(--md-sys-color-tertiary, var(--md-sys-color-primary));
+  --color-success: var(--mtrl-sys-color-success, var(--mtrl-sys-color-primary));
+  --color-warning: var(
+    --mtrl-sys-color-warning,
+    var(--mtrl-sys-color-secondary)
+  );
+  --color-error: var(--mtrl-sys-color-error);
+  --color-info: var(--mtrl-sys-color-info, var(--mtrl-sys-color-primary));
+  --color-purple: var(--mtrl-sys-color-tertiary, var(--mtrl-sys-color-primary));
   --color-cyan: var(--color-info);
 
   --card-cyan: var(--color-cyan);
   --card-lime: var(--color-success);
   --card-yellow: var(--color-warning);
-  --card-blue: var(--md-sys-color-primary);
+  --card-blue: var(--mtrl-sys-color-primary);
   --card-red: var(--color-error);
   --card-purple: var(--color-purple);
+
+  /* High-contrast grade spectrum palette (WCAG >= 4.7:1, matching GradeSpectrumColors.kt) */
+  --grade-fill-f: #b33939;
+  --grade-fill-e: #b04e18;
+  --grade-fill-d: #8c6508;
+  --grade-fill-c: #2462a3;
+  --grade-fill-b: #136d7e;
+  --grade-fill-a: #1b734e;
+  --grade-fill-s: #127a46;
+  --grade-fill-other: #475569;
+
+  --grade-text-f: #ff8a80;
+  --grade-text-e: #ffab70;
+  --grade-text-d: #ffd54f;
+  --grade-text-c: #82b1ff;
+  --grade-text-b: #4dd0e1;
+  --grade-text-a: #69f0ae;
+  --grade-text-s: #34d399;
+  --grade-text-other: #e2e8f0;
 }
 
 /* Digital ID card: neutralise variable-font weight so it reads like a real card. */
@@ -67,63 +89,81 @@
 }
 
 [data-theme='light'] {
-  --accent-base: var(--md-sys-color-primary, #3b82f6);
-  --bg-main: var(--md-sys-color-background, #f8fafc);
-  --bg-card: var(--md-sys-color-surface, #ffffff);
-  --bg-surface: var(--md-sys-color-surface-variant, #ffffff);
+  --accent-base: var(--mtrl-sys-color-primary, #3b82f6);
+  --bg-main: var(--mtrl-sys-color-background, #f8fafc);
+  --bg-card: var(--mtrl-sys-color-surface, #ffffff);
+  --bg-surface: var(--mtrl-sys-color-surface-variant, #ffffff);
   --bg-primary-container: var(
-    --md-sys-color-primary-container,
+    --mtrl-sys-color-primary-container,
     color-mix(in srgb, var(--accent-base) 14%, #ffffff)
   );
   --text-on-primary-container: var(
-    --md-sys-color-on-primary-container,
+    --mtrl-sys-color-on-primary-container,
     var(--text-main)
   );
   --bg-highlight: color-mix(
     in srgb,
-    var(--md-sys-color-primary, #3b82f6) 10%,
-    var(--md-sys-color-surface, #ffffff)
+    var(--mtrl-sys-color-primary, #3b82f6) 10%,
+    var(--mtrl-sys-color-surface, #ffffff)
   );
   --border-main: var(
-    --md-sys-color-outline,
+    --mtrl-sys-color-outline,
     color-mix(in srgb, var(--text-muted, #475569) 35%, transparent)
   );
   --border-dim: var(
-    --md-sys-color-outline-variant,
+    --mtrl-sys-color-outline-variant,
     color-mix(in srgb, var(--text-muted, #475569) 20%, transparent)
   );
-  --text-main: var(--md-sys-color-on-background, #0f172a);
-  --text-muted: var(--md-sys-color-on-surface-variant, #475569);
+  --text-main: var(--mtrl-sys-color-on-background, #0f172a);
+  --text-muted: var(--mtrl-sys-color-on-surface-variant, #475569);
   --text-dim: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface-variant, #475569) 70%,
+    var(--mtrl-sys-color-on-surface-variant, #475569) 70%,
     transparent
   );
-  --text-inverse: var(--md-sys-color-on-primary, #ffffff);
+  --text-inverse: var(--mtrl-sys-color-on-primary, #ffffff);
   --shadow-main: transparent;
+
+  --grade-text-f: #b33939;
+  --grade-text-e: #b04e18;
+  --grade-text-d: #8c6508;
+  --grade-text-c: #2462a3;
+  --grade-text-b: #136d7e;
+  --grade-text-a: #1b734e;
+  --grade-text-s: #127a46;
+  --grade-text-other: #475569;
 }
 
 [data-theme='amoled'] {
-  --accent-base: var(--md-sys-color-primary, #3b82f6);
+  --accent-base: var(--mtrl-sys-color-primary, #3b82f6);
   --bg-main: #000000;
   --bg-card: #000000;
   --bg-surface: #000000;
   --bg-primary-container: var(
-    --md-sys-color-primary-container,
+    --mtrl-sys-color-primary-container,
     color-mix(in srgb, var(--accent-base) 20%, #000000)
   );
   --text-on-primary-container: var(
-    --md-sys-color-on-primary-container,
+    --mtrl-sys-color-on-primary-container,
     #ffffff
   );
   --bg-highlight: #111111;
-  --border-main: var(--md-sys-color-outline, #27272a);
-  --border-dim: var(--md-sys-color-outline-variant, #18181b);
+  --border-main: var(--mtrl-sys-color-outline, #27272a);
+  --border-dim: var(--mtrl-sys-color-outline-variant, #18181b);
   --text-main: #ffffff;
   --text-muted: #a3a3a3;
   --text-dim: #737373;
-  --text-inverse: var(--md-sys-color-on-primary, #ffffff);
+  --text-inverse: var(--mtrl-sys-color-on-primary, #ffffff);
   --shadow-main: transparent;
+
+  --grade-text-f: #b33939;
+  --grade-text-e: #b04e18;
+  --grade-text-d: #8c6508;
+  --grade-text-c: #2462a3;
+  --grade-text-b: #136d7e;
+  --grade-text-a: #1b734e;
+  --grade-text-s: #127a46;
+  --grade-text-other: #475569;
 }
 
 /* ── Mandatory VTOP Word Styling (Times New Roman Bold everywhere) ── */

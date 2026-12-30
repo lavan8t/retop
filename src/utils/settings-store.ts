@@ -4,20 +4,35 @@ import { getAppRoot } from './bridge';
 import { MirroredVtopTheme, writeMirroredVtopTheme } from './vtopThemeMirror';
 import { QuickLink } from '../types/vtop';
 import {
-  argbFromHex,
-  hexFromArgb,
+  createScheme,
+  applyScheme,
   Hct,
-  TonalPalette,
-  SchemeVibrant,
-  SchemeTonalSpot,
-  SchemeExpressive,
-  SchemeContent,
-  SchemeFidelity,
-  SchemeFruitSalad,
-  SchemeRainbow,
-  SchemeNeutral,
-  SchemeMonochrome,
-} from '@material/material-color-utilities';
+  vibrant,
+  tonalSpot,
+  expressive,
+  content,
+  fidelity,
+  fruitSalad,
+  rainbow,
+  neutral,
+  monochrome,
+  type SchemeFactory,
+} from 'material/theme';
+
+const hexToArgb = (hex: string): number => {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  return (0xff000000 | parseInt(full, 16)) >>> 0;
+};
+
+const argbToHex = (argb: number): string =>
+  '#' + (argb & 0xffffff).toString(16).padStart(6, '0');
 
 export type ColorSchemeStyle =
   | 'vibrant'
@@ -62,9 +77,9 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   defaultView: 'modern',
-  themeMode: 'dark',
+  themeMode: 'auto',
   vtopThemeMode: 'same',
-  accentColor: 'orange',
+  accentColor: 'blue',
   colorSchemeStyle: 'vibrant',
   blurCgpa: false,
   pureBlack: false,
@@ -87,42 +102,38 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ],
 };
 
-/** Accent presets from retop-app (Settings > Appearance). */
+/** Monet seed colors matching retop-app's Theme.kt / Monet.kt (SchemeVibrant). */
 export const MATERIAL_ACCENTS: Record<string, string> = {
-  blue: '#1B5299',
-  red: '#C01221',
-  green: '#0F5223',
-  purple: '#7D00B8',
-  yellow: '#F5B300',
-  grey: '#808080',
+  blue: '#0056D2',
+  red: '#BA1A1A',
+  green: '#006D32',
+  purple: '#6750A4',
+  yellow: '#6B5E00',
+  grey: '#5E5E62',
+};
+
+const SCHEME_VARIANTS: Record<ColorSchemeStyle, SchemeFactory> = {
+  vibrant,
+  tonal: tonalSpot,
+  expressive,
+  content,
+  fidelity,
+  fruitSalad,
+  rainbow,
+  neutral,
+  monochrome,
 };
 
 function createMaterialScheme(
-  hct: Hct,
+  seedHex: string,
   isDark: boolean,
   style: ColorSchemeStyle = 'vibrant',
 ) {
-  switch (style) {
-    case 'tonal':
-      return new SchemeTonalSpot(hct, isDark, 0.0);
-    case 'expressive':
-      return new SchemeExpressive(hct, isDark, 0.0);
-    case 'content':
-      return new SchemeContent(hct, isDark, 0.0);
-    case 'fidelity':
-      return new SchemeFidelity(hct, isDark, 0.0);
-    case 'fruitSalad':
-      return new SchemeFruitSalad(hct, isDark, 0.0);
-    case 'rainbow':
-      return new SchemeRainbow(hct, isDark, 0.0);
-    case 'neutral':
-      return new SchemeNeutral(hct, isDark, 0.0);
-    case 'monochrome':
-      return new SchemeMonochrome(hct, isDark, 0.0);
-    case 'vibrant':
-    default:
-      return new SchemeVibrant(hct, isDark, 0.0);
-  }
+  return createScheme(seedHex, {
+    variant: SCHEME_VARIANTS[style] || vibrant,
+    mode: isDark ? 'dark' : 'light',
+    contrast: 0,
+  });
 }
 
 const resolveAccent = (colorKey: string): string =>
@@ -137,10 +148,9 @@ const accentTone = (
   fallback: string,
 ): string => {
   try {
-    const palette = TonalPalette.fromHct(
-      Hct.fromInt(argbFromHex(resolveAccent(colorKey))),
-    );
-    return hexFromArgb(palette.tone(tone));
+    const seed = resolveAccent(colorKey);
+    const scheme = createScheme(seed, { variant: tonalSpot, mode: 'dark' });
+    return argbToHex(scheme.primaryPalette.tone(tone));
   } catch {
     return fallback;
   }
@@ -200,17 +210,29 @@ export const applyTheme = (settings: AppSettings) => {
     }
   }
 
-  if (root) root.setAttribute('data-theme', appliedTheme);
-  if (offlineRoot && offlineRoot !== root)
-    offlineRoot.setAttribute('data-theme', appliedTheme);
+  const isDark = appliedTheme === 'dark' || appliedTheme === 'amoled';
+  const themeTargets = [
+    root,
+    offlineRoot && offlineRoot !== root ? offlineRoot : null,
+  ].filter((el): el is HTMLElement => Boolean(el));
+
+  for (const target of themeTargets) {
+    target.setAttribute('data-theme', appliedTheme);
+    target.setAttribute('data-theme-mode', isDark ? 'dark' : 'light');
+  }
 
   const vtopTheme = settings.vtopThemeMode || 'same';
   const appliedVtopTheme: MirroredVtopTheme =
     vtopTheme === 'same' ? appliedTheme : vtopTheme;
   if (appliedVtopTheme === 'none') {
     document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-theme-mode');
   } else {
     document.documentElement.setAttribute('data-theme', appliedVtopTheme);
+    document.documentElement.setAttribute(
+      'data-theme-mode',
+      appliedVtopTheme === 'light' ? 'light' : 'dark',
+    );
   }
 
   if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
@@ -236,32 +258,39 @@ export const applyTheme = (settings: AppSettings) => {
     (settings as any).accentColor === 'monochrome' ||
     settings.colorSchemeStyle === 'monochrome';
   const baseColor =
-    MATERIAL_ACCENTS[settings.accentColor] || MATERIAL_ACCENTS.grey;
-  const isDark = appliedTheme === 'dark' || appliedTheme === 'amoled';
+    MATERIAL_ACCENTS[settings.accentColor] || MATERIAL_ACCENTS.blue;
 
-  const hct = Hct.fromInt(argbFromHex(baseColor));
+  const hct = Hct.fromInt(hexToArgb(baseColor));
   const scheme = isMonochrome
-    ? new SchemeMonochrome(hct, isDark, 0.0)
-    : createMaterialScheme(hct, isDark, settings.colorSchemeStyle || 'vibrant');
+    ? createMaterialScheme(baseColor, isDark, 'monochrome')
+    : createMaterialScheme(
+        baseColor,
+        isDark,
+        settings.colorSchemeStyle || 'vibrant',
+      );
+
+  // Let `material/theme` write the canonical `--mtrl-sys-color-*` tokens onto
+  // every themed root so all `material` components pick up light/dark/accent.
+  const allTargets = [...themeTargets, document.documentElement];
+  for (const target of allTargets) {
+    applyScheme(scheme, target, { prefix: 'mtrl' });
+  }
 
   const primaryHex = isMonochrome
     ? isDark
       ? '#a1a1aa'
       : '#52525b'
-    : hexFromArgb(scheme.primary);
+    : argbToHex(scheme.primary);
 
   const docStyle = document.documentElement.style;
-  if (root) root.style.setProperty('--accent-base', primaryHex);
-  if (offlineRoot && offlineRoot !== root)
-    offlineRoot.style.setProperty('--accent-base', primaryHex);
-  docStyle.setProperty('--accent-base', primaryHex);
+  for (const target of allTargets) {
+    target.style.setProperty('--accent-base', primaryHex);
+  }
 
   // The open loader lives in the light DOM, outside retop's themed root.
   const splash = document.getElementById('retop-open-loader');
   if (splash) {
     splash.style.setProperty('--accent-base', primaryHex);
-    // The early cloak declares `background: ... !important`, so an inline
-    // assignment without priority is ignored and the logo always gets dark.
     splash.style.setProperty(
       'background',
       appliedTheme === 'light' ? '#ffffff' : '#09090b',
@@ -271,25 +300,24 @@ export const applyTheme = (settings: AppSettings) => {
 
   // Dark text tone for accent-filled surfaces (login button). Tone 20 of the
   // accent hue stays legible on the light accent tones used in dark themes.
-  const accentOnDark = hexFromArgb(Hct.from(hct.hue, hct.chroma, 20).toInt());
-  if (root) root.style.setProperty('--accent-on-dark', accentOnDark);
-  if (offlineRoot && offlineRoot !== root)
-    offlineRoot.style.setProperty('--accent-on-dark', accentOnDark);
-  docStyle.setProperty('--accent-on-dark', accentOnDark);
+  const accentOnDark = argbToHex(Hct.from(hct.hue, hct.chroma, 20).toInt());
+  for (const target of allTargets) {
+    target.style.setProperty('--accent-on-dark', accentOnDark);
+  }
 
   const makeTonal = (hex: string) => {
-    const colorHct = Hct.fromInt(argbFromHex(hex));
+    const colorHct = Hct.fromInt(hexToArgb(hex));
     return {
-      base: hexFromArgb(
+      base: argbToHex(
         Hct.from(colorHct.hue, colorHct.chroma, isDark ? 80 : 40).toInt(),
       ),
-      onBase: hexFromArgb(
+      onBase: argbToHex(
         Hct.from(colorHct.hue, colorHct.chroma, isDark ? 20 : 100).toInt(),
       ),
-      container: hexFromArgb(
+      container: argbToHex(
         Hct.from(colorHct.hue, colorHct.chroma, isDark ? 30 : 90).toInt(),
       ),
-      onContainer: hexFromArgb(
+      onContainer: argbToHex(
         Hct.from(colorHct.hue, colorHct.chroma, isDark ? 90 : 10).toInt(),
       ),
     };
@@ -300,40 +328,40 @@ export const applyTheme = (settings: AppSettings) => {
   const info = makeTonal('#0ea5e9');
 
   const sysColors: Record<string, string> = {
-    primary: hexFromArgb(scheme.primary),
-    'on-primary': hexFromArgb(scheme.onPrimary),
-    'primary-container': hexFromArgb(scheme.primaryContainer),
-    'on-primary-container': hexFromArgb(scheme.onPrimaryContainer),
-    secondary: hexFromArgb(scheme.secondary),
-    'on-secondary': hexFromArgb(scheme.onSecondary),
-    'secondary-container': hexFromArgb(scheme.secondaryContainer),
-    'on-secondary-container': hexFromArgb(scheme.onSecondaryContainer),
-    tertiary: hexFromArgb(scheme.tertiary),
-    'on-tertiary': hexFromArgb(scheme.onTertiary),
-    'tertiary-container': hexFromArgb(scheme.tertiaryContainer),
-    'on-tertiary-container': hexFromArgb(scheme.onTertiaryContainer),
-    error: hexFromArgb(scheme.error),
-    'on-error': hexFromArgb(scheme.onError),
-    'error-container': hexFromArgb(scheme.errorContainer),
-    'on-error-container': hexFromArgb(scheme.onErrorContainer),
-    background: hexFromArgb(scheme.background),
-    'on-background': hexFromArgb(scheme.onBackground),
-    surface: hexFromArgb(scheme.surface),
-    'on-surface': hexFromArgb(scheme.onSurface),
-    'surface-variant': hexFromArgb(scheme.surfaceVariant),
-    'on-surface-variant': hexFromArgb(scheme.onSurfaceVariant),
-    outline: hexFromArgb(scheme.outline),
-    'outline-variant': hexFromArgb(scheme.outlineVariant),
-    'inverse-surface': hexFromArgb(scheme.inverseSurface),
-    'inverse-on-surface': hexFromArgb(scheme.inverseOnSurface),
-    'inverse-primary': hexFromArgb(scheme.inversePrimary),
-    'surface-dim': hexFromArgb(scheme.surfaceDim),
-    'surface-bright': hexFromArgb(scheme.surfaceBright),
-    'surface-container-lowest': hexFromArgb(scheme.surfaceContainerLowest),
-    'surface-container-low': hexFromArgb(scheme.surfaceContainerLow),
-    'surface-container': hexFromArgb(scheme.surfaceContainer),
-    'surface-container-high': hexFromArgb(scheme.surfaceContainerHigh),
-    'surface-container-highest': hexFromArgb(scheme.surfaceContainerHighest),
+    primary: argbToHex(scheme.primary),
+    'on-primary': argbToHex(scheme.onPrimary),
+    'primary-container': argbToHex(scheme.primaryContainer),
+    'on-primary-container': argbToHex(scheme.onPrimaryContainer),
+    secondary: argbToHex(scheme.secondary),
+    'on-secondary': argbToHex(scheme.onSecondary),
+    'secondary-container': argbToHex(scheme.secondaryContainer),
+    'on-secondary-container': argbToHex(scheme.onSecondaryContainer),
+    tertiary: argbToHex(scheme.tertiary),
+    'on-tertiary': argbToHex(scheme.onTertiary),
+    'tertiary-container': argbToHex(scheme.tertiaryContainer),
+    'on-tertiary-container': argbToHex(scheme.onTertiaryContainer),
+    error: argbToHex(scheme.error),
+    'on-error': argbToHex(scheme.onError),
+    'error-container': argbToHex(scheme.errorContainer),
+    'on-error-container': argbToHex(scheme.onErrorContainer),
+    background: argbToHex(scheme.background),
+    'on-background': argbToHex(scheme.onBackground),
+    surface: argbToHex(scheme.surface),
+    'on-surface': argbToHex(scheme.onSurface),
+    'surface-variant': argbToHex(scheme.surfaceVariant),
+    'on-surface-variant': argbToHex(scheme.onSurfaceVariant),
+    outline: argbToHex(scheme.outline),
+    'outline-variant': argbToHex(scheme.outlineVariant),
+    'inverse-surface': argbToHex(scheme.inverseSurface),
+    'inverse-on-surface': argbToHex(scheme.inverseOnSurface),
+    'inverse-primary': argbToHex(scheme.inversePrimary),
+    'surface-dim': argbToHex(scheme.surfaceDim),
+    'surface-bright': argbToHex(scheme.surfaceBright),
+    'surface-container-lowest': argbToHex(scheme.surfaceContainerLowest),
+    'surface-container-low': argbToHex(scheme.surfaceContainerLow),
+    'surface-container': argbToHex(scheme.surfaceContainer),
+    'surface-container-high': argbToHex(scheme.surfaceContainerHigh),
+    'surface-container-highest': argbToHex(scheme.surfaceContainerHighest),
     success: success.base,
     'on-success': success.onBase,
     'success-container': success.container,
@@ -372,14 +400,14 @@ export const applyTheme = (settings: AppSettings) => {
     '--att-warn-container': warning.container,
     '--att-on-warn-container': warning.onContainer,
 
-    '--att-danger': hexFromArgb(scheme.error),
-    '--att-text-danger': hexFromArgb(scheme.onError),
-    '--att-danger-container': hexFromArgb(scheme.errorContainer),
-    '--att-on-danger-container': hexFromArgb(scheme.onErrorContainer),
+    '--att-danger': argbToHex(scheme.error),
+    '--att-text-danger': argbToHex(scheme.onError),
+    '--att-danger-container': argbToHex(scheme.errorContainer),
+    '--att-on-danger-container': argbToHex(scheme.onErrorContainer),
 
     '--color-success': success.base,
     '--color-warning': warning.base,
-    '--color-error': hexFromArgb(scheme.error),
+    '--color-error': argbToHex(scheme.error),
     '--color-info': info.base,
   };
 
@@ -393,23 +421,20 @@ export const applyTheme = (settings: AppSettings) => {
     '0x': '0',
   };
   const animScale = animScaleMap[settings.animationScale ?? '1x'] ?? '1';
-  if (root) root.style.setProperty('--anim-scale', animScale);
-  if (offlineRoot && offlineRoot !== root)
-    offlineRoot.style.setProperty('--anim-scale', animScale);
-  docStyle.setProperty('--anim-scale', animScale);
+  for (const target of allTargets) {
+    target.style.setProperty('--anim-scale', animScale);
+  }
 
   for (const [name, val] of Object.entries(sysColors)) {
-    if (root) root.style.setProperty(`--md-sys-color-${name}`, val);
-    if (offlineRoot && offlineRoot !== root)
-      offlineRoot.style.setProperty(`--md-sys-color-${name}`, val);
-    docStyle.setProperty(`--md-sys-color-${name}`, val);
+    for (const target of allTargets) {
+      target.style.setProperty(`--mtrl-sys-color-${name}`, val);
+    }
   }
 
   for (const [name, val] of Object.entries(extendedTokens)) {
-    if (root) root.style.setProperty(name, val);
-    if (offlineRoot && offlineRoot !== root)
-      offlineRoot.style.setProperty(name, val);
-    docStyle.setProperty(name, val);
+    for (const target of allTargets) {
+      target.style.setProperty(name, val);
+    }
   }
 };
 

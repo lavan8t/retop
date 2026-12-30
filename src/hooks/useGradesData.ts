@@ -9,6 +9,7 @@ import {
 } from '../parsers/grades';
 import { parseTimetable } from '../parsers/timetable';
 import { GradesData, GradeCourse, GradeHistoryData } from '../types/vtop';
+import { summarizeAggregatedCourses } from '../components/grades/gradeLogic';
 import { useDataStore } from '../store/dataStore';
 
 export function useGradesData(
@@ -21,6 +22,9 @@ export function useGradesData(
   const [loading, setLoading] = useState(true);
   const [gradesData, setGradesData] = useState<GradesData | null>(null);
   const [historyData, setHistoryData] = useState<GradeHistoryData | null>(null);
+  const [allSemesterGrades, setAllSemesterGrades] = useState<
+    Record<string, GradesData>
+  >({});
   const [fetchingGrades, setFetchingGrades] = useState(false);
   const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
   const [fetchingDetails, setFetchingDetails] = useState(false);
@@ -127,6 +131,56 @@ export function useGradesData(
     init();
     fetchHistory();
   }, [network, semesters.length]);
+
+  useEffect(() => {
+    if (!semesters || semesters.length === 0) return;
+    if (useDataStore.getState().status === 'Demo Mode Active') return;
+    let cancelled = false;
+    const regNo =
+      useDataStore.getState().user?.regNo ||
+      (typeof localStorage !== 'undefined'
+        ? localStorage.getItem('retop_lastAuthId') || ''
+        : '');
+    const joinMatch = (network?.authorizedID || regNo).trim().match(/^(\d{2})/);
+    const joinYear = joinMatch ? parseInt(joinMatch[1], 10) : null;
+
+    const loadAll = async () => {
+      const candidates = semesters.filter((sem) => {
+        if (!sem.id || sem.id === selectedSem) return false;
+        if (!joinYear) return true;
+        const m =
+          (sem.label || '').match(/(?:20)?(\d{2})[-/](?:20)?(\d{2})/) ||
+          sem.id.match(/20(\d{2})(\d{2})/);
+        const startYear = m ? parseInt(m[1], 10) : 0;
+        return startYear === 0 || startYear >= joinYear;
+      });
+      if (candidates.length === 0) return;
+
+      const entries = await Promise.all(
+        candidates.map(async (sem) => {
+          try {
+            const html = await network.getStudentGrades(sem.id, false, true);
+            const parsed = typeof html === 'string' ? parseGrades(html) : html;
+            return parsed ? ([sem.id, parsed] as const) : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      if (cancelled) return;
+      setAllSemesterGrades((prev) => {
+        const next = { ...prev };
+        for (const entry of entries) {
+          if (entry) next[entry[0]] = entry[1];
+        }
+        return next;
+      });
+    };
+    void loadAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [network, semesters, selectedSem]);
 
   useEffect(() => {
     if (!selectedSem) return;
@@ -404,83 +458,26 @@ export function useGradesData(
 
   const predictedCgpa = useMemo(() => {
     if (!isLatestSem || !gradesData) return null;
-
-    let totalCreditsEarned = parseFloat(
-      historyData?.cgpa?.creditsEarned || '0',
-    );
-    let currentCgpa = parseFloat(historyData?.cgpa?.cgpa || '0');
-
-    // If historyData.cgpa is missing or 0, compute from historyData.courses
-    if (
-      (totalCreditsEarned === 0 || isNaN(totalCreditsEarned)) &&
-      historyData?.courses &&
-      historyData.courses.length > 0
-    ) {
-      let earned = 0;
-      let pointsSum = 0;
-      const points: Record<string, number> = {
-        S: 10,
-        A: 9,
-        B: 8,
-        C: 7,
-        D: 6,
-        E: 5,
-        F: 0,
-      };
-      historyData.courses.forEach((c) => {
-        const cr = parseFloat(c.credits || '0');
-        const g = (c.grade || '').trim().toUpperCase();
-        if (points[g] !== undefined) {
-          earned += cr;
-          pointsSum += cr * points[g];
-        }
-      });
-      if (earned > 0) {
-        totalCreditsEarned = earned;
-        currentCgpa = pointsSum / earned;
-      }
-    }
-
-    const points: Record<string, number> = {
-      S: 10,
-      A: 9,
-      B: 8,
-      C: 7,
-      D: 6,
-      E: 5,
-      F: 0,
-    };
-    let semCredits = 0;
-    let semPoints = 0;
-
-    gradesData.courses.forEach((c) => {
-      if (c.notIncludedInGpa) return;
-      const credit = parseFloat(c.c || c.credits || '0');
-      const g = (
-        predictedGrades[c.courseId] ||
-        predictedGrades[c.code] ||
-        c.grade ||
-        ''
-      )
-        .trim()
-        .toUpperCase();
-      if (points[g] !== undefined) {
-        semCredits += credit;
-        semPoints += credit * points[g];
-      }
-    });
-
-    if (semCredits === 0) return null;
-
-    if (totalCreditsEarned === 0 || currentCgpa === 0 || isNaN(currentCgpa)) {
-      return (semPoints / semCredits).toFixed(2);
-    }
-
-    const totalPoints = totalCreditsEarned * currentCgpa;
-    const newTotalCredits = totalCreditsEarned + semCredits;
-    const newTotalPoints = totalPoints + semPoints;
-    return (newTotalPoints / newTotalCredits).toFixed(2);
-  }, [isLatestSem, historyData, gradesData, predictedGrades]);
+    const summary = summarizeAggregatedCourses([
+      ...(historyData?.courses ?? []).map((c) => ({
+        code: c.code,
+        credits: c.credits,
+        grade: c.grade,
+        notIncludedInGpa: false,
+      })),
+      ...gradesData.courses.map((c) => ({
+        code: c.code,
+        credits: c.c || c.credits,
+        grade:
+          predictedGrades[c.courseId] ||
+          predictedGrades[c.code] ||
+          c.grade ||
+          '-',
+        notIncludedInGpa: c.notIncludedInGpa,
+      })),
+    ]);
+    return summary.cgpa;
+  }, [isLatestSem, historyData?.courses, gradesData, predictedGrades]);
 
   const handleSetPredictedGrades: React.Dispatch<
     React.SetStateAction<Record<string, string>>
@@ -504,6 +501,7 @@ export function useGradesData(
     loading,
     gradesData,
     historyData,
+    allSemesterGrades,
     fetchingGrades,
     expandedCourseId,
     fetchingDetails,

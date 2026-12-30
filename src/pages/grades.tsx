@@ -1,14 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { VTOPNetwork } from '../utils/network';
-import { Error as ErrorIcon } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { Dropdown } from '../components/ui/Dropdown';
 import { OfflineNotSynced } from '../components/ui/OfflineNotSynced';
 import { GradeBreakdown } from '../components/grades/GradeBreakdown';
-import { CourseDetailBody } from '../components/grades/CourseDetailBody';
-import {
-  GradeCourseRow,
-  GRADE_LIST_STYLE,
-} from '../components/grades/GradeCourseRow';
+import { GradeDetailDialog } from '../components/grades/GradeDetailDialog';
+import { GradeCourseRow } from '../components/grades/GradeCourseRow';
 import { GradeHero } from '../components/grades/GradeHero';
 import {
   GradeTrendChart,
@@ -16,19 +12,15 @@ import {
 } from '../components/grades/GradeTrendChart';
 import { SemesterSection } from '../components/grades/SemesterSection';
 import {
-  gradeColorVar,
-  groupHistoryIntoSemesters,
+  aggregateHistorySemesters,
+  formatCompactTerm,
+  summarizeAggregatedCourses,
 } from '../components/grades/gradeLogic';
 import { useGradesData } from '../hooks/useGradesData';
 import { formatSemesterShorthand } from '../utils/formatting';
-import type { GradeCourse } from '../types/vtop';
-import { ensureM3eComponents } from '../utils/m3e';
-import {
-  M3eButton,
-  M3eButtonGroup,
-  M3eList,
-  M3eListItem,
-} from '../components/attendance/m3eTags';
+import { parseGradeDetails } from '../parsers/grades';
+import type { GradeCourse, GradeHistoryCourse } from '../types/vtop';
+import { MtrlButtonGroup, MtrlIcon } from '../components/mtrl';
 
 interface GradesPageProps {
   network: VTOPNetwork;
@@ -38,31 +30,19 @@ interface GradesPageProps {
   setSelectedSem: (sem: string) => void;
 }
 
-// The shared m3e.d.ts is deliberately loose and omits a few real element
-// props (name/checked/dismissible/style). Local aliases keep those tags typed
-// as the untyped custom elements they are without editing the shared file.
-const M3eDialog: any = 'm3e-dialog';
-
 const GRADE_OPTIONS = ['S', 'A', 'B', 'C', 'D', 'E', 'F', 'N'].map((g) => ({
   id: g,
   label: g,
 }));
 const NGCR_OPTIONS = ['P', 'F'].map((g) => ({ id: g, label: g }));
 
-/** Wide windows show detail inline; compact windows use the M3E dialog. */
-function useIsWide() {
-  const [wide, setWide] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(min-width: 1024px)').matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const handler = () => setWide(mq.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-  return wide;
+interface PopupTarget {
+  course: GradeCourse;
+  sourceEl: HTMLElement | null;
+  sourceRect: DOMRect | null;
+  sourceRadius: string;
+  isFinal: boolean;
+  semId: string;
 }
 
 export const GradesPage: React.FC<GradesPageProps> = ({
@@ -76,6 +56,7 @@ export const GradesPage: React.FC<GradesPageProps> = ({
     loading,
     gradesData,
     historyData,
+    allSemesterGrades,
     fetchingGrades,
     expandedCourseId,
     fetchingDetails,
@@ -93,14 +74,16 @@ export const GradesPage: React.FC<GradesPageProps> = ({
     setSelectedSem,
   );
 
-  const isWide = useIsWide();
   const [view, setView] = useState<'history' | 'curriculum'>('history');
   const [selectedPoint, setSelectedPoint] = useState<GradeTrendPoint | null>(
     null,
   );
-  const [expandedSemesters, setExpandedSemesters] = useState<Set<string>>(
-    () => new Set([selectedSem]),
+  const [collapsedSemesters, setCollapsedSemesters] = useState<Set<string>>(
+    () => new Set(),
   );
+  const [popupTarget, setPopupTarget] = useState<PopupTarget | null>(null);
+  const [popupLoading, setPopupLoading] = useState(false);
+  const popupReqRef = useRef(0);
   const headerRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const isLatestSem = Boolean(
@@ -112,10 +95,8 @@ export const GradesPage: React.FC<GradesPageProps> = ({
       : isLatestSem
         ? predictedGpa
         : null;
-  const isPredictedGpa =
-    isLatestSem &&
-    (!gradesData?.gpa || gradesData.gpa === '0.0' || gradesData.gpa === '0');
   const hasPredictions = isLatestSem && Object.keys(predictedGrades).length > 0;
+  const isPredictedGpa = hasPredictions;
 
   const handleResetPredictions = () => {
     setSelectedPoint(null);
@@ -127,35 +108,67 @@ export const GradesPage: React.FC<GradesPageProps> = ({
     } catch {}
   };
 
-  /** Dropdown selection resets the hero to the overall Cgpa. */
-  const handleSelectSem = (id: string) => {
+  /** Reset any hero selection back to overall CGPA when semester changes. */
+  useEffect(() => {
     setSelectedPoint(null);
-    setSelectedSem(id);
-  };
-
-  useEffect(() => {
-    void ensureM3eComponents();
-  }, []);
-
-  useEffect(() => {
     if (selectedSem) {
-      setExpandedSemesters((prev) => new Set(prev).add(selectedSem));
+      setCollapsedSemesters((prev) => {
+        if (!prev.has(selectedSem)) return prev;
+        const next = new Set(prev);
+        next.delete(selectedSem);
+        return next;
+      });
     }
   }, [selectedSem]);
 
-  const historySemesters = useMemo(
-    () => groupHistoryIntoSemesters(historyData?.courses ?? []),
-    [historyData],
-  );
-
-  const currentSemNumber = Math.max(
-    1,
-    semesters.findIndex((s) => s.id === selectedSem) + 1,
-  );
   const currentTerm =
+    formatCompactTerm(
+      semesters.find((s) => s.id === selectedSem)?.label || '',
+      selectedSem,
+    ) ||
     formatSemesterShorthand(
       semesters.find((s) => s.id === selectedSem)?.label || '',
-    ) || selectedSem;
+    ) ||
+    selectedSem;
+
+  const selectedCourseCodes = useMemo(
+    () =>
+      new Set(
+        (gradesData?.courses ?? []).map((c) =>
+          (c.code || '').trim().toUpperCase(),
+        ),
+      ),
+    [gradesData?.courses],
+  );
+
+  const mergedAllSemesterGrades = useMemo(
+    () =>
+      gradesData && selectedSem
+        ? { ...allSemesterGrades, [selectedSem]: gradesData }
+        : allSemesterGrades,
+    [allSemesterGrades, gradesData, selectedSem],
+  );
+
+  const historySemesters = useMemo(
+    () =>
+      aggregateHistorySemesters({
+        historyCourses: historyData?.courses ?? [],
+        semesters,
+        allSemesterGrades: mergedAllSemesterGrades,
+        selectedSemId: selectedSem,
+        selectedCourseCodes,
+        formatTerm: formatSemesterShorthand,
+      }),
+    [
+      historyData?.courses,
+      semesters,
+      mergedAllSemesterGrades,
+      selectedSem,
+      selectedCourseCodes,
+    ],
+  );
+
+  const currentSemNumber = historySemesters.length + 1;
 
   const courseKey = (course: GradeCourse) => course.courseId || course.code;
   const currentGradeOf = (course: GradeCourse) => {
@@ -176,40 +189,46 @@ export const GradesPage: React.FC<GradesPageProps> = ({
       predictedGrades[course.code];
     return Boolean(value && value !== course.grade);
   };
-  const gradeRows = [
-    ...(gradesData?.courses ?? []).map((c) => currentGradeOf(c)),
-    ...historySemesters.flatMap((sem) => sem.courses.map((c) => c.grade)),
-  ];
-  const hasUnpublishedGrades =
-    gradeRows.length > 0 && gradeRows.some((g) => !g || g.trim() === '-');
+  const aggregatedSummary = useMemo(() => {
+    const oldestFirst = [
+      ...[...historySemesters].reverse().flatMap((sem) =>
+        sem.courses.map((c) => ({
+          code: c.code,
+          credits: c.credits,
+          grade: c.grade,
+          notIncludedInGpa: false,
+        })),
+      ),
+      ...(gradesData?.courses ?? []).map((c) => ({
+        code: c.code,
+        credits: c.c || c.credits,
+        grade: currentGradeOf(c),
+        notIncludedInGpa: c.notIncludedInGpa,
+      })),
+    ];
+    return summarizeAggregatedCourses(oldestFirst);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historySemesters, gradesData?.courses, predictedGrades]);
 
-  const publishedCgpa = historyData?.cgpa?.cgpa ?? '';
-  const hasPublishedCgpa =
-    publishedCgpa !== '' && publishedCgpa !== '0.00' && publishedCgpa !== '0';
-  const heroCgpa = selectedPoint?.cgpa
-    ? selectedPoint.cgpa.toFixed(2)
-    : hasPredictions && predictedCgpa
-      ? predictedCgpa
-      : hasPublishedCgpa
-        ? publishedCgpa
+  const effectiveLatestCgpa = aggregatedSummary.cgpa;
+  const hasComputedCgpa = effectiveLatestCgpa !== null;
+  const heroCgpa =
+    selectedPoint && selectedPoint.cgpa !== null
+      ? `${selectedPoint.cgpa.toFixed(2)}${selectedPoint.isPredicted ? '*' : ''}`
+      : hasComputedCgpa
+        ? `${effectiveLatestCgpa}${hasPredictions ? '*' : ''}`
         : '—';
-  const heroLabel = selectedPoint
-    ? `${selectedPoint.semShort} · Cgpa`
-    : hasPredictions
-      ? 'Predicted cgpa'
-      : 'Cgpa';
+  const heroLabel = selectedPoint ? `${selectedPoint.semShort} · CGPA` : 'CGPA';
   const heroSubLabel = selectedPoint
     ? selectedPoint.gpa !== null
-      ? `Semester gpa ${selectedPoint.gpa.toFixed(2)}`
+      ? `Semester GPA ${selectedPoint.gpa.toFixed(2)}`
       : undefined
-    : hasPredictions
-      ? 'Based on your predicted grades'
-      : hasPublishedCgpa
-        ? `${historyData!.cgpa!.creditsEarned} credits earned`
-        : 'Cgpa not published for this semester';
+    : hasComputedCgpa
+      ? undefined
+      : 'CGPA not published for this semester';
 
   const toggleSemester = (key: string) =>
-    setExpandedSemesters((prev) => {
+    setCollapsedSemesters((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -222,7 +241,9 @@ export const GradesPage: React.FC<GradesPageProps> = ({
   ) => {
     if (e.key === 'Escape') {
       e.preventDefault();
-      setExpandedSemesters(new Set());
+      setCollapsedSemesters(
+        new Set([selectedSem, ...historySemesters.map((s) => s.key)]),
+      );
       return;
     }
     let next = index;
@@ -236,24 +257,105 @@ export const GradesPage: React.FC<GradesPageProps> = ({
     headerRefs.current[next]?.focus();
   };
 
-  const expandedCourse = gradesData?.courses.find(
-    (c) => c.courseId === expandedCourseId,
-  );
-  const dialogOpen = !isWide && Boolean(expandedCourse);
+  const openCoursePopup = async (
+    course: GradeCourse,
+    triggerEl: HTMLElement | null,
+    isFinal: boolean,
+    semId: string,
+    radius = '18px',
+  ) => {
+    const rect =
+      triggerEl?.closest('div')?.getBoundingClientRect() ??
+      (triggerEl ? triggerEl.getBoundingClientRect() : null);
+    setPopupTarget({
+      course,
+      sourceEl: triggerEl,
+      sourceRect: rect,
+      sourceRadius: radius,
+      isFinal,
+      semId,
+    });
+
+    if (
+      !course.courseId ||
+      (course.assessments && course.assessments.length > 0)
+    ) {
+      setPopupLoading(false);
+      return;
+    }
+
+    const req = ++popupReqRef.current;
+    setPopupLoading(true);
+    try {
+      const html = await network.getGradeDetails(semId, course.courseId);
+      if (req !== popupReqRef.current) return;
+      const details = typeof html === 'string' ? parseGradeDetails(html) : html;
+      setPopupTarget((prev) =>
+        prev && prev.course.courseId === course.courseId
+          ? { ...prev, course: { ...prev.course, ...details } }
+          : prev,
+      );
+    } catch {
+      // Keep the popup open with available summary info if detail fetch fails.
+    } finally {
+      if (req === popupReqRef.current) setPopupLoading(false);
+    }
+  };
+
+  const toHistoryGradeCourse = (
+    hc: GradeHistoryCourse,
+  ): { course: GradeCourse; semId: string } => {
+    const normCode = (hc.code || '').trim().toUpperCase();
+    for (const [semId, sg] of Object.entries(mergedAllSemesterGrades)) {
+      const match = (sg.courses || []).find(
+        (gc) => (gc.code || '').trim().toUpperCase() === normCode,
+      );
+      if (match) {
+        return {
+          course: {
+            ...match,
+            grade: hc.grade || match.grade,
+            credits: hc.credits || match.credits,
+            c: match.c || hc.credits,
+          },
+          semId,
+        };
+      }
+    }
+    return {
+      course: {
+        courseId: '',
+        code: hc.code,
+        title: hc.title,
+        type: hc.type,
+        credits: hc.credits,
+        l: '-',
+        p: '-',
+        j: '-',
+        c: hc.credits,
+        gradingType: hc.courseDistribution || '',
+        grandTotal: '-',
+        grade: hc.grade,
+        notIncludedInGpa: false,
+        assessments: [],
+      },
+      semId: selectedSem,
+    };
+  };
 
   const renderGradeSelect = (course: GradeCourse) => {
     const key = courseKey(course);
-    const grade = course.grade.trim();
+    const grade = (course.grade || '').trim();
     const isEditable =
       isLatestSem && !isPredictedOf(course) && (grade === '' || grade === '-');
     if (!isEditable) return null;
     return (
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-(--md-sys-color-surface-container-high) p-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-(--mtrl-sys-color-surface-container) p-3">
         <span className="flex flex-col">
-          <span className="text-[11px] text-(--md-sys-color-on-surface-variant)">
+          <span className="text-[11px] text-(--mtrl-sys-color-on-surface-variant)">
             Predicted grade
           </span>
-          <span className="text-[11px] text-(--md-sys-color-on-surface-variant)">
+          <span className="text-[11px] text-(--mtrl-sys-color-on-surface-variant)">
             Updates the summary instantly
           </span>
         </span>
@@ -264,45 +366,6 @@ export const GradesPage: React.FC<GradesPageProps> = ({
             setPredictedGrades((prev) => ({ ...prev, [key]: g }))
           }
         />
-      </div>
-    );
-  };
-
-  const renderInlineDetail = (course: GradeCourse) => {
-    const key = courseKey(course);
-    return (
-      <div className="rounded-b-2xl bg-(--md-sys-color-surface-container-low) px-4 pb-4 pt-3 border-t border-(--md-sys-color-outline-variant)">
-        {fetchingDetails && !course.assessments ? (
-          <div
-            className="flex flex-col gap-3 animate-pulse"
-            role="status"
-            aria-label="Loading course details"
-          >
-            <div className="h-16 rounded-2xl bg-(--md-sys-color-surface-container-high)" />
-            <div className="h-24 rounded-2xl bg-(--md-sys-color-surface-container-high)" />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <CourseDetailBody
-              course={course}
-              currentGrade={currentGradeOf(course)}
-              isPredicted={isPredictedOf(course)}
-              network={network}
-              selectedSem={selectedSem}
-              isLatestSem={isLatestSem}
-              onGradePredicted={(g) => {
-                setPredictedGrades((prev) => {
-                  const next = { ...prev };
-                  if (g === null) delete next[key];
-                  else next[key] = g;
-                  return next;
-                });
-              }}
-              showCalculator
-            />
-            {renderGradeSelect(course)}
-          </div>
-        )}
       </div>
     );
   };
@@ -325,138 +388,99 @@ export const GradesPage: React.FC<GradesPageProps> = ({
     !historyData?.courses.length;
 
   return (
-    <div className="h-full flex flex-col bg-transparent text-(--md-sys-color-on-surface) overflow-hidden text-left">
-      <div className="flex-1 overflow-y-auto custom-scrollbar px-4 md:px-8 lg:px-10 xl:px-12 pb-32 text-left">
-        <div className="mx-auto w-full max-w-6xl">
-          {/* Compact semester picker; reload lives in the app shell. */}
-          <div className="mb-3 w-40 shrink-0 sm:w-48">
-            <Dropdown
-              options={semesters.map((s) => ({
-                id: s.id,
-                label: formatSemesterShorthand(s.label) || s.label,
-              }))}
-              value={selectedSem}
-              onChange={handleSelectSem}
-              placeholder="Select Semester"
-            />
-          </div>
-
+    <div className="h-full flex flex-col bg-transparent text-(--mtrl-sys-color-on-surface) overflow-hidden text-left">
+      <div className="flex-1 overflow-y-auto custom-scrollbar pl-4 md:pl-8 lg:pl-10 pr-4 md:pr-8 lg:pr-16 xl:pr-24 pt-4 pb-32 text-left">
+        <div className="mx-auto w-full max-w-5xl">
           {isLoading ? (
             <div
-              className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6"
+              className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,520px)] lg:justify-center gap-8 xl:gap-12"
               role="status"
               aria-busy="true"
               aria-label="Loading grades"
             >
-              <div className="flex flex-col gap-3 animate-pulse">
-                <div className="h-12 rounded-2xl bg-(--md-sys-color-surface-container-high)" />
-                <div className="h-64 rounded-3xl bg-(--md-sys-color-surface-container-high)" />
-                <div className="h-20 rounded-2xl bg-(--md-sys-color-surface-container-high)" />
-                <div className="h-20 rounded-2xl bg-(--md-sys-color-surface-container-high)" />
-              </div>
               <div className="flex flex-col gap-4 animate-pulse">
-                <div className="h-24 rounded-3xl bg-(--md-sys-color-surface-container-high)" />
-                <div className="h-40 rounded-3xl bg-(--md-sys-color-surface-container-high)" />
+                <div className="h-24 rounded-3xl bg-(--mtrl-sys-color-surface-container-high)" />
+                <div className="h-40 rounded-3xl bg-(--mtrl-sys-color-surface-container-high)" />
+              </div>
+              <div className="flex flex-col gap-3 animate-pulse">
+                <div className="h-12 rounded-2xl bg-(--mtrl-sys-color-surface-container-high)" />
+                <div className="h-64 rounded-3xl bg-(--mtrl-sys-color-surface-container-high)" />
+                <div className="h-20 rounded-2xl bg-(--mtrl-sys-color-surface-container-high)" />
+                <div className="h-20 rounded-2xl bg-(--mtrl-sys-color-surface-container-high)" />
               </div>
             </div>
           ) : isError || isEmpty ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-(--md-sys-color-surface-container-low) px-6 py-16 text-center">
-              <ErrorIcon
-                className="h-16 w-16 text-(--md-sys-color-primary)"
-                aria-hidden="true"
+            <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-(--mtrl-sys-color-surface-container-low) px-6 py-16 text-center">
+              <MtrlIcon
+                name="error"
+                className="text-[56px] text-(--mtrl-sys-color-primary)"
               />
-              <h2 className="text-2xl font-bold font-expanded text-(--md-sys-color-on-surface)">
+              <h2 className="text-2xl font-bold font-expanded text-(--mtrl-sys-color-on-surface)">
                 {isError ? 'Unable to load grades' : 'No Grades Data Found'}
               </h2>
-              <p className="max-w-sm text-sm text-(--md-sys-color-on-surface-variant)">
+              <p className="max-w-sm text-sm text-(--mtrl-sys-color-on-surface-variant)">
                 {isError
                   ? 'Something went wrong while fetching your grades. Use the reload button in the app bar to try again.'
                   : 'Grades for the selected semester are not available yet.'}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
-              {/* Supporting pane — hero, trend and breakdown stay visible while predicting */}
-              <aside className="order-first lg:order-none lg:sticky lg:top-24 flex flex-col gap-4 self-start">
-                <div className="rounded-3xl bg-(--md-sys-color-surface-container-low)">
-                  <GradeHero
-                    value={heroCgpa}
-                    label={heroLabel}
-                    subLabel={heroSubLabel}
-                  />
-                </div>
-                <div className="rounded-3xl bg-(--md-sys-color-surface-container-low) px-4 py-3">
-                  <GradeTrendChart
-                    network={network}
-                    semesters={semesters}
-                    selectedSem={selectedSem}
-                    onSelectSem={setSelectedSem}
-                    officialCgpa={historyData?.cgpa?.cgpa}
-                    officialCredits={historyData?.cgpa?.creditsEarned}
-                    predictedGpa={predictedGpa}
-                    predictedCgpa={predictedCgpa}
-                    currentSemGpa={currentSemGpa}
-                    isPredictedGpa={isPredictedGpa}
-                    onSelectPoint={setSelectedPoint}
-                  />
-                </div>
-                <GradeBreakdown cgpa={historyData?.cgpa ?? null} />
+            <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,520px)] lg:justify-center gap-8 xl:gap-12 items-start">
+              {/* Supporting pane — hero, inline breakdown and trend directly on surface */}
+              <aside className="order-first lg:order-none lg:sticky lg:top-2 flex flex-col gap-4 self-start">
+                <GradeHero
+                  value={heroCgpa}
+                  label={heroLabel}
+                  subLabel={heroSubLabel}
+                />
+                <GradeBreakdown counts={aggregatedSummary.counts} />
+                <GradeTrendChart
+                  network={network}
+                  semesters={semesters}
+                  selectedSem={selectedSem}
+                  onSelectSem={setSelectedSem}
+                  predictedGpa={predictedGpa}
+                  predictedCgpa={
+                    hasPredictions
+                      ? effectiveLatestCgpa
+                      : (predictedCgpa ?? effectiveLatestCgpa)
+                  }
+                  currentSemGpa={currentSemGpa}
+                  isPredictedGpa={isPredictedGpa}
+                  allSemesterGrades={mergedAllSemesterGrades}
+                  onSelectPoint={setSelectedPoint}
+                />
               </aside>
 
               {/* Main pane */}
               <main className="min-w-0 flex flex-col gap-4">
-                <M3eButtonGroup
-                  variant="connected"
-                  size="medium"
-                  aria-label="Grade view"
-                  style={
-                    {
-                      '--m3e-connected-button-group-medium-inner-shape': '0px',
-                      '--m3e-connected-button-group-medium-inner-pressed-shape':
-                        '0px',
-                    } as React.CSSProperties
-                  }
-                >
-                  <M3eButton
-                    toggle
-                    value="history"
-                    selected={view === 'history'}
-                    onClick={() => setView('history')}
-                  >
-                    History
-                  </M3eButton>
-                  <M3eButton
-                    toggle
-                    value="curriculum"
-                    selected={view === 'curriculum'}
-                    onClick={() => setView('curriculum')}
-                  >
-                    Curriculum
-                  </M3eButton>
-                </M3eButtonGroup>
+                <div className="flex justify-end">
+                  <MtrlButtonGroup
+                    ariaLabel="Grade view"
+                    size="s"
+                    variant="tonal"
+                    options={[
+                      { value: 'history', label: 'History', text: 'History' },
+                      {
+                        value: 'curriculum',
+                        label: 'Curriculum',
+                        text: 'Curriculum',
+                      },
+                    ]}
+                    value={view}
+                    onChange={setView}
+                  />
+                </div>
 
                 {view === 'history' ? (
                   <div className="flex flex-col gap-2">
-                    {hasUnpublishedGrades && (
-                      <p
-                        role="status"
-                        className="rounded-2xl bg-(--md-sys-color-surface-container) px-4 py-3 text-xs text-(--md-sys-color-on-surface-variant)"
-                      >
-                        Grades are not published for these semesters. A '-'
-                        means the result has not been declared yet.
-                      </p>
-                    )}
                     {gradesData && gradesData.courses.length > 0 && (
                       <SemesterSection
                         number={currentSemNumber}
                         term={currentTerm}
-                        cgpa={
-                          hasPredictions && predictedCgpa
-                            ? predictedCgpa
-                            : (historyData?.cgpa?.cgpa ?? null)
-                        }
+                        cgpa={effectiveLatestCgpa}
                         gpa={currentSemGpa}
-                        expanded={expandedSemesters.has(selectedSem)}
+                        expanded={!collapsedSemesters.has(selectedSem)}
                         onToggle={() => toggleSemester(selectedSem)}
                         onHeaderKeyDown={(e) => handleHeaderKeyDown(e, 0)}
                         buttonRef={(el) => {
@@ -467,24 +491,62 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                         hasPredictions={hasPredictions}
                         onResetPredictions={handleResetPredictions}
                       >
-                        <div className="flex flex-col gap-px">
+                        <div className="flex flex-col gap-[2px]">
                           {gradesData.courses.map((course, idx) => {
                             const key = courseKey(course);
-                            const isExpanded =
-                              expandedCourseId === course.courseId;
+                            const isPopupOpen =
+                              popupTarget?.course.code === course.code &&
+                              !popupTarget.isFinal;
+                            const total = gradesData.courses.length;
+                            const shapeClass =
+                              total <= 1
+                                ? 'rounded-[18px]'
+                                : idx === 0
+                                  ? 'rounded-t-[18px] rounded-b-[4px]'
+                                  : idx === total - 1
+                                    ? 'rounded-t-[4px] rounded-b-[18px]'
+                                    : 'rounded-[4px]';
+                            const cornerCss =
+                              total <= 1
+                                ? '18px'
+                                : idx === 0
+                                  ? '18px 18px 4px 4px'
+                                  : idx === total - 1
+                                    ? '4px 4px 18px 18px'
+                                    : '4px';
                             return (
                               <GradeCourseRow
                                 key={key + idx}
                                 course={course}
                                 currentGrade={currentGradeOf(course)}
                                 isPredicted={isPredictedOf(course)}
-                                expanded={isExpanded}
-                                onToggle={() => handleToggleDetails(course)}
+                                expanded={isPopupOpen}
+                                onToggle={(el) =>
+                                  void openCoursePopup(
+                                    course,
+                                    el ?? null,
+                                    false,
+                                    selectedSem,
+                                    cornerCss,
+                                  )
+                                }
                                 buttonId={`grades-course-${idx}`}
                                 panelId={`grades-course-panel-${idx}`}
-                              >
-                                {isExpanded && renderInlineDetail(course)}
-                              </GradeCourseRow>
+                                shapeClass={shapeClass}
+                                onGradeChange={
+                                  isLatestSem &&
+                                  ((course.grade || '').trim() === '' ||
+                                    (course.grade || '').trim() === '-')
+                                    ? (g) =>
+                                        setPredictedGrades((prev) => {
+                                          const next = { ...prev };
+                                          if (!g) delete next[key];
+                                          else next[key] = g;
+                                          return next;
+                                        })
+                                    : undefined
+                                }
+                              />
                             );
                           })}
                         </div>
@@ -496,11 +558,13 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                       return (
                         <SemesterSection
                           key={sem.key}
-                          number={sem.number + 1}
-                          term={sem.term}
+                          number={sem.number}
+                          term={
+                            formatCompactTerm(sem.term, sem.key) || sem.term
+                          }
                           cgpa={sem.cgpa}
                           gpa={sem.gpa}
-                          expanded={expandedSemesters.has(sem.key)}
+                          expanded={!collapsedSemesters.has(sem.key)}
                           onToggle={() => toggleSemester(sem.key)}
                           onHeaderKeyDown={(e) =>
                             handleHeaderKeyDown(e, headerIndex)
@@ -511,44 +575,52 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                           headerId={`grades-sem-header-${headerIndex}`}
                           panelId={`grades-sem-panel-${headerIndex}`}
                         >
-                          <M3eList style={GRADE_LIST_STYLE}>
-                            {sem.courses.map((course, cIdx) => (
-                              <M3eListItem key={cIdx}>
-                                <span className="min-w-0 flex-1">
-                                  <span className="mb-0.5 flex flex-wrap items-center gap-1.5">
-                                    <span className="text-[10px] text-(--md-sys-color-on-surface-variant)">
-                                      {course.code}
-                                    </span>
-                                    <span className="rounded-full bg-(--md-sys-color-surface-container-highest) px-1.5 py-0.5 text-[10px] text-(--md-sys-color-on-surface-variant)">
-                                      {course.type}
-                                    </span>
-                                  </span>
-                                  <span className="line-clamp-1 text-sm font-medium leading-tight text-(--md-sys-color-on-surface)">
-                                    {course.title}
-                                  </span>
-                                </span>
-                                <span
-                                  slot="trailing"
-                                  className="flex shrink-0 items-center gap-2"
-                                >
-                                  <span className="text-xs text-(--md-sys-color-on-surface-variant)">
-                                    {parseFloat(
-                                      course.credits || '0',
-                                    ).toString()}{' '}
-                                    Cr
-                                  </span>
-                                  <span
-                                    className="text-xl font-bold leading-none"
-                                    style={{
-                                      color: gradeColorVar(course.grade),
-                                    }}
-                                  >
-                                    {course.grade}
-                                  </span>
-                                </span>
-                              </M3eListItem>
-                            ))}
-                          </M3eList>
+                          <div className="flex flex-col gap-[2px]">
+                            {sem.courses.map((course, cIdx) => {
+                              const total = sem.courses.length;
+                              const shape =
+                                total <= 1
+                                  ? 'rounded-[18px]'
+                                  : cIdx === 0
+                                    ? 'rounded-t-[18px] rounded-b-[4px]'
+                                    : cIdx === total - 1
+                                      ? 'rounded-t-[4px] rounded-b-[18px]'
+                                      : 'rounded-[4px]';
+                              const cornerCss =
+                                total <= 1
+                                  ? '18px'
+                                  : cIdx === 0
+                                    ? '18px 18px 4px 4px'
+                                    : cIdx === total - 1
+                                      ? '4px 4px 18px 18px'
+                                      : '4px';
+                              const enriched = toHistoryGradeCourse(course);
+                              const isPopupOpen =
+                                popupTarget?.course.code === course.code &&
+                                popupTarget.isFinal;
+                              return (
+                                <GradeCourseRow
+                                  key={`${sem.key}-${course.code}-${cIdx}`}
+                                  course={enriched.course}
+                                  currentGrade={course.grade || '-'}
+                                  isPredicted={false}
+                                  expanded={isPopupOpen}
+                                  onToggle={(el) =>
+                                    void openCoursePopup(
+                                      enriched.course,
+                                      el ?? null,
+                                      true,
+                                      enriched.semId,
+                                      cornerCss,
+                                    )
+                                  }
+                                  buttonId={`grades-hist-${sem.key}-${cIdx}`}
+                                  panelId={`grades-hist-panel-${sem.key}-${cIdx}`}
+                                  shapeClass={shape}
+                                />
+                              );
+                            })}
+                          </div>
                         </SemesterSection>
                       );
                     })}
@@ -557,13 +629,13 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                   <div className="flex flex-col gap-5">
                     {historyData?.curriculum &&
                       historyData.curriculum.length > 0 && (
-                        <section className="rounded-3xl bg-(--md-sys-color-surface-container-low) overflow-hidden">
-                          <h2 className="px-4 py-3 text-sm font-bold text-(--md-sys-color-on-surface)">
+                        <section className="rounded-3xl bg-(--mtrl-sys-color-surface-container-low) overflow-hidden">
+                          <h2 className="px-4 py-3 text-sm font-bold text-(--mtrl-sys-color-on-surface)">
                             Curriculum Details
                           </h2>
                           <div className="overflow-x-auto custom-scrollbar">
                             <table className="w-full text-xs">
-                              <thead className="bg-(--md-sys-color-surface-container) text-xs text-(--md-sys-color-on-surface-variant)">
+                              <thead className="bg-(--mtrl-sys-color-surface-container) text-xs text-(--mtrl-sys-color-on-surface-variant)">
                                 <tr>
                                   <th className="p-3 pl-4 text-left">
                                     Distribution
@@ -577,20 +649,20 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                                 {historyData.curriculum.map((item, idx) => (
                                   <tr
                                     key={idx}
-                                    className="border-t border-(--md-sys-color-outline-variant)"
+                                    className="border-t border-(--mtrl-sys-color-outline-variant)"
                                   >
-                                    <td className="p-3 pl-4 font-bold text-(--md-sys-color-on-surface)">
+                                    <td className="p-3 pl-4 font-bold text-(--mtrl-sys-color-on-surface)">
                                       {item.title}
                                     </td>
                                     <td className="p-3 pr-4 text-right font-bold">
-                                      <span className="text-(--md-sys-color-primary)">
+                                      <span className="text-(--mtrl-sys-color-primary)">
                                         {item.earned}
                                       </span>
-                                      <span className="text-(--md-sys-color-on-surface-variant)">
+                                      <span className="text-(--mtrl-sys-color-on-surface-variant)">
                                         {' '}
                                         /{' '}
                                       </span>
-                                      <span className="text-(--md-sys-color-on-surface-variant)">
+                                      <span className="text-(--mtrl-sys-color-on-surface-variant)">
                                         {item.required}
                                       </span>
                                     </td>
@@ -602,13 +674,13 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                         </section>
                       )}
                     {historyData?.baskets && historyData.baskets.length > 0 && (
-                      <section className="rounded-3xl bg-(--md-sys-color-surface-container-low) overflow-hidden">
-                        <h2 className="px-4 py-3 text-sm font-bold text-(--md-sys-color-on-surface)">
+                      <section className="rounded-3xl bg-(--mtrl-sys-color-surface-container-low) overflow-hidden">
+                        <h2 className="px-4 py-3 text-sm font-bold text-(--mtrl-sys-color-on-surface)">
                           Basket Details
                         </h2>
                         <div className="overflow-x-auto custom-scrollbar">
                           <table className="w-full text-xs">
-                            <thead className="bg-(--md-sys-color-surface-container) text-xs text-(--md-sys-color-on-surface-variant)">
+                            <thead className="bg-(--mtrl-sys-color-surface-container) text-xs text-(--mtrl-sys-color-on-surface-variant)">
                               <tr>
                                 <th className="p-3 pl-4 text-left">Basket</th>
                                 <th className="p-3 pr-4 text-right">
@@ -620,20 +692,20 @@ export const GradesPage: React.FC<GradesPageProps> = ({
                               {historyData.baskets.map((item, idx) => (
                                 <tr
                                   key={idx}
-                                  className="border-t border-(--md-sys-color-outline-variant)"
+                                  className="border-t border-(--mtrl-sys-color-outline-variant)"
                                 >
-                                  <td className="p-3 pl-4 font-bold text-(--md-sys-color-on-surface)">
+                                  <td className="p-3 pl-4 font-bold text-(--mtrl-sys-color-on-surface)">
                                     {item.title}
                                   </td>
                                   <td className="p-3 pr-4 text-right font-bold">
-                                    <span className="text-(--md-sys-color-primary)">
+                                    <span className="text-(--mtrl-sys-color-primary)">
                                       {item.earned}
                                     </span>
-                                    <span className="text-(--md-sys-color-on-surface-variant)">
+                                    <span className="text-(--mtrl-sys-color-on-surface-variant)">
                                       {' '}
                                       /{' '}
                                     </span>
-                                    <span className="text-(--md-sys-color-on-surface-variant)">
+                                    <span className="text-(--mtrl-sys-color-on-surface-variant)">
                                       {item.required}
                                     </span>
                                   </td>
@@ -652,69 +724,46 @@ export const GradesPage: React.FC<GradesPageProps> = ({
         </div>
       </div>
 
-      {/* Compact detail dialog — close button, scrim and Escape handled by M3E */}
-      {expandedCourse && dialogOpen && (
-        <M3eDialog
-          open
-          dismissible
-          closeLabel="Close course details"
-          onClosed={() => handleToggleDetails(expandedCourse)}
-          style={
-            {
-              '--m3e-dialog-container-color':
-                'var(--md-sys-color-surface-container-low)',
-              '--m3e-dialog-shape': '28px',
-            } as React.CSSProperties
+      {/* Expressive container-transform popup matching CourseGradeDetailsDialog */}
+      {popupTarget && (
+        <GradeDetailDialog
+          course={popupTarget.course}
+          sourceEl={popupTarget.sourceEl}
+          sourceRect={popupTarget.sourceRect}
+          sourceRadius={popupTarget.sourceRadius}
+          currentGrade={
+            popupTarget.isFinal
+              ? popupTarget.course.grade || '-'
+              : currentGradeOf(popupTarget.course)
           }
-        >
-          <span slot="header" className="flex flex-col gap-1">
-            <span className="text-base font-bold text-(--md-sys-color-on-surface)">
-              {expandedCourse.title}
-            </span>
-            <span className="flex flex-wrap items-center gap-1.5 text-[10px] text-(--md-sys-color-on-surface-variant)">
-              <span>{expandedCourse.code}</span>
-              <span>{expandedCourse.type}</span>
-              {expandedCourse.notIncludedInGpa && <span>Ngcr</span>}
-              <span>
-                {parseFloat(
-                  expandedCourse.c || expandedCourse.credits || '0',
-                ).toString()}{' '}
-                Cr
-              </span>
-            </span>
-          </span>
-          <div className="pt-2">
-            {fetchingDetails && !expandedCourse.assessments ? (
-              <div
-                className="flex flex-col gap-3 animate-pulse"
-                role="status"
-                aria-label="Loading course details"
-              >
-                <div className="h-16 rounded-2xl bg-(--md-sys-color-surface-container-high)" />
-                <div className="h-24 rounded-2xl bg-(--md-sys-color-surface-container-high)" />
-              </div>
-            ) : (
-              <CourseDetailBody
-                course={expandedCourse}
-                currentGrade={currentGradeOf(expandedCourse)}
-                isPredicted={isPredictedOf(expandedCourse)}
-                network={network}
-                selectedSem={selectedSem}
-                isLatestSem={isLatestSem}
-                onGradePredicted={(g) => {
-                  const key = courseKey(expandedCourse);
-                  setPredictedGrades((prev) => {
-                    const next = { ...prev };
-                    if (g === null) delete next[key];
-                    else next[key] = g;
-                    return next;
-                  });
-                }}
-              />
-            )}
-            <div className="mt-4">{renderGradeSelect(expandedCourse)}</div>
-          </div>
-        </M3eDialog>
+          isPredicted={
+            !popupTarget.isFinal && isPredictedOf(popupTarget.course)
+          }
+          isFinal={popupTarget.isFinal}
+          isLoadingDetails={popupLoading || fetchingDetails}
+          network={network}
+          selectedSem={popupTarget.semId}
+          isLatestSem={!popupTarget.isFinal && isLatestSem}
+          onGradePredicted={(g) => {
+            const key = courseKey(popupTarget.course);
+            setPredictedGrades((prev) => {
+              const next = { ...prev };
+              if (g === null) delete next[key];
+              else next[key] = g;
+              return next;
+            });
+          }}
+          renderGradeSelect={
+            popupTarget.isFinal
+              ? undefined
+              : renderGradeSelect(popupTarget.course)
+          }
+          onClose={() => {
+            popupReqRef.current++;
+            setPopupTarget(null);
+            setPopupLoading(false);
+          }}
+        />
       )}
     </div>
   );

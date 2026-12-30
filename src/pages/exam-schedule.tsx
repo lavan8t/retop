@@ -1,5 +1,6 @@
-import { EventNote } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import React, { useEffect, useState, useLayoutEffect, useRef } from 'react';
+import { MtrlIcon } from '../components/mtrl';
+import { Badge } from '../components/ui/Badge';
 import { refreshEventFor } from '../utils/routes';
 import { createPortal } from 'react-dom';
 import { getAppRoot } from '../utils/bridge';
@@ -8,16 +9,7 @@ import { useDataStore } from '../store/dataStore';
 import { formatDateStr } from '../utils/formatting';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineNotSynced } from '../components/ui/OfflineNotSynced';
-import {
-  Event,
-  LocationOn,
-  Schedule,
-  EventSeat,
-  Info,
-  KeyboardArrowDown,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { ExamEntry } from '../parsers/exam-schedule';
-import { Pill } from '../components/ui/Pill';
 
 interface ExamSchedulePageProps {
   network: VTOPNetwork;
@@ -208,104 +200,120 @@ const SeatMapPopoverCard = ({
   );
 };
 
-const ExamCardM3 = ({ entry }: { entry: ExamEntry }) => {
+const ExamCardM3 = ({
+  entry,
+  isNext = false,
+}: {
+  entry: ExamEntry;
+  isNext?: boolean;
+}) => {
   const [showSeatMap, setShowSeatMap] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
   const timeline = parseTimeline(entry.examTime, entry.reportingTime);
-  const formattedDate = formatDateStr(entry.examDate)
-    .replace(/\s*\d{4}$/, '')
-    .trim();
   const seatPos = parseSeatPosition(entry.seatLocation, entry.seatNo);
+  const parsedDate = (() => {
+    const clean = (entry.examDate || '').trim();
+    const parts = clean.split(/[-/\s]+/);
+    if (parts.length >= 2) {
+      const dayNum = parseInt(parts[0], 10);
+      const mon = parts[1].slice(0, 3);
+      if (!isNaN(dayNum)) return { day: String(dayNum), period: mon };
+    }
+    return {
+      day: '--',
+      period: formatDateStr(entry.examDate).slice(0, 3) || '--',
+    };
+  })();
 
   return (
-    <div className="bg-(--bg-surface) hover:bg-(--bg-highlight) border border-(--border-dim)/40 rounded-3xl p-4 md:p-5 shadow-xs transition-colors flex flex-col gap-3.5">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <Pill variant="accent">{entry.courseCode}</Pill>
-            {entry.courseType && <Pill variant="main">{entry.courseType}</Pill>}
-            {entry.slot && (
-              <Pill variant="main">{entry.slot.replace(/^SLOT:\s*/i, '')}</Pill>
-            )}
-          </div>
-          <h3 className="text-base md:text-lg font-bold text-(--text-main) leading-snug">
-            {entry.courseTitle}
-          </h3>
+    <div className="flex items-start gap-2.5 w-full">
+      {/* Date rail matching retop-app ExamDateRail */}
+      <div className="w-10 pt-3 flex flex-col items-center shrink-0 select-none">
+        <div
+          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+            isNext
+              ? 'bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container)'
+              : 'bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface)'
+          }`}
+        >
+          {parsedDate.day}
         </div>
-
-        {/* Right column: date + venue pill */}
-        <div className="flex flex-col items-start sm:items-end shrink-0 gap-1.5">
-          <span className="text-sm md:text-base font-black font-mono text-(--text-main)">
-            {formattedDate}
-          </span>
-          <div
-            ref={triggerRef}
-            onMouseEnter={() => setShowSeatMap(true)}
-            onMouseLeave={() => setShowSeatMap(false)}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-transparent border border-(--border-dim)/60 text-(--text-main) text-xs font-bold cursor-pointer hover:bg-(--bg-main) transition-all relative"
-          >
-            <LocationOn className="w-3.5 h-3.5 text-(--accent-base) shrink-0" />
-            <span>{entry.venue || 'Venue TBA'}</span>
-
-            {(entry.seatNo || entry.seatLocation) && (
-              <>
-                <EventSeat className="w-3.5 h-3.5 text-(--accent-base) shrink-0 ml-0.5" />
-                <span className="text-(--accent-base)">
-                  Seat #
-                  {seatPos?.seatNumber || entry.seatNo || entry.seatLocation}
-                </span>
-              </>
-            )}
-
-            {(seatPos || entry.seatNo) && (
-              <SeatMapPopoverCard
-                entry={entry}
-                seatPos={seatPos}
-                visible={showSeatMap}
-                triggerRef={triggerRef}
-              />
-            )}
-          </div>
-        </div>
+        <span
+          className={`text-[11px] font-bold mt-1 uppercase ${
+            isNext
+              ? 'text-(--mtrl-sys-color-primary)'
+              : 'text-(--mtrl-sys-color-on-surface-variant)'
+          }`}
+        >
+          {parsedDate.period}
+        </span>
       </div>
 
-      <div className="flex items-center gap-0 w-full">
-        {/* Report Time Pill on Left - fully rounded, flush to main pill */}
-        <div className="px-3.5 py-2 rounded-full bg-(--bg-main) border border-r-0 border-(--border-dim)/60 text-xs font-mono font-bold flex flex-col items-center justify-center shrink-0">
-          <span className="text-[9px] font-bold text-(--text-muted) uppercase leading-none mb-0.5">
-            Report
+      {/* Exam card matching retop-app ExamDetailCard */}
+      <div
+        className={`flex-1 min-w-0 rounded-[20px] p-4 flex flex-col gap-2.5 transition-colors ${
+          isNext
+            ? 'bg-(--mtrl-sys-color-surface-container-high)'
+            : 'bg-(--mtrl-sys-color-surface-container) hover:bg-(--mtrl-sys-color-surface-container-high)'
+        }`}
+      >
+        {/* Top row: Report by (left) and Exam time (right) */}
+        <div className="flex items-center justify-between gap-2 text-[11px] text-(--mtrl-sys-color-on-surface-variant)">
+          <span className="font-medium truncate">
+            {timeline.reportingTime && timeline.reportingTime !== 'N/A'
+              ? `Report by ${timeline.reportingTime}`
+              : ''}
           </span>
-          <span className="text-(--text-main) leading-none">
-            {timeline.reportingTime}
-          </span>
+          {entry.examTime && (
+            <span className="inline-flex items-center gap-1 font-semibold shrink-0">
+              <MtrlIcon name="schedule" className="text-[14px]" />
+              {entry.examTime}
+            </span>
+          )}
         </div>
 
-        {/* Main Exam Timeline Pill */}
-        <div className="flex-1 flex items-center justify-between py-2 px-4 rounded-2xl bg-(--bg-main)/60 border border-(--border-dim)/40 text-xs font-mono">
-          <div className="flex flex-col">
-            <span className="text-[9px] font-bold text-(--text-muted) uppercase">
-              Start
-            </span>
-            <span className="font-bold text-(--text-main)">
-              {timeline.startTime}
-            </span>
-          </div>
+        {/* Course title */}
+        <h3 className="text-base font-semibold text-(--mtrl-sys-color-on-surface) leading-snug">
+          {entry.courseTitle}
+        </h3>
 
-          {timeline.durationText && (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-(--bg-surface) border border-(--border-dim)/40 text-[10px] font-bold text-(--text-main)">
-              <Schedule className="w-3.5 h-3.5 text-(--accent-base)" />
-              {timeline.durationText}
-            </div>
+        {/* Subtle code / slot chips */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {entry.courseCode && <Badge>{entry.courseCode}</Badge>}
+          {entry.slot && <Badge>{entry.slot.replace(/^SLOT:\s*/i, '')}</Badge>}
+        </div>
+
+        {/* Venue + seat number + coordinate chip */}
+        <div
+          ref={triggerRef}
+          onMouseEnter={() => setShowSeatMap(true)}
+          onMouseLeave={() => setShowSeatMap(false)}
+          className="flex flex-wrap items-center gap-2.5 pt-1 cursor-pointer relative w-fit"
+        >
+          <span className="text-[15px] font-extrabold text-(--mtrl-sys-color-on-surface)">
+            {entry.venue || 'Venue TBA'}
+          </span>
+          {(entry.seatNo || entry.seatLocation) && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-[15px] font-black text-(--mtrl-sys-color-on-surface)">
+                #{seatPos?.seatNumber || entry.seatNo}
+              </span>
+              {entry.seatLocation && (
+                <Badge tone={isNext ? 'tertiary' : 'on-card'}>
+                  {entry.seatLocation}
+                </Badge>
+              )}
+            </span>
           )}
 
-          <div className="flex flex-col text-right">
-            <span className="text-[9px] font-bold text-(--text-muted) uppercase">
-              End
-            </span>
-            <span className="font-bold text-(--text-main)">
-              {timeline.endTime || 'TBA'}
-            </span>
-          </div>
+          {(seatPos || entry.seatNo) && (
+            <SeatMapPopoverCard
+              entry={entry}
+              seatPos={seatPos}
+              visible={showSeatMap}
+              triggerRef={triggerRef}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -494,58 +502,57 @@ export const ExamSchedulePage: React.FC<ExamSchedulePageProps> = ({
   }
 
   return (
-    <div className="h-full w-full flex flex-col lg:flex-row gap-0 py-0 px-4 md:px-6 lg:px-8 overflow-y-auto lg:overflow-hidden bg-(--bg-main) text-(--text-main) max-w-425 mx-auto relative">
-      {/* LEFT COLUMN: Sidebar controls */}
-      <div className="w-full lg:w-[27%] xl:w-[24%] flex flex-col shrink-0 h-auto lg:h-full overflow-y-auto custom-scrollbar relative z-40 pb-4 md:pb-6 lg:pb-8 pl-4 lg:pl-6 pr-2 lg:pr-3 gap-4">
-        {/* Category Buttons List (CAT 1, CAT 2, FAT, All) */}
+    <div className="h-full w-full flex flex-col lg:flex-row gap-6 py-3 px-4 md:px-6 lg:px-8 overflow-y-auto lg:overflow-hidden bg-(--bg-main) text-(--text-main) max-w-6xl mx-auto relative">
+      {/* LEFT COLUMN: Grouped tonal exam type selector */}
+      <div className="w-full lg:w-64 shrink-0 flex flex-col h-auto lg:h-full overflow-y-auto custom-scrollbar pb-4 gap-4">
         {examGroups.length > 0 && (
-          <div className="hidden lg:flex flex-col gap-2">
-            <button
-              onClick={() => setSelectedExamType('ALL')}
-              className={`w-full p-4 rounded-3xl flex items-center justify-between gap-3 transition-all cursor-pointer border ${
-                selectedExamType === 'ALL'
-                  ? 'bg-(--text-main) text-(--bg-main) border-(--text-main)'
-                  : 'bg-(--bg-surface)/60 text-(--text-main) border-(--border-dim)/40 hover:bg-(--bg-surface)'
-              }`}
-            >
-              <span className="text-xs md:text-sm font-black font-expanded uppercase truncate">
-                All Exams
-              </span>
-              <span className="text-xs font-mono font-bold shrink-0 px-2 py-0.5 rounded-full bg-current/10">
-                {totalExamCount}
-              </span>
-            </button>
-
-            {examGroups.map((grp) => (
-              <button
-                key={grp.examType}
-                onClick={() => setSelectedExamType(grp.examType)}
-                className={`w-full p-4 rounded-3xl flex items-center justify-between gap-3 transition-all cursor-pointer border ${
-                  selectedExamType === grp.examType
-                    ? 'bg-(--text-main) text-(--bg-main) border-(--text-main)'
-                    : 'bg-(--bg-surface)/60 text-(--text-main) border-(--border-dim)/40 hover:bg-(--bg-surface)'
-                }`}
-              >
-                <span className="text-xs md:text-sm font-black font-expanded uppercase truncate">
-                  {grp.examType}
-                </span>
-                <span className="text-xs font-mono font-bold shrink-0 px-2 py-0.5 rounded-full bg-current/10">
-                  {grp.entries.length}
-                </span>
-              </button>
-            ))}
+          <div className="hidden lg:flex flex-col gap-[2px]">
+            {[
+              { id: 'ALL', label: 'All Exams' },
+              ...examGroups.map((grp) => ({
+                id: grp.examType,
+                label: grp.examType,
+              })),
+            ].map((item, idx, arr) => {
+              const active = selectedExamType === item.id;
+              const shape =
+                arr.length <= 1
+                  ? 'rounded-[18px]'
+                  : idx === 0
+                    ? 'rounded-t-[18px] rounded-b-[4px]'
+                    : idx === arr.length - 1
+                      ? 'rounded-t-[4px] rounded-b-[18px]'
+                      : 'rounded-[4px]';
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedExamType(item.id)}
+                  className={`w-full px-4 py-3 ${shape} text-left text-sm font-semibold border-0 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-(--mtrl-sys-color-secondary-container) text-(--mtrl-sys-color-on-secondary-container)'
+                      : 'bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-high)'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         )}
 
         {/* Exam Reporting Note */}
         {examReportingNote && (
-          <div className="p-4 md:p-5 rounded-3xl bg-(--bg-surface) border border-(--border-dim)/40 text-(--text-main) flex items-start gap-3.5 shadow-xs">
-            <Info className="w-6 h-6 text-(--accent-base) shrink-0 mt-0.5" />
-            <div className="flex flex-col gap-1 flex-1 min-w-0">
-              <h4 className="text-sm md:text-base font-black font-expanded text-(--text-main)">
+          <div className="p-4 rounded-2xl bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface) flex items-start gap-3">
+            <MtrlIcon
+              name="info"
+              className="text-[20px] text-(--mtrl-sys-color-primary) shrink-0 mt-0.5"
+            />
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <h4 className="text-xs font-bold text-(--mtrl-sys-color-on-surface)">
                 Exam Reporting Time
               </h4>
-              <p className="text-xs md:text-sm text-(--accent-base) leading-relaxed font-normal">
+              <p className="text-xs text-(--mtrl-sys-color-on-surface-variant) leading-relaxed">
                 {examReportingNote.replace(/^[^:]+:\s*/i, '').trim()}
               </p>
             </div>
@@ -553,49 +560,49 @@ export const ExamSchedulePage: React.FC<ExamSchedulePageProps> = ({
         )}
       </div>
 
-      {/* RIGHT COLUMN: Course Cards */}
-      <div className="flex-1 flex flex-col min-w-0 h-auto lg:h-full px-2 md:px-4 lg:px-6">
-        <div className="w-full max-w-2xl h-full overflow-y-auto custom-scrollbar pb-20 pr-4 border-r border-(--border-dim)/30">
+      {/* RIGHT COLUMN: Date-rail exam timeline */}
+      <div className="flex-1 flex flex-col min-w-0 h-auto lg:h-full">
+        <div className="w-full max-w-2xl h-full overflow-y-auto custom-scrollbar pb-20 pr-2">
           {/* Mobile Top Category Tabs (lg:hidden) */}
           {examGroups.length > 0 && (
             <div className="lg:hidden flex items-center gap-2 overflow-x-auto custom-scrollbar pb-2 mb-4 shrink-0">
               <button
                 onClick={() => setSelectedExamType('ALL')}
-                className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
+                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-colors shrink-0 border-0 cursor-pointer ${
                   selectedExamType === 'ALL'
-                    ? 'bg-(--accent-base) text-(--text-inverse) shadow-xs'
-                    : 'bg-(--bg-surface) text-(--text-muted) border border-(--border-dim)/60'
+                    ? 'bg-(--mtrl-sys-color-secondary-container) text-(--mtrl-sys-color-on-secondary-container)'
+                    : 'bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface-variant)'
                 }`}
               >
-                All ({totalExamCount})
+                All
               </button>
               {examGroups.map((grp) => (
                 <button
                   key={grp.examType}
                   onClick={() => setSelectedExamType(grp.examType)}
-                  className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
+                  className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-colors shrink-0 border-0 cursor-pointer ${
                     selectedExamType === grp.examType
-                      ? 'bg-(--accent-base) text-(--text-inverse) shadow-xs'
-                      : 'bg-(--bg-surface) text-(--text-muted) border border-(--border-dim)/60'
+                      ? 'bg-(--mtrl-sys-color-secondary-container) text-(--mtrl-sys-color-on-secondary-container)'
+                      : 'bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface-variant)'
                   }`}
                 >
-                  {grp.examType} ({grp.entries.length})
+                  {grp.examType}
                 </button>
               ))}
             </div>
           )}
 
           {examLoading && examGroups.length === 0 ? (
-            <div className="flex flex-col gap-1 max-w-2xl">
+            <div className="flex flex-col gap-3 max-w-2xl">
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-36 rounded-3xl bg-(--bg-surface) border border-(--border-dim)/40 animate-pulse p-6"
+                  className="h-32 rounded-[20px] bg-(--mtrl-sys-color-surface-container) animate-pulse"
                 />
               ))}
             </div>
           ) : visibleGroups.length > 0 ? (
-            <div className="flex flex-col gap-1 max-w-2xl">
+            <div className="flex flex-col gap-3 max-w-2xl">
               {(() => {
                 const allEntries = visibleGroups.flatMap((group) =>
                   group.entries.map((entry) => ({ group, entry })),
@@ -609,7 +616,10 @@ export const ExamSchedulePage: React.FC<ExamSchedulePageProps> = ({
                   return d === null || d >= today;
                 });
 
-                const renderCards = (list: typeof allEntries) =>
+                const renderCards = (
+                  list: typeof allEntries,
+                  highlightFirst = false,
+                ) =>
                   list.flatMap(({ group, entry }, idx) => {
                     const items: React.ReactNode[] = [];
                     if (idx > 0) {
@@ -624,7 +634,7 @@ export const ExamSchedulePage: React.FC<ExamSchedulePageProps> = ({
                           items.push(
                             <div
                               key={`gap-${group.examType}-${idx}`}
-                              className="text-xs font-mono text-(--text-muted) text-center py-1"
+                              className="text-xs font-medium text-(--mtrl-sys-color-on-surface-variant) text-center py-0.5 pl-12"
                             >
                               {diffDays - 1}{' '}
                               {diffDays - 1 === 1 ? 'day' : 'days'} free
@@ -637,6 +647,7 @@ export const ExamSchedulePage: React.FC<ExamSchedulePageProps> = ({
                       <ExamCardM3
                         key={`${group.examType}-${idx}-${entry.courseCode}`}
                         entry={entry}
+                        isNext={highlightFirst && idx === 0}
                       />,
                     );
                     return items;
@@ -647,29 +658,32 @@ export const ExamSchedulePage: React.FC<ExamSchedulePageProps> = ({
                     {doneEntries.length > 0 && (
                       <button
                         onClick={() => setShowDone((v) => !v)}
-                        className="flex items-center gap-2 text-xs text-(--text-muted) hover:text-(--text-main) cursor-pointer py-2 group w-full max-w-2xl transition-colors"
+                        className="flex items-center gap-2 text-xs text-(--mtrl-sys-color-on-surface-variant) hover:text-(--mtrl-sys-color-on-surface) cursor-pointer py-2 group w-full max-w-2xl transition-colors bg-transparent border-0"
                       >
-                        <span className="flex-1 h-px bg-(--border-dim)/50 group-hover:bg-(--border-dim)" />
-                        <span className="shrink-0 font-bold">
+                        <span className="flex-1 h-px bg-(--mtrl-sys-color-outline-variant)/50" />
+                        <span className="shrink-0 font-semibold">
                           {showDone
-                            ? 'hide completed exams'
+                            ? 'Hide completed exams'
                             : `${doneEntries.length} ${doneEntries.length === 1 ? 'completed exam' : 'completed exams'}`}
                         </span>
-                        <KeyboardArrowDown
-                          className={`w-4 h-4 shrink-0 transition-transform duration-150 ${showDone ? 'rotate-180' : ''}`}
+                        <MtrlIcon
+                          name="keyboard_arrow_down"
+                          className={`text-[16px] shrink-0 transition-transform duration-150 ${showDone ? 'rotate-180' : ''}`}
                         />
-                        <span className="flex-1 h-px bg-(--border-dim)/50 group-hover:bg-(--border-dim)" />
+                        <span className="flex-1 h-px bg-(--mtrl-sys-color-outline-variant)/50" />
                       </button>
                     )}
-                    {showDone && renderCards(doneEntries)}
-                    {renderCards(upcomingEntries)}
+                    {showDone && renderCards(doneEntries, false)}
+                    {renderCards(upcomingEntries, true)}
                   </>
                 );
               })()}
             </div>
           ) : (
             <EmptyState
-              icon={EventNote}
+              icon={() => (
+                <MtrlIcon name="event_note" className="text-[40px]" />
+              )}
               msg="No exams scheduled"
               subMsg="Could not find any exam schedule entries for the selected category or semester."
             />

@@ -1,5 +1,5 @@
 import React from 'react';
-import { KeyboardArrowDown } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIconButton } from '../mtrl';
 
 interface SemesterSectionProps {
   number: number;
@@ -17,7 +17,10 @@ interface SemesterSectionProps {
   children: React.ReactNode;
 }
 
-/** Three-column semester header: Cgpa · #n, term · Gpa. */
+/**
+ * Borderless three-column semester header matching retop-app's GradeSemesterHeaderRow:
+ * CGPA left · #n, TERM (+ optional Material tonal reset button) center · GPA right.
+ */
 export const SemesterSection: React.FC<SemesterSectionProps> = ({
   number,
   term,
@@ -33,56 +36,70 @@ export const SemesterSection: React.FC<SemesterSectionProps> = ({
   onResetPredictions,
   children,
 }) => (
-  <section className="flex flex-col gap-1">
-    <div className="flex items-center gap-2">
-      <button
-        ref={buttonRef}
-        id={headerId}
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        onClick={onToggle}
-        onKeyDown={onHeaderKeyDown}
-        className="group flex min-h-12 flex-1 items-center gap-4 rounded-2xl bg-(--md-sys-color-surface-container-low) px-4 text-left outline-none transition-colors hover:bg-(--md-sys-color-surface-container-high) focus-visible:ring-2 focus-visible:ring-(--md-sys-color-primary)"
-      >
-        <span className="flex w-20 shrink-0 flex-col">
-          <span className="text-2xl font-bold leading-none text-(--md-sys-color-on-surface)">
-            {cgpa ?? '—'}
-          </span>
-          <span className="text-[11px] text-(--md-sys-color-on-surface-variant)">
-            Cgpa
-          </span>
+  <section className="flex flex-col gap-2">
+    <div
+      onClick={onToggle}
+      className="group grid grid-cols-[74px_minmax(0,1fr)_74px] items-center gap-2 pt-3 pb-0.5 px-1 cursor-pointer"
+    >
+      <span className="flex flex-col items-start">
+        <span className="text-[21px] font-extrabold leading-tight tracking-tight text-(--mtrl-sys-color-on-surface)">
+          {cgpa ? `${cgpa}${hasPredictions ? '*' : ''}` : '—'}
         </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-(--md-sys-color-on-surface)">
-          #{number}, {term}
+        <span className="text-[11px] font-semibold tracking-[0.04em] text-(--mtrl-sys-color-on-surface-variant)">
+          CGPA
         </span>
-        <span className="flex w-16 shrink-0 flex-col items-end">
-          <span className="text-lg font-bold leading-none text-(--md-sys-color-primary)">
-            {gpa ?? '—'}
-          </span>
-          <span className="text-[11px] text-(--md-sys-color-on-surface-variant)">
-            Gpa
-          </span>
-        </span>
-        <span
-          aria-hidden="true"
-          className={`inline-flex w-5 shrink-0 justify-center text-(--md-sys-color-on-surface-variant) transition-all group-hover:text-(--md-sys-color-primary) ${
-            expanded ? 'rotate-180' : ''
-          }`}
-        >
-          <KeyboardArrowDown className="w-5 h-5" />
-        </span>
-      </button>
+      </span>
 
-      {hasPredictions && onResetPredictions && (
+      <div className="min-w-0 flex items-center justify-center gap-1.5">
         <button
+          ref={buttonRef}
+          id={headerId}
           type="button"
-          onClick={onResetPredictions}
-          className="shrink-0 rounded-xl px-2 py-1 text-[11px] text-(--md-sys-color-primary) outline-none hover:bg-(--md-sys-color-surface-container-high) focus-visible:ring-2 focus-visible:ring-(--md-sys-color-primary)"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle();
+          }}
+          onKeyDown={onHeaderKeyDown}
+          className="truncate bg-transparent border-0 p-0 text-[15px] font-bold text-(--mtrl-sys-color-on-surface) group-hover:text-(--mtrl-sys-color-primary) outline-none rounded-lg focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) transition-colors cursor-pointer"
         >
-          Reset predictions
+          #{number}, {term}
         </button>
-      )}
+
+        {hasPredictions && onResetPredictions && (
+          <span
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex shrink-0"
+            style={
+              {
+                '--mtrl-sys-color-secondary-container':
+                  'var(--mtrl-sys-color-error-container)',
+                '--mtrl-sys-color-on-secondary-container':
+                  'var(--mtrl-sys-color-on-error-container)',
+              } as React.CSSProperties
+            }
+          >
+            <MtrlIconButton
+              icon="restart_alt"
+              size="xs"
+              variant="tonal"
+              ariaLabel={`Reset predictions for #${number}, ${term}`}
+              title="Reset predictions"
+              onClick={() => onResetPredictions()}
+            />
+          </span>
+        )}
+      </div>
+
+      <span className="flex flex-col items-end pr-2">
+        <span className="text-[21px] font-extrabold leading-tight tracking-tight text-(--mtrl-sys-color-on-surface)">
+          {gpa ? `${gpa}${hasPredictions ? '*' : ''}` : '—'}
+        </span>
+        <span className="text-[11px] font-semibold tracking-[0.04em] text-(--mtrl-sys-color-on-surface-variant)">
+          GPA
+        </span>
+      </span>
     </div>
 
     <div

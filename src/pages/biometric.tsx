@@ -1,21 +1,4 @@
-import { Face } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  Block,
-  CalendarMonth,
-  Error,
-  Fingerprint,
-  History,
-  Refresh,
-  Search,
-  SearchOff,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { VTOPNetwork } from '../utils/network';
 import { currentCampus } from '../utils/campus';
 import {
@@ -25,8 +8,8 @@ import {
 } from '../parsers/biometric';
 import { BiometricPunch } from '../types/vtop';
 import { EmptyState } from '../components/EmptyState';
-import { M3eButton } from '../components/attendance/m3eTags';
-import { ensureM3eComponents } from '../utils/m3e';
+import { Badge } from '../components/ui/Badge';
+import { MtrlButton, MtrlIcon, MtrlIconButton } from '../components/mtrl';
 import {
   isPastDate,
   readBiometricCache,
@@ -60,22 +43,27 @@ const fromVtopDate = (value: string) => {
 
 /** Centered tinted state tile — the grades/attendance empty-and-error pattern. */
 const StateTile = ({
-  icon: Icon,
+  iconName,
   title,
   message,
   action,
 }: {
-  icon: React.ElementType;
+  iconName: string;
   title: string;
   message: string;
   action?: React.ReactNode;
 }) => (
-  <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-(--bg-surface) px-6 py-16 text-center">
-    <Icon className="h-16 w-16 text-(--accent-base)" aria-hidden="true" />
-    <h2 className="text-2xl font-bold font-expanded text-(--text-main)">
+  <div className="mtrl-card mtrl-card--filled flex flex-col items-center justify-center gap-3 rounded-3xl px-6 py-16 text-center">
+    <MtrlIcon
+      name={iconName}
+      className="text-[56px] text-(--mtrl-sys-color-primary)"
+    />
+    <h2 className="text-2xl font-bold font-expanded text-(--mtrl-sys-color-on-surface)">
       {title}
     </h2>
-    <p className="max-w-sm text-sm text-(--text-muted)">{message}</p>
+    <p className="max-w-sm text-sm text-(--mtrl-sys-color-on-surface-variant)">
+      {message}
+    </p>
     {action}
   </div>
 );
@@ -101,10 +89,6 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
   const [cachedDays, setCachedDays] = useState<Set<string>>(new Set());
   const [refreshingDate, setRefreshingDate] = useState<string | null>(null);
   const cancelRef = useRef(false);
-
-  useEffect(() => {
-    void ensureM3eComponents();
-  }, []);
 
   const markCached = useCallback((day: string) => {
     setCachedDays((prev) => new Set(prev).add(day));
@@ -255,12 +239,12 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
   })();
 
   return (
-    <div className="h-full flex flex-col bg-(--bg-main) text-(--text-main) overflow-hidden text-left">
-      <div className="flex-1 overflow-y-auto custom-scrollbar px-4 md:px-8 lg:px-10 xl:px-12 pb-32">
+    <div className="h-full flex flex-col bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface) overflow-hidden text-left">
+      <div className="flex-1 overflow-y-auto custom-scrollbar px-4 md:px-8 lg:px-10 xl:px-12 pb-32 pt-4">
         <div className="mx-auto w-full max-w-3xl flex flex-col gap-4">
           {!isAp ? (
             <EmptyState
-              icon={Face}
+              icon={() => <MtrlIcon name="face" className="text-[40px]" />}
               msg="Only available on VIT-AP"
               subMsg="The Biometric Log is an AP-campus feature and cannot be used on this campus."
             />
@@ -273,9 +257,9 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
                 <div className="flex flex-col gap-1.5 flex-1 min-w-0">
                   <label
                     htmlFor="biometric-date"
-                    className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-(--text-muted)"
+                    className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-(--mtrl-sys-color-on-surface-variant)"
                   >
-                    <CalendarMonth className="w-4 h-4" aria-hidden="true" />
+                    <MtrlIcon name="calendar_month" className="text-[16px]" />
                     Punch date
                   </label>
                   <input
@@ -284,52 +268,54 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     disabled={busy}
-                    className="w-full min-h-12 px-4 rounded-2xl bg-(--bg-surface) border border-(--border-dim) text-sm font-bold text-(--text-main) outline-none transition-colors hover:bg-(--bg-highlight) focus-visible:ring-2 focus-visible:ring-(--accent-base) disabled:opacity-60"
+                    className="w-full min-h-12 px-4 rounded-2xl bg-(--mtrl-sys-color-surface-container) border border-(--mtrl-sys-color-outline-variant) text-sm font-bold text-(--mtrl-sys-color-on-surface) outline-none transition-colors hover:bg-(--mtrl-sys-color-surface-container-high) focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) disabled:opacity-60"
                   />
                 </div>
-                <M3eButton
+                <MtrlButton
                   type="button"
                   variant="filled"
+                  size="m"
+                  icon="search"
                   disabled={busy || !date}
+                  text={
+                    state === 'loading' && mode === 'search'
+                      ? 'Searching…'
+                      : 'Search'
+                  }
                   onClick={() => void load()}
-                  className="min-h-12"
-                >
-                  <Search slot="icon" aria-hidden="true" />
-                  {state === 'loading' && mode === 'search'
-                    ? 'Searching…'
-                    : 'Search'}
-                </M3eButton>
+                />
               </form>
 
               <div className="flex flex-col sm:flex-row gap-3">
-                <M3eButton
+                <MtrlButton
                   type="button"
                   variant="tonal"
+                  size="m"
+                  icon="history"
                   disabled={busy}
+                  text={
+                    historyState === 'loading'
+                      ? 'Loading history…'
+                      : `Load past ${HISTORY_DAYS} days`
+                  }
                   onClick={() => void loadPastHistory()}
-                  className="min-h-12 flex-1"
-                >
-                  <History slot="icon" aria-hidden="true" />
-                  {historyState === 'loading'
-                    ? 'Loading history…'
-                    : `Load past ${HISTORY_DAYS} days`}
-                </M3eButton>
+                  className="flex-1"
+                />
                 {historyState === 'loading' && (
-                  <M3eButton
+                  <MtrlButton
                     type="button"
                     variant="text"
+                    size="m"
+                    text="Cancel"
                     onClick={cancelHistory}
-                    className="min-h-12"
-                  >
-                    Cancel
-                  </M3eButton>
+                  />
                 )}
               </div>
 
               {statusText && (
                 <p
                   aria-live="polite"
-                  className="text-xs font-medium text-(--text-muted) px-1"
+                  className="text-xs font-medium text-(--mtrl-sys-color-on-surface-variant) px-1"
                 >
                   {statusText}
                 </p>
@@ -340,10 +326,10 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
                   role="status"
                   aria-busy="true"
                   aria-label="Loading past history"
-                  className="h-1.5 w-full overflow-hidden rounded-full bg-(--bg-highlight)"
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-(--mtrl-sys-color-surface-container-highest)"
                 >
                   <div
-                    className="h-full rounded-full bg-(--accent-base) transition-[width] duration-200 motion-reduce:transition-none"
+                    className="h-full rounded-full bg-(--mtrl-sys-color-primary) transition-[width] duration-200 motion-reduce:transition-none"
                     style={{
                       width: `${progress.total ? (progress.fetched / progress.total) * 100 : 0}%`,
                     }}
@@ -354,13 +340,15 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
               {state === 'error' && mode === 'search' ? (
                 <div role="alert">
                   <StateTile
-                    icon={Error}
+                    iconName="error"
                     title="Unable to load biometric log"
                     message={error}
                     action={
-                      <M3eButton variant="filled" onClick={() => void load()}>
-                        Retry
-                      </M3eButton>
+                      <MtrlButton
+                        variant="filled"
+                        text="Retry"
+                        onClick={() => void load()}
+                      />
                     }
                   />
                 </div>
@@ -372,17 +360,17 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
                   aria-busy="true"
                   aria-label="Loading punches"
                 >
-                  <div className="h-8 w-1/3 rounded-xl bg-(--bg-highlight) animate-pulse" />
+                  <div className="h-8 w-1/3 rounded-xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse" />
                   {[0, 1, 2].map((i) => (
                     <div
                       key={i}
-                      className="h-14 rounded-2xl bg-(--bg-highlight) animate-pulse"
+                      className="h-14 rounded-2xl bg-(--mtrl-sys-color-surface-container-high) animate-pulse"
                     />
                   ))}
                 </div>
               ) : activePunches.length === 0 ? (
                 <StateTile
-                  icon={SearchOff}
+                  iconName="search_off"
                   title="No punches found"
                   message={
                     mode === 'history'
@@ -391,9 +379,11 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
                   }
                   action={
                     mode === 'search' ? (
-                      <M3eButton variant="tonal" onClick={() => void load()}>
-                        Try again
-                      </M3eButton>
+                      <MtrlButton
+                        variant="tonal"
+                        text="Try again"
+                        onClick={() => void load()}
+                      />
                     ) : undefined
                   }
                 />
@@ -414,61 +404,60 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
                         aria-label={`Punches on ${group.date}`}
                       >
                         <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
-                          <h2 className="text-sm font-bold text-(--text-main)">
+                          <h2 className="text-sm font-bold text-(--mtrl-sys-color-on-surface)">
                             {group.date}
                           </h2>
                           <div className="flex items-center gap-2">
                             {summary.firstIn && (
-                              <p className="text-[11px] font-bold text-(--text-muted)">
+                              <p className="text-[11px] font-bold text-(--mtrl-sys-color-on-surface-variant)">
                                 In {summary.firstIn} · Out {summary.lastOut} ·{' '}
                                 {summary.count} punch
                                 {summary.count === 1 ? '' : 'es'}
                               </p>
                             )}
+                            {cached && <Badge>Cached</Badge>}
                             {cached && (
-                              <span className="rounded-full bg-(--bg-highlight) px-2 py-0.5 text-[10px] font-bold text-(--text-muted)">
-                                Cached
-                              </span>
-                            )}
-                            {cached && (
-                              <button
-                                type="button"
-                                onClick={() => void refreshDay(group.date)}
+                              <MtrlIconButton
+                                icon="refresh"
+                                size="xs"
+                                variant="standard"
                                 disabled={refreshingDate !== null}
-                                aria-label={`Refresh punches for ${group.date}`}
-                                className="flex min-h-12 min-w-12 items-center justify-center rounded-full text-(--accent-base) outline-none transition-colors hover:bg-(--bg-highlight) focus-visible:ring-2 focus-visible:ring-(--accent-base) disabled:opacity-50"
-                              >
-                                <Refresh
-                                  className="h-4 w-4"
-                                  aria-hidden="true"
-                                />
-                              </button>
+                                ariaLabel={`Refresh punches for ${group.date}`}
+                                onClick={() => void refreshDay(group.date)}
+                              />
                             )}
                           </div>
                         </header>
-                        <ol className="relative ml-1 flex flex-col border-l border-(--border-dim) pl-5">
-                          {group.punches.map((punch, index) => (
-                            <li
-                              key={`${punch.punchDate}-${punch.punchTime}-${index}`}
-                              className="relative flex min-h-12 items-center gap-3 py-2.5"
-                            >
-                              <span
-                                className="absolute -left-[27px] top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-(--accent-base) ring-4 ring-(--bg-main)"
-                                aria-hidden="true"
-                              />
-                              <span className="w-14 shrink-0 text-xs font-bold text-(--text-main)">
-                                {punch.punchTime}
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-bold leading-tight text-(--text-main) wrap-break-word">
-                                  {punch.venue}
+                        <ol className="flex flex-col gap-[2px]">
+                          {group.punches.map((punch, index) => {
+                            const total = group.punches.length;
+                            const shape =
+                              total === 1
+                                ? 'rounded-[18px]'
+                                : index === 0
+                                  ? 'rounded-t-[18px] rounded-b-[4px]'
+                                  : index === total - 1
+                                    ? 'rounded-t-[4px] rounded-b-[18px]'
+                                    : 'rounded-[4px]';
+                            return (
+                              <li
+                                key={`${punch.punchDate}-${punch.punchTime}-${index}`}
+                                className={`${shape} flex min-h-13 items-center gap-3 px-4 py-2.5 bg-(--mtrl-sys-color-surface-container)`}
+                              >
+                                <span className="w-16 shrink-0 text-sm font-bold text-(--mtrl-sys-color-primary)">
+                                  {punch.punchTime}
                                 </span>
-                                <span className="mt-0.5 block text-[11px] font-bold text-(--text-muted)">
-                                  Sl.No {punch.slNo}
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-semibold leading-tight text-(--mtrl-sys-color-on-surface) wrap-break-word">
+                                    {punch.venue}
+                                  </span>
+                                  <span className="mt-0.5 block text-[11px] font-medium text-(--mtrl-sys-color-on-surface-variant)">
+                                    Sl.No {punch.slNo}
+                                  </span>
                                 </span>
-                              </span>
-                            </li>
-                          ))}
+                              </li>
+                            );
+                          })}
                         </ol>
                       </section>
                     );

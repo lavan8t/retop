@@ -1,68 +1,51 @@
-import React, { useId, useState } from 'react';
-import { KeyboardArrowDown } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
-import type { CGPADetails } from '../../types/vtop';
-import { gradeColorVar, gradeContainerVar, LETTER_GRADES } from './gradeLogic';
+import React from 'react';
+import {
+  gradeSpectrumTextVar,
+  LETTER_GRADES,
+  type LetterGrade,
+} from './gradeLogic';
 
 interface GradeBreakdownProps {
-  cgpa: CGPADetails | null;
+  counts: Partial<Record<LetterGrade, number>>;
 }
 
-/** Accordion: S→N counts as letter chips over tonal containers. */
-export const GradeBreakdown: React.FC<GradeBreakdownProps> = ({ cgpa }) => {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
+/**
+ * Inline grade breakdown matching retop-app's GradeBreakdown:
+ * letter + count riding on the baseline, always visible directly on surface,
+ * omitting zero entries, no cards or accordion.
+ */
+export const GradeBreakdown: React.FC<GradeBreakdownProps> = ({ counts }) => {
+  const entries = LETTER_GRADES.map((letter) => ({
+    letter,
+    count: counts[letter] ?? 0,
+  })).filter((item) => item.count >= 1);
+
+  if (entries.length === 0) return null;
 
   return (
-    <div className="rounded-3xl bg-(--md-sys-color-surface-container-low) overflow-hidden">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
-        className="group flex min-h-12 w-full items-center justify-between px-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-(--md-sys-color-primary) hover:bg-(--md-sys-color-surface-container-high) transition-colors"
-      >
-        <span className="text-sm font-medium text-(--md-sys-color-on-surface)">
-          Grade Breakdown
-        </span>
+    <div
+      aria-label="Grade Breakdown"
+      className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-2 py-1"
+    >
+      {entries.map(({ letter, count }) => (
         <span
-          aria-hidden="true"
-          className={`inline-flex w-6 h-6 items-center justify-center text-(--md-sys-color-on-surface-variant) group-hover:text-(--md-sys-color-primary) transition-transform duration-150 ${
-            open ? 'rotate-180' : ''
-          }`}
+          key={letter}
+          className="inline-flex min-w-[44px] items-baseline justify-center gap-[2px]"
         >
-          <KeyboardArrowDown className="w-5 h-5" />
+          <span
+            className="text-[34px] sm:text-[36px] font-extrabold leading-none tracking-[0.02em]"
+            style={{
+              color: gradeSpectrumTextVar(letter),
+              fontVariationSettings: "'wght' 900, 'ROND' 100",
+            }}
+          >
+            {letter}
+          </span>
+          <span className="text-[22px] sm:text-[24px] font-bold leading-none text-(--mtrl-sys-color-on-surface-variant)">
+            {count}
+          </span>
         </span>
-      </button>
-
-      <div id={panelId} hidden={!open} className="px-4 pb-4">
-        <div className="grid grid-cols-4 gap-2">
-          {LETTER_GRADES.map((letter) => {
-            const count = (cgpa as unknown as Record<string, string> | null)?.[
-              letter.toLowerCase()
-            ];
-            const isZero = !count || count === '0';
-            return (
-              <div
-                key={letter}
-                className="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2"
-                style={{ backgroundColor: gradeContainerVar(letter) }}
-              >
-                <span
-                  className="text-base font-bold font-expanded leading-none"
-                  style={{ color: gradeColorVar(letter) }}
-                >
-                  {letter}
-                </span>
-                <span
-                  className={`text-xs font-medium ${isZero ? 'text-(--md-sys-color-on-surface-variant)' : 'text-(--md-sys-color-on-surface)'}`}
-                >
-                  {count && count !== '0' ? count : '0'}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      ))}
     </div>
   );
 };

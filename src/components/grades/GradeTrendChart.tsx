@@ -3,6 +3,7 @@ import { VTOPNetwork } from '../../utils/network';
 import { parseGrades } from '../../parsers/grades';
 import { formatSemesterShorthand } from '../../utils/formatting';
 import { useDataStore } from '../../store/dataStore';
+import type { GradesData } from '../../types/vtop';
 
 export interface GradeTrendPoint {
   semId: string;
@@ -23,14 +24,14 @@ interface GradeTrendChartProps {
   semesters: { id: string; label: string; isLatest?: boolean }[];
   selectedSem: string;
   onSelectSem: (semId: string) => void;
-  officialCgpa?: string | null;
-  officialCredits?: string | number | null;
   predictedGpa?: string | null;
   predictedCgpa?: string | null;
   currentSemGpa?: string | null;
   isPredictedGpa?: boolean;
+  /** Pre-fetched semester grades map from useGradesData to avoid duplicate fetches. */
+  allSemesterGrades?: Record<string, GradesData>;
   /** Lifts the selected point so the hero can show its label/value. */
-  onSelectPoint?: (point: GradeTrendPoint) => void;
+  onSelectPoint?: (point: GradeTrendPoint | null) => void;
 }
 
 const GRADE_POINTS: Record<string, number> = {
@@ -63,17 +64,20 @@ function extractYearAndTerm(
   return { startYear, termWeight, shorthand };
 }
 
+/**
+ * Minimalist dual-line chart matching retop-app's GradeHistoryHeroCard:
+ * no title, no legend, no Y-axis ticks, 3 faded horizontal dashed guides,
+ * 3.5px primary solid CGPA line with gradient fill, 2.5px tertiary dashed GPA
+ * line, surface-ringed dots, glowing selection halo, and #1..#n X-axis ticks.
+ */
 export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
   network,
   semesters,
   selectedSem,
   onSelectSem,
-  officialCgpa,
-  officialCredits,
   predictedGpa,
   predictedCgpa,
-  currentSemGpa,
-  isPredictedGpa,
+  allSemesterGrades,
   onSelectPoint,
 }) => {
   const [loading, setLoading] = useState(true);
@@ -81,7 +85,15 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
     [],
   );
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [animValues, setAnimValues] = useState<{
+    cgpa: number[];
+    gpa: number[];
+  } | null>(null);
+  const prevValuesRef = useRef<{ cgpa: number[]; gpa: number[] } | null>(null);
   const pointRefs = useRef<(SVGGElement | null)[]>([]);
+  const cgpaPathRef = useRef<SVGPathElement>(null);
+  const gpaPathRef = useRef<SVGPathElement>(null);
 
   const regNo =
     useDataStore((s) => s.user?.regNo) ||
@@ -113,9 +125,7 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
       const sortedSems = candidateSems.toSorted((a, b) => {
         const pA = extractYearAndTerm(a.label, a.id);
         const pB = extractYearAndTerm(b.label, b.id);
-        if (pA.startYear !== pB.startYear) {
-          return pA.startYear - pB.startYear;
-        }
+        if (pA.startYear !== pB.startYear) return pA.startYear - pB.startYear;
         return pA.termWeight - pB.termWeight;
       });
 
@@ -127,12 +137,15 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
       try {
         const results = await Promise.all(
           sortedSems.map(async (sem) => {
+            if (allSemesterGrades && allSemesterGrades[sem.id]) {
+              return { sem, parsed: allSemesterGrades[sem.id] };
+            }
             try {
               const html = await network.getStudentGrades(sem.id);
               const parsed =
                 typeof html === 'string' ? parseGrades(html) : html;
               return { sem, parsed };
-            } catch (err) {
+            } catch {
               return { sem, parsed: null };
             }
           }),
@@ -156,9 +169,7 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
             if (g && g !== 'F' && g !== 'N' && g !== '-') {
               semEarnedCredits += creditVal;
             }
-
             if (c.notIncludedInGpa) return;
-
             if (GRADE_POINTS[g] !== undefined) {
               semGpaCredits += creditVal;
               semGradePoints += creditVal * GRADE_POINTS[g];
@@ -166,18 +177,7 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
             }
           });
 
-          let semGpa = 0;
-          if (
-            parsed.gpa &&
-            parsed.gpa !== '0.0' &&
-            parsed.gpa !== '0' &&
-            !isNaN(parseFloat(parsed.gpa))
-          ) {
-            semGpa = parseFloat(parsed.gpa);
-          } else if (semGpaCredits > 0) {
-            semGpa = semGradePoints / semGpaCredits;
-          }
-
+          const semGpa = semGpaCredits > 0 ? semGradePoints / semGpaCredits : 0;
           if (gradedCount === 0 && semGpa === 0 && semEarnedCredits === 0)
             continue;
 
@@ -201,14 +201,6 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
           });
         }
 
-        // If official Cgpa exists and we have points, calibrate the latest completed point
-        if (officialCgpa && points.length > 0) {
-          const numOfficial = parseFloat(officialCgpa);
-          if (!isNaN(numOfficial) && numOfficial > 0) {
-            points[points.length - 1].cgpa = numOfficial;
-          }
-        }
-
         setRawHistoryPoints(points);
       } catch (err) {
         console.error('Failed to generate grade trend data:', err);
@@ -218,103 +210,154 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
     };
 
     fetchAllGrades();
-
     return () => {
       isCancelled = true;
     };
-  }, [network, semesters, joinYear, officialCgpa]);
+  }, [network, semesters, joinYear, allSemesterGrades]);
 
-  // Merge current ongoing semester or predicted grades onto the graph
   const trendPoints: GradeTrendPoint[] = useMemo(() => {
     const latestSem = semesters && semesters.length > 0 ? semesters[0] : null;
     if (!latestSem) return rawHistoryPoints;
 
     const exists = rawHistoryPoints.some((p) => p.semId === latestSem.id);
-    if (exists) {
-      return rawHistoryPoints;
-    }
+    if (exists) return rawHistoryPoints;
 
-    // Latest semester is ongoing, add it as a current / prediction node
     const lastPoint = rawHistoryPoints[rawHistoryPoints.length - 1];
-    const prevCgpa = officialCgpa
-      ? parseFloat(officialCgpa)
-      : lastPoint
-        ? lastPoint.cgpa
-        : 0;
+    const prevCgpa = lastPoint ? lastPoint.cgpa : null;
     const prevCredits = lastPoint ? lastPoint.totalCreditsEarned : 0;
 
     const hasPrediction = Boolean(predictedGpa || predictedCgpa);
     const calculatedGpa = predictedGpa ? parseFloat(predictedGpa) : null;
     const calculatedCgpa = predictedCgpa ? parseFloat(predictedCgpa) : prevCgpa;
 
-    const currentSemPoint: GradeTrendPoint = {
-      semId: latestSem.id,
-      semLabel: latestSem.label,
-      semShort: formatSemesterShorthand(latestSem.label) || latestSem.label,
-      gpa: calculatedGpa,
-      cgpa: calculatedCgpa,
-      credits: 0,
-      totalCreditsEarned: prevCredits,
-      courseCount: 0,
-      isLatest: true,
-      isPredicted: hasPrediction,
-      needsCalculation: !hasPrediction,
+    return [
+      ...rawHistoryPoints,
+      {
+        semId: latestSem.id,
+        semLabel: latestSem.label,
+        semShort: formatSemesterShorthand(latestSem.label) || latestSem.label,
+        gpa: calculatedGpa,
+        cgpa: calculatedCgpa,
+        credits: 0,
+        totalCreditsEarned: prevCredits,
+        courseCount: 0,
+        isLatest: true,
+        isPredicted: hasPrediction,
+        needsCalculation: !hasPrediction,
+      },
+    ];
+  }, [rawHistoryPoints, semesters, predictedGpa, predictedCgpa]);
+
+  // Smoothly morph chart point positions when predicted grades update.
+  useEffect(() => {
+    const targetCgpa = trendPoints.map((p) => p.cgpa ?? p.gpa ?? 0);
+    const targetGpa = trendPoints.map((p) => p.gpa ?? p.cgpa ?? 0);
+    const prev = prevValuesRef.current;
+
+    if (
+      !prev ||
+      prev.cgpa.length !== targetCgpa.length ||
+      prev.gpa.length !== targetGpa.length ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    ) {
+      prevValuesRef.current = { cgpa: targetCgpa, gpa: targetGpa };
+      setAnimValues(null);
+      return;
+    }
+
+    const changed =
+      targetCgpa.some((v, i) => Math.abs(v - prev.cgpa[i]) > 0.001) ||
+      targetGpa.some((v, i) => Math.abs(v - prev.gpa[i]) > 0.001);
+    if (!changed) return;
+
+    const startTime = performance.now();
+    const duration = 260;
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const raw = Math.min(1, (now - startTime) / duration);
+      // Fast-out slow-in expressive settle
+      const eased = 1 - Math.pow(1 - raw, 3);
+      setAnimValues({
+        cgpa: targetCgpa.map(
+          (v, i) => prev.cgpa[i] + (v - prev.cgpa[i]) * eased,
+        ),
+        gpa: targetGpa.map((v, i) => prev.gpa[i] + (v - prev.gpa[i]) * eased),
+      });
+      if (raw < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        prevValuesRef.current = { cgpa: targetCgpa, gpa: targetGpa };
+        setAnimValues(null);
+      }
     };
 
-    return [...rawHistoryPoints, currentSemPoint];
-  }, [rawHistoryPoints, semesters, officialCgpa, predictedGpa, predictedCgpa]);
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [trendPoints]);
 
-  // Compute straight SVG plotting coords with dynamic dramatic scale
   const chartData = useMemo(() => {
     if (trendPoints.length === 0) return null;
 
-    const padLeft = 32;
-    const padRight = 36;
-    const padTop = 40;
-    const padBottom = 28;
-    const width = 600;
-    const height = 170;
-
+    const padLeft = 24;
+    const padRight = 24;
+    const padTop = 30;
+    const padBottom = 34;
+    const width = 420;
+    const height = 178;
     const plotWidth = width - padLeft - padRight;
     const plotHeight = height - padTop - padBottom;
 
-    const vals: number[] = [];
-    trendPoints.forEach((p) => {
-      if (p.gpa !== null && p.gpa > 0) vals.push(p.gpa);
-      if (p.cgpa !== null && p.cgpa > 0) vals.push(p.cgpa);
-    });
+    const cgpaSeries = trendPoints.map((p, i) =>
+      animValues && animValues.cgpa.length === trendPoints.length
+        ? animValues.cgpa[i]
+        : p.cgpa,
+    );
+    const gpaSeries = trendPoints.map((p, i) =>
+      animValues && animValues.gpa.length === trendPoints.length
+        ? animValues.gpa[i]
+        : p.gpa,
+    );
 
+    const vals: number[] = [];
+    gpaSeries.forEach((v) => {
+      if (v !== null && v > 0) vals.push(v);
+    });
+    cgpaSeries.forEach((v) => {
+      if (v !== null && v > 0) vals.push(v);
+    });
     if (vals.length === 0) return null;
 
-    const minVal = Math.min(...vals);
-    const maxVal = Math.max(...vals);
-    const diff = maxVal - minVal;
+    const rawMin = Math.min(...vals);
+    const rawMax = Math.max(...vals);
+    const spread = Math.max(0, rawMax - rawMin);
+    const vPad =
+      spread < 0.25
+        ? 0.1
+        : spread < 0.6
+          ? 0.16
+          : spread < 1.2
+            ? 0.22
+            : spread * 0.16;
+    const minVal = Math.max(0, rawMin - vPad);
+    const maxVal = Math.min(10, rawMax + vPad);
+    const range = Math.max(0.15, maxVal - minVal);
 
-    const padMargin = Math.max(0.08, diff * 0.18);
-    let yMin = Math.max(0, Math.floor((minVal - padMargin) * 10) / 10);
-    let yMax = Math.min(10, Math.ceil((maxVal + padMargin) * 10) / 10);
-
-    if (yMax - yMin < 0.4) {
-      yMin = Math.max(0, Number((minVal - 0.25).toFixed(2)));
-      yMax = Math.min(10, Number((maxVal + 0.25).toFixed(2)));
-    }
-
-    const yRange = yMax - yMin || 1;
-
-    const getX = (idx: number) => {
-      if (trendPoints.length <= 1) return padLeft + plotWidth / 2;
-      return padLeft + (idx / (trendPoints.length - 1)) * plotWidth;
-    };
+    const getX = (idx: number) =>
+      trendPoints.length <= 1
+        ? width / 2
+        : padLeft + (idx / (trendPoints.length - 1)) * plotWidth;
 
     const getY = (val: number | null) => {
-      const v = val !== null ? val : minVal;
-      const clamped = Math.max(yMin, Math.min(yMax, v));
-      return padTop + plotHeight - ((clamped - yMin) / yRange) * plotHeight;
+      const v = val !== null ? val : rawMin;
+      const norm = Math.max(0, Math.min(1, (v - minVal) / range));
+      return padTop + (1 - norm) * plotHeight;
     };
 
     const cgpaPoints = trendPoints.map((p, i) => ({
       x: getX(i),
-      y: getY(p.cgpa),
+      y: getY(cgpaSeries[i]),
       point: p,
     }));
 
@@ -323,35 +366,28 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
       { x: number; y: number; point: GradeTrendPoint }
     > = {};
     const gpaPoints: { x: number; y: number; point: GradeTrendPoint }[] = [];
-
     trendPoints.forEach((p, i) => {
-      if (p.gpa !== null) {
-        const pt = { x: getX(i), y: getY(p.gpa), point: p };
+      if (p.gpa !== null && gpaSeries[i] !== null) {
+        const pt = { x: getX(i), y: getY(gpaSeries[i]), point: p };
         gpaPoints.push(pt);
         gpaMap[p.semId] = pt;
       }
     });
 
-    const makeStraightPath = (pts: { x: number; y: number }[]) => {
-      if (pts.length === 0) return '';
-      return pts.reduce(
+    const linePath = (pts: { x: number; y: number }[]) =>
+      pts.reduce(
         (acc, pt, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`,
         '',
       );
-    };
 
-    const cgpaPath = makeStraightPath(cgpaPoints);
-    const gpaPath = makeStraightPath(gpaPoints);
-
+    const cgpaPath = linePath(cgpaPoints);
+    const gpaPath = linePath(gpaPoints);
     const firstX = cgpaPoints[0].x;
     const lastX = cgpaPoints[cgpaPoints.length - 1].x;
     const bottomY = padTop + plotHeight;
     const cgpaAreaPath = `${cgpaPath} L ${lastX} ${bottomY} L ${firstX} ${bottomY} Z`;
 
-    // Three subtle gridlines: top, middle, bottom.
-    const gridVals = [yMax, (yMax + yMin) / 2, yMin].map((v) =>
-      Number(v.toFixed(2)),
-    );
+    const guideYs = [1, 2, 3].map((step) => padTop + (plotHeight / 4) * step);
 
     return {
       width,
@@ -359,10 +395,9 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
       padLeft,
       padRight,
       padTop,
-      padBottom,
-      yMin,
-      yMax,
-      gridVals,
+      plotHeight,
+      bottomY,
+      guideYs,
       cgpaPoints,
       gpaPoints,
       gpaMap,
@@ -370,30 +405,69 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
       gpaPath,
       cgpaAreaPath,
     };
-  }, [trendPoints]);
+  }, [trendPoints, animValues]);
+
+  // Progressive draw animation once on initial load (matches retop-app ~500ms, respects reduced motion).
+  const hasDrawnRef = useRef(false);
+  useEffect(() => {
+    if (hasDrawnRef.current) return;
+    const pathEl = cgpaPathRef.current;
+    if (!pathEl || !chartData) return;
+    hasDrawnRef.current = true;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof pathEl.getTotalLength !== 'function') return;
+
+    const len = pathEl.getTotalLength();
+    if (!len || typeof pathEl.animate !== 'function') return;
+    pathEl.style.strokeDasharray = `${len}`;
+    pathEl.style.strokeDashoffset = '0';
+    const anim = pathEl.animate(
+      [{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
+      {
+        duration: 500,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    );
+    anim.onfinish = () => {
+      pathEl.style.strokeDasharray = '';
+      pathEl.style.strokeDashoffset = '';
+    };
+
+    const gpaEl = gpaPathRef.current;
+    if (gpaEl && typeof gpaEl.animate === 'function') {
+      gpaEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 420,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      });
+    }
+  }, [chartData]);
 
   if (loading) {
     return (
       <div
-        className="w-full bg-transparent p-0 text-left"
+        className="w-full py-2"
         role="status"
         aria-busy="true"
         aria-label="Loading grade trend"
       >
-        <div className="h-8 bg-(--md-sys-color-surface-container-high) rounded-2xl w-32 mb-3 animate-pulse" />
-        <div className="h-28 bg-(--md-sys-color-surface-container-high) rounded-2xl w-full animate-pulse" />
+        <div className="h-[150px] bg-(--mtrl-sys-color-surface-container-high) rounded-2xl w-full animate-pulse" />
       </div>
     );
   }
 
-  if (!chartData || trendPoints.length === 0) {
-    return null;
-  }
+  if (!chartData || trendPoints.length === 0) return null;
 
   const selectPoint = (idx: number) => {
     const point = trendPoints[idx];
     if (!point) return;
-    onSelectSem(point.semId);
+    if (selectedIdx === idx) {
+      setSelectedIdx(null);
+      onSelectPoint?.(null);
+      return;
+    }
+    setSelectedIdx(idx);
     onSelectPoint?.(point);
   };
 
@@ -402,281 +476,233 @@ export const GradeTrendChart: React.FC<GradeTrendChartProps> = ({
     idx: number,
   ) => {
     let next = idx;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown')
       next = Math.min(trendPoints.length - 1, idx + 1);
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')
       next = Math.max(0, idx - 1);
-    } else if (e.key === 'Home') {
-      next = 0;
-    } else if (e.key === 'End') {
-      next = trendPoints.length - 1;
-    } else if (e.key === 'Enter' || e.key === ' ') {
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = trendPoints.length - 1;
+    else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       selectPoint(idx);
       return;
-    } else {
-      return;
-    }
+    } else return;
     e.preventDefault();
     pointRefs.current[next]?.focus();
     selectPoint(next);
   };
 
-  const gridLineY = (gridVal: number) =>
-    chartData.padTop +
-    chartData.height -
-    chartData.padTop -
-    chartData.padBottom -
-    ((gridVal - chartData.yMin) / (chartData.yMax - chartData.yMin)) *
-      (chartData.height - chartData.padTop - chartData.padBottom);
-
   return (
-    <div className="w-full bg-transparent p-0 text-left flex flex-col gap-2 select-none">
-      <div className="flex items-center justify-between gap-3 text-[11px] text-(--md-sys-color-on-surface-variant)">
-        <span>Grade trend</span>
-        <span className="inline-flex items-center gap-3">
-          <span className="inline-flex items-center gap-1">
-            <span
-              aria-hidden="true"
-              className="w-4 h-0.5 bg-(--md-sys-color-primary) inline-block"
+    <div className="w-full bg-transparent p-0 select-none">
+      <svg
+        viewBox={`0 0 ${chartData.width} ${chartData.height}`}
+        className="w-full h-auto overflow-visible select-none"
+        style={{ minHeight: '140px', maxHeight: '185px' }}
+        role="group"
+        aria-label="CGPA and semester GPA trend. Tap or use arrow keys to inspect a semester."
+      >
+        <defs>
+          <linearGradient id="cgpaAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop
+              offset="0%"
+              stopColor="var(--mtrl-sys-color-primary)"
+              stopOpacity="0.28"
             />
-            Cgpa
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span
-              aria-hidden="true"
-              className="w-4 border-t-2 border-dashed border-(--md-sys-color-success) inline-block"
+            <stop
+              offset="55%"
+              stopColor="var(--mtrl-sys-color-primary)"
+              stopOpacity="0.08"
             />
-            Gpa
-          </span>
-        </span>
-      </div>
+            <stop
+              offset="100%"
+              stopColor="var(--mtrl-sys-color-primary)"
+              stopOpacity="0"
+            />
+          </linearGradient>
+          <linearGradient id="guideFadeGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop
+              offset="0%"
+              stopColor="var(--mtrl-sys-color-on-surface-variant)"
+              stopOpacity="0"
+            />
+            <stop
+              offset="15%"
+              stopColor="var(--mtrl-sys-color-on-surface-variant)"
+              stopOpacity="0.08"
+            />
+            <stop
+              offset="85%"
+              stopColor="var(--mtrl-sys-color-on-surface-variant)"
+              stopOpacity="0.08"
+            />
+            <stop
+              offset="100%"
+              stopColor="var(--mtrl-sys-color-on-surface-variant)"
+              stopOpacity="0"
+            />
+          </linearGradient>
+        </defs>
 
-      <div className="relative w-full overflow-visible text-left">
-        <svg
-          viewBox={`0 0 ${chartData.width} ${chartData.height}`}
-          className="w-full h-auto overflow-visible select-none"
-          style={{ minHeight: '120px', maxHeight: '160px' }}
-          role="group"
-          aria-label="Cgpa and gpa by semester. Use arrow keys to select a semester."
-        >
-          <defs>
-            <linearGradient id="cgpaGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop
-                offset="0%"
-                stopColor="var(--md-sys-color-primary)"
-                stopOpacity="0.2"
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--md-sys-color-primary)"
-                stopOpacity="0"
-              />
-            </linearGradient>
-          </defs>
-
-          {chartData.gridVals.map((gridVal) => {
-            const y = gridLineY(gridVal);
-            return (
-              <g key={gridVal}>
-                <line
-                  x1={chartData.padLeft}
-                  y1={y}
-                  x2={chartData.width - chartData.padRight}
-                  y2={y}
-                  stroke="var(--md-sys-color-outline-variant)"
-                  strokeWidth="1"
-                />
-                <text
-                  x={chartData.padLeft - 6}
-                  y={y + 3}
-                  textAnchor="end"
-                  className="fill-(--md-sys-color-on-surface-variant) text-[11px] opacity-60"
-                >
-                  {gridVal}
-                </text>
-              </g>
-            );
-          })}
-
-          <path d={chartData.cgpaAreaPath} fill="url(#cgpaGradient)" />
-
-          {/* Gpa — dashed, success semantic role */}
-          <path
-            d={chartData.gpaPath}
-            fill="none"
-            stroke="var(--md-sys-color-success)"
-            strokeWidth="2"
+        {/* Subtle faded horizontal dashed guides */}
+        {chartData.guideYs.map((y, idx) => (
+          <line
+            key={idx}
+            x1={chartData.padLeft}
+            y1={y}
+            x2={chartData.width - chartData.padRight}
+            y2={y}
+            stroke="url(#guideFadeGrad)"
+            strokeWidth="1"
             strokeDasharray="4 4"
-            strokeLinecap="square"
           />
+        ))}
 
-          {/* Cgpa — solid, primary semantic role */}
-          <path
-            d={chartData.cgpaPath}
-            fill="none"
-            stroke="var(--md-sys-color-primary)"
-            strokeWidth="2.5"
-            strokeLinecap="square"
-          />
+        {/* CGPA atmospheric gradient fill */}
+        <path d={chartData.cgpaAreaPath} fill="url(#cgpaAreaGrad)" />
 
-          {chartData.gpaPoints.map((pt, i) => (
+        {/* GPA line (dashed tertiary, 2.5px) */}
+        <path
+          ref={gpaPathRef}
+          d={chartData.gpaPath}
+          fill="none"
+          stroke="var(--mtrl-sys-color-tertiary)"
+          strokeWidth="2.5"
+          strokeDasharray="6 4"
+          strokeLinecap="round"
+        />
+
+        {/* CGPA line (solid primary, 3.5px) */}
+        <path
+          ref={cgpaPathRef}
+          d={chartData.cgpaPath}
+          fill="none"
+          stroke="var(--mtrl-sys-color-primary)"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* GPA dots with surface ring */}
+        {chartData.gpaPoints.map((pt, i) => {
+          const isSel = selectedIdx === i || hoveredIdx === i;
+          return (
             <circle
-              key={`gpa-${i}`}
+              key={`gpa-dot-${i}`}
               cx={pt.x}
               cy={pt.y}
-              r={hoveredIdx === i ? 4.5 : 3}
-              fill="var(--md-sys-color-success)"
-              stroke="var(--md-sys-color-background)"
+              r={isSel ? 5 : 3.5}
+              fill="var(--mtrl-sys-color-tertiary)"
+              stroke="var(--mtrl-sys-color-background)"
               strokeWidth="1.5"
             />
-          ))}
+          );
+        })}
 
-          {chartData.cgpaPoints.map((pt, i) => {
-            const isSelected = pt.point.semId === selectedSem;
-            const isHovered = hoveredIdx === i;
-            const isNeedsCalc = pt.point.needsCalculation;
-            const gpaPt = chartData.gpaMap[pt.point.semId];
-            const topY = gpaPt ? Math.min(pt.y, gpaPt.y) : pt.y;
-            const colWidth =
-              chartData.cgpaPoints.length > 1
-                ? (chartData.width - chartData.padLeft - chartData.padRight) /
-                  (chartData.cgpaPoints.length - 1)
-                : 100;
+        {/* CGPA interactive points & X-axis labels (#1 .. #n) */}
+        {chartData.cgpaPoints.map((pt, i) => {
+          const isSelected = selectedIdx === i;
+          const isHovered = hoveredIdx === i;
+          const isActive = isSelected || isHovered;
+          const gpaPt = chartData.gpaMap[pt.point.semId];
+          const upperY = gpaPt ? Math.min(pt.y, gpaPt.y) : pt.y;
+          const lowerY = gpaPt ? Math.max(pt.y, gpaPt.y) : pt.y;
+          const preferAbove = !gpaPt || gpaPt.y <= pt.y;
+          const labelY = preferAbove
+            ? upperY - 12 >= 12
+              ? upperY - 12
+              : Math.min(chartData.bottomY + 2, lowerY + 18)
+            : lowerY + 18 <= chartData.bottomY + 2
+              ? lowerY + 18
+              : Math.max(12, upperY - 12);
+          const colWidth =
+            chartData.cgpaPoints.length > 1
+              ? (chartData.width - chartData.padLeft - chartData.padRight) /
+                (chartData.cgpaPoints.length - 1)
+              : 100;
 
-            return (
-              <g
-                key={`cgpa-${i}`}
-                ref={(el) => {
-                  pointRefs.current[i] = el;
-                }}
-                tabIndex={0}
-                role="button"
-                aria-label={`${pt.point.semLabel}: Cgpa ${pt.point.cgpa?.toFixed(2) ?? 'not available'}${pt.point.gpa !== null ? `, gpa ${pt.point.gpa.toFixed(2)}` : ''}${isSelected ? ', selected' : ''}`}
-                className="cursor-pointer outline-none focus-visible:opacity-80"
-                onFocus={() => setHoveredIdx(i)}
-                onBlur={() => setHoveredIdx(null)}
-                onMouseEnter={() => setHoveredIdx(i)}
-                onMouseLeave={() => setHoveredIdx(null)}
-                onClick={() => selectPoint(i)}
-                onKeyDown={(e) => handlePointKeyDown(e, i)}
-              >
-                <rect
-                  x={pt.x - colWidth / 2}
-                  y={0}
-                  width={colWidth}
-                  height={chartData.height}
-                  fill="transparent"
+          return (
+            <g
+              key={`cgpa-pt-${i}`}
+              ref={(el) => {
+                pointRefs.current[i] = el;
+              }}
+              tabIndex={0}
+              role="button"
+              aria-label={`#${i + 1}, ${pt.point.semLabel}: CGPA ${pt.point.cgpa?.toFixed(2) ?? 'not available'}${pt.point.gpa !== null ? `, GPA ${pt.point.gpa.toFixed(2)}` : ''}${pt.point.semId === selectedSem ? ', selected' : ''}`}
+              className="cursor-pointer outline-none"
+              onFocus={() => setHoveredIdx(i)}
+              onBlur={() => setHoveredIdx(null)}
+              onMouseEnter={() => setHoveredIdx(i)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              onClick={() => selectPoint(i)}
+              onKeyDown={(e) => handlePointKeyDown(e, i)}
+            >
+              <rect
+                x={pt.x - colWidth / 2}
+                y={0}
+                width={colWidth}
+                height={chartData.height}
+                fill="transparent"
+              />
+
+              {isSelected && (
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={12}
+                  fill="var(--mtrl-sys-color-primary)"
+                  opacity={0.2}
                 />
+              )}
 
-                {isHovered && (
-                  <line
-                    x1={pt.x}
-                    y1={chartData.padTop}
-                    x2={pt.x}
-                    y2={chartData.height - chartData.padBottom}
-                    stroke="var(--md-sys-color-on-surface-variant)"
-                    strokeDasharray="2 2"
-                    strokeWidth="1"
-                    opacity="0.3"
-                    className="pointer-events-none"
-                  />
-                )}
+              <circle
+                cx={pt.x}
+                cy={pt.y}
+                r={isActive ? 5.5 : 4}
+                fill="var(--mtrl-sys-color-primary)"
+                stroke="var(--mtrl-sys-color-background)"
+                strokeWidth="2"
+              />
 
-                {isNeedsCalc ? (
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isHovered || isSelected ? 6.5 : 4.5}
-                    fill="var(--md-sys-color-background)"
-                    stroke="var(--md-sys-color-primary)"
-                    strokeWidth="2"
-                    strokeDasharray="2 2"
-                  />
-                ) : (
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isHovered || isSelected ? 6 : 4}
-                    fill="var(--md-sys-color-primary)"
-                    stroke="var(--md-sys-color-background)"
-                    strokeWidth="2"
-                  />
-                )}
-
-                {isHovered && (
-                  <g className="pointer-events-none select-none">
-                    {isNeedsCalc ? (
-                      <g>
-                        <text
-                          x={pt.x}
-                          y={topY - 24}
-                          textAnchor="middle"
-                          className="fill-(--md-sys-color-primary) text-[11px] font-medium"
-                        >
-                          Calculate cgpa
-                        </text>
-                        <text
-                          x={pt.x}
-                          y={topY - 12}
-                          textAnchor="middle"
-                          className="fill-(--md-sys-color-on-surface-variant) text-[8.5px]"
-                        >
-                          Pick grades below
-                        </text>
-                      </g>
-                    ) : (
-                      <g>
-                        <text
-                          x={pt.x}
-                          y={pt.point.gpa !== null ? topY - 34 : topY - 22}
-                          textAnchor="middle"
-                          className="fill-(--md-sys-color-primary) text-[14px] font-bold"
-                        >
-                          {pt.point.cgpa?.toFixed(2)}
-                          {pt.point.isPredicted ? '*' : ''}
-                        </text>
-                        {pt.point.gpa !== null && (
-                          <text
-                            x={pt.x}
-                            y={topY - 22}
-                            textAnchor="middle"
-                            className="fill-(--md-sys-color-success) text-[10px] font-medium"
-                          >
-                            {pt.point.gpa.toFixed(2)} gpa
-                          </text>
-                        )}
-                      </g>
-                    )}
-                  </g>
-                )}
-
+              {pt.point.gpa !== null && (
                 <text
                   x={pt.x}
-                  y={chartData.height - 8}
+                  y={labelY}
                   textAnchor="middle"
-                  className={`text-[11px] ${
-                    isSelected
-                      ? 'fill-(--md-sys-color-primary) font-bold'
-                      : isHovered
-                        ? 'fill-(--md-sys-color-on-surface)'
-                        : 'fill-(--md-sys-color-on-surface-variant) opacity-70'
+                  style={{
+                    paintOrder: 'stroke',
+                    stroke: 'var(--mtrl-sys-color-background)',
+                    strokeWidth: 4,
+                    strokeLinejoin: 'round',
+                  }}
+                  className={`pointer-events-none fill-(--mtrl-sys-color-tertiary) ${
+                    isActive
+                      ? 'text-[13.5px] font-extrabold'
+                      : 'text-[11.5px] font-bold'
                   }`}
                 >
-                  {pt.point.semShort}
+                  {pt.point.gpa.toFixed(2)}
                 </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+              )}
 
-      {currentSemGpa && (
-        <p className="text-[11px] text-(--md-sys-color-on-surface-variant) text-left">
-          Current semester gpa {currentSemGpa}
-          {isPredictedGpa ? ' (predicted)' : ''}
-        </p>
-      )}
+              <text
+                x={pt.x}
+                y={chartData.bottomY + 24}
+                textAnchor="middle"
+                className={`text-[12px] ${
+                  isSelected
+                    ? 'fill-(--mtrl-sys-color-primary) font-bold'
+                    : isHovered
+                      ? 'fill-(--mtrl-sys-color-on-surface) font-semibold'
+                      : 'fill-(--mtrl-sys-color-on-surface-variant) font-medium'
+                }`}
+              >
+                #{i + 1}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 };

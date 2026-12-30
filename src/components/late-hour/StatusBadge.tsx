@@ -1,9 +1,6 @@
 import React from 'react';
-import {
-  CheckCircle,
-  Cancel,
-  HourglassEmpty,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
+import { Badge } from '../ui/Badge';
 
 interface StatusBadgeProps {
   status: string;
@@ -11,33 +8,37 @@ interface StatusBadgeProps {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
   const s = status.toLowerCase();
-  if (s.includes('approved') || s.includes('successful')) {
+  if (s.includes('pending')) {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-(--att-safe-container) text-(--att-safe)">
-        <CheckCircle className="w-3 h-3" />
-        Approved
-      </span>
+      <Badge tone="warning">
+        <MtrlIcon name="hourglass_empty" className="text-[12px]" />
+        Pending
+      </Badge>
     );
   }
   if (s.includes('cancel') || s.includes('reject')) {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-(--att-danger-container) text-(--att-danger)">
-        <Cancel className="w-3 h-3" />
+      <Badge tone="error">
+        <MtrlIcon name="cancel" className="text-[12px]" />
         Cancelled
-      </span>
+      </Badge>
     );
   }
-  if (s.includes('pending') || s.includes('raised')) {
+  if (s.includes('approved') || s.includes('successful')) {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-(--att-warn-container) text-(--att-warn)">
-        <HourglassEmpty className="w-3 h-3" />
-        Pending
-      </span>
+      <Badge tone="success">
+        <MtrlIcon name="check_circle" className="text-[12px]" />
+        Approved
+      </Badge>
     );
   }
-  return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-(--bg-highlight) text-(--text-muted)">
-      {status || '—'}
-    </span>
-  );
+  if (s.includes('raised')) {
+    return (
+      <Badge tone="warning">
+        <MtrlIcon name="hourglass_empty" className="text-[12px]" />
+        Pending
+      </Badge>
+    );
+  }
+  return <Badge tone="on-card">{status || '—'}</Badge>;
 };

@@ -74,31 +74,31 @@ describe('attendance tone', () => {
 describe('semantic palette roles', () => {
   test('history statuses map to M3 roles: success, error, distinct other', () => {
     expect(HISTORY_STATUS_TEXT_CLASS.present).toBe(
-      'text-(--md-sys-color-success)',
+      'text-(--mtrl-sys-color-success)',
     );
     expect(HISTORY_STATUS_TEXT_CLASS.absent).toBe(
-      'text-(--md-sys-color-error)',
+      'text-(--mtrl-sys-color-error)',
     );
     expect(HISTORY_STATUS_TEXT_CLASS.other).toBe(
-      'text-(--md-sys-color-tertiary)',
+      'text-(--mtrl-sys-color-tertiary)',
     );
     expect(HISTORY_STATUS_FILL_CLASS.present).toBe(
-      'bg-(--md-sys-color-success) text-(--md-sys-color-on-success)',
+      'bg-(--mtrl-sys-color-success) text-(--mtrl-sys-color-on-success)',
     );
     expect(HISTORY_STATUS_FILL_CLASS.absent).toBe(
-      'bg-(--md-sys-color-error) text-(--md-sys-color-on-error)',
+      'bg-(--mtrl-sys-color-error) text-(--mtrl-sys-color-on-error)',
     );
   });
 
   test('tone text uses M3 roles and no app-local colour variables', () => {
-    expect(TONE_TEXT_CLASS.critical).toBe('text-(--md-sys-color-error)');
-    expect(TONE_TEXT_CLASS.warning).toBe('text-(--md-sys-color-warning)');
-    expect(TONE_TEXT_CLASS.safe).toBe('text-(--md-sys-color-success)');
+    expect(TONE_TEXT_CLASS.critical).toBe('text-(--mtrl-sys-color-error)');
+    expect(TONE_TEXT_CLASS.warning).toBe('text-(--mtrl-sys-color-warning)');
+    expect(TONE_TEXT_CLASS.safe).toBe('text-(--mtrl-sys-color-success)');
     for (const value of [
       ...Object.values(HISTORY_STATUS_TEXT_CLASS),
       ...Object.values(TONE_TEXT_CLASS),
     ]) {
-      expect(value).toMatch(/^text-\(--md-sys-color-[a-z-]+\)$/);
+      expect(value).toMatch(/^text-\(--mtrl-sys-color-[a-z-]+\)$/);
       expect(value).not.toContain('--att-');
     }
   });
@@ -187,6 +187,23 @@ describe('overview and forecast copy', () => {
         examName: 'End Sem',
       }),
     ).toBe('Need 7 classes before End Sem for 75%');
+  });
+
+  test('below-75 advice explains required future attendance instead of claiming safe skips', () => {
+    expect(
+      forecastAdvice(
+        {
+          futureScheduledClasses: 10,
+          safeSkips: 2,
+          requiredToPass: 1,
+          classesNeededBeforeExam: 8,
+          status: 'WARNING',
+          examStartDate: null,
+          examName: 'Exams',
+        },
+        74.19,
+      ),
+    ).toBe('Attend 8 of next 10 classes (max 2 skips) to reach 75%');
   });
 });
 

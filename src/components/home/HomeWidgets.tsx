@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { School } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 
 import { AppSettings } from '../../utils/settings-store';
 import { Card } from '../ui/Card';
@@ -71,7 +71,7 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
             category: 'Examinations',
           })
         }
-        className={`w-full bg-(--md-sys-color-surface-container) rounded-3xl p-5 sm:p-6 min-h-[120px] flex flex-col justify-between relative z-30 cursor-pointer overflow-hidden transition-all ${className || ''}`}
+        className={`w-full bg-(--mtrl-sys-color-surface-container) rounded-3xl p-5 sm:p-6 min-h-[120px] flex flex-col justify-between relative z-30 cursor-pointer overflow-hidden transition-all ${className || ''}`}
       >
         <div className="flex justify-between items-start my-auto">
           <div className="flex flex-col">
@@ -83,9 +83,9 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
                 onClick={(e) => e.stopPropagation()}
                 title={cgpaHoverTitle}
                 aria-label={cgpaHoverTitle}
-                className="inline-flex items-center justify-center text-(--text-muted) hover:text-(--text-main) opacity-85 hover:opacity-100 transition-opacity cursor-help select-none text-sm font-black leading-none"
+                className="inline-flex items-center justify-center text-(--mtrl-sys-color-on-surface-variant) hover:text-(--mtrl-sys-color-on-surface) transition-colors cursor-help select-none"
               >
-                ?
+                <MtrlIcon name="help" className="text-[14px]" />
               </span>
             </div>
             <div
@@ -126,7 +126,7 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
             category: 'Examinations',
           })
         }
-        className={`group shrink-0 h-auto bg-(--md-sys-color-surface-container) rounded-3xl p-5 flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all ${className || ''}`}
+        className={`group shrink-0 h-auto bg-(--mtrl-sys-color-surface-container) rounded-3xl p-5 flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all ${className || ''}`}
       >
         {/* Credits Row */}
         <div className="flex items-start justify-end relative z-10 mb-3">
@@ -146,20 +146,24 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
         {/* CGPA Row */}
         <div className="flex flex-col relative z-10">
           <div className="flex items-center justify-between">
-            <div className="relative inline-flex items-center">
-              <School className="w-10 h-10 text-(--text-main) mix-blend-overlay opacity-80" />
-              <span
-                onClick={(e) => e.stopPropagation()}
-                title={cgpaHoverTitle}
-                aria-label={cgpaHoverTitle}
-                className="absolute -top-1 -right-2.5 inline-flex items-center justify-center text-(--text-muted) hover:text-(--text-main) opacity-85 hover:opacity-100 transition-opacity cursor-help select-none text-sm font-black leading-none"
-              >
-                ?
-              </span>
-            </div>
+            <MtrlIcon
+              name="school"
+              filled
+              className="text-[36px] text-(--mtrl-sys-color-on-surface-variant)/40"
+            />
             <div className="text-right">
-              <div className="text-[0.625rem] font-expanded font-bold uppercase text-(--text-muted) leading-none">
-                CGPA
+              <div className="flex items-center justify-end gap-1 mb-0.5">
+                <span
+                  onClick={(e) => e.stopPropagation()}
+                  title={cgpaHoverTitle}
+                  aria-label={cgpaHoverTitle}
+                  className="inline-flex items-center justify-center text-(--mtrl-sys-color-on-surface-variant) hover:text-(--mtrl-sys-color-on-surface) transition-colors cursor-help select-none"
+                >
+                  <MtrlIcon name="help" className="text-[13px]" />
+                </span>
+                <span className="text-[0.625rem] font-expanded font-bold uppercase text-(--text-muted) leading-none">
+                  CGPA
+                </span>
               </div>
               <div
                 className={`text-3xl font-black font-expanded leading-none transition-all duration-fast ${
@@ -182,7 +186,7 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
               category: 'Examinations',
             })
           }
-          className="shrink-0 bg-(--md-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all h-fit"
+          className="shrink-0 bg-(--mtrl-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all h-fit"
         >
           <div className="px-5 pt-5 pb-2 flex justify-between items-center shrink-0">
             <div className="flex flex-col">

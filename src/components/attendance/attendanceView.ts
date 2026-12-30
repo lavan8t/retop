@@ -110,11 +110,24 @@ export function leaveImpact(
 
 export function forecastAdvice(
   forecast: AttendanceForecast | null | undefined,
+  currentPercentage?: number,
 ): string {
   if (!forecast) return '';
   if (forecast.status === 'CRITICAL') {
     const needed = forecast.classesNeededBeforeExam || forecast.requiredToPass;
     return `Need ${needed} classes before ${forecast.examName || 'exams'} for 75%`;
+  }
+  if (
+    currentPercentage !== undefined &&
+    Number.isFinite(currentPercentage) &&
+    Math.round(currentPercentage) < 75 &&
+    forecast.futureScheduledClasses > 0
+  ) {
+    const attendNeeded = Math.max(
+      0,
+      forecast.futureScheduledClasses - forecast.safeSkips,
+    );
+    return `Attend ${attendNeeded} of next ${forecast.futureScheduledClasses} classes (max ${forecast.safeSkips} skip${forecast.safeSkips === 1 ? '' : 's'}) to reach 75%`;
   }
   return `Can skip ${forecast.safeSkips} class${forecast.safeSkips === 1 ? '' : 'es'} safely`;
 }
@@ -140,25 +153,25 @@ export type RecordStatus = 'present' | 'absent' | 'other';
 
 /** Status text uses Material 3 semantic roles, never app-local colour aliases. */
 export const HISTORY_STATUS_TEXT_CLASS: Record<RecordStatus, string> = {
-  present: 'text-(--md-sys-color-success)',
-  absent: 'text-(--md-sys-color-error)',
-  other: 'text-(--md-sys-color-tertiary)',
+  present: 'text-(--mtrl-sys-color-success)',
+  absent: 'text-(--mtrl-sys-color-error)',
+  other: 'text-(--mtrl-sys-color-tertiary)',
 };
 
 /** Filled date tiles use the same semantic colour as the status label. */
 export const HISTORY_STATUS_FILL_CLASS: Record<RecordStatus, string> = {
-  present: 'bg-(--md-sys-color-success) text-(--md-sys-color-on-success)',
-  absent: 'bg-(--md-sys-color-error) text-(--md-sys-color-on-error)',
-  other: 'bg-(--md-sys-color-tertiary) text-(--md-sys-color-on-tertiary)',
+  present: 'bg-(--mtrl-sys-color-success) text-(--mtrl-sys-color-on-success)',
+  absent: 'bg-(--mtrl-sys-color-error) text-(--mtrl-sys-color-on-error)',
+  other: 'bg-(--mtrl-sys-color-tertiary) text-(--mtrl-sys-color-on-tertiary)',
 };
 
 /** Forecast tones mapped to the same M3 palette roles. */
 export const TONE_TEXT_CLASS: Record<AttendanceTone, string> = {
-  na: 'text-(--md-sys-color-on-surface-variant)',
-  critical: 'text-(--md-sys-color-error)',
-  warning: 'text-(--md-sys-color-warning)',
-  safe: 'text-(--md-sys-color-success)',
-  neutral: 'text-(--md-sys-color-on-surface-variant)',
+  na: 'text-(--mtrl-sys-color-on-surface-variant)',
+  critical: 'text-(--mtrl-sys-color-error)',
+  warning: 'text-(--mtrl-sys-color-warning)',
+  safe: 'text-(--mtrl-sys-color-success)',
+  neutral: 'text-(--mtrl-sys-color-on-surface-variant)',
 };
 
 export function recordStatus(status: string): RecordStatus {

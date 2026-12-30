@@ -12,13 +12,9 @@ import {
   TimeFormatMode,
 } from '../../utils/formatting';
 
-import { LocationOn } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 import { Pill } from '../ui/Pill';
 import { useDataStore } from '../../store/dataStore';
-
-const getAttendanceEmoji = (attendanceStr?: string) => {
-  return '';
-};
 
 export const TimetableGrid = React.memo(
   ({
@@ -200,10 +196,6 @@ export const TimetableGrid = React.memo(
 
         if (cellContent) {
           const isLab = cellContent.type.includes('Lab');
-          const attStr = attendance?.find(
-            (a) => a.code === cellContent.code,
-          )?.attendance;
-          const emoji = getAttendanceEmoji(attStr);
 
           const lastCharMatch = cellContent.code.match(/[a-zA-Z]+$/);
           const courseBadge = lastCharMatch
@@ -228,10 +220,14 @@ export const TimetableGrid = React.memo(
           }
 
           // --- Styled according to theme ---
-          const colorClasses = 'bg-(--bg-highlight) hover:bg-(--border-dim)';
-          const titleColor = 'text-(--text-main)';
-          const slotColor = 'text-(--text-muted)';
-          const footerText = 'text-(--text-muted)';
+          const colorClasses = isLab
+            ? 'bg-(--mtrl-sys-color-secondary-container) hover:brightness-110'
+            : 'bg-(--mtrl-sys-color-surface-container-high) hover:bg-(--mtrl-sys-color-surface-container-highest)';
+          const titleColor = isLab
+            ? 'text-(--mtrl-sys-color-on-secondary-container)'
+            : 'text-(--mtrl-sys-color-on-surface)';
+          const slotColor = 'text-(--mtrl-sys-color-on-surface-variant)';
+          const footerText = 'text-(--mtrl-sys-color-on-surface-variant)';
 
           gridCells.push(
             <div
@@ -267,7 +263,6 @@ export const TimetableGrid = React.memo(
                     <span className="wrap-break-word pr-1">
                       {getCourseAcronym(cellContent.title)}
                     </span>
-                    <span className="shrink-0 text-sm">{emoji}</span>
                   </div>
                   <div className="flex items-center gap-1.5 mt-1">
                     <Pill variant={isLab ? 'main' : 'surface'}>
@@ -284,7 +279,10 @@ export const TimetableGrid = React.memo(
                 <div
                   className={`flex items-center justify-center gap-1.5 w-full text-[8px] sm:text-[9px] md:text-[10px] uppercase font-black px-2.5 pt-1.5 pb-2 md:px-3 md:pt-2 md:pb-2 mt-auto relative z-10 ${footerText}`}
                 >
-                  <LocationOn size={15} className={'shrink-0'} />
+                  <MtrlIcon
+                    name="location_on"
+                    className="text-[15px] shrink-0"
+                  />
                   <span className="truncate">{cellContent.venue}</span>
                 </div>
               </button>
@@ -327,7 +325,12 @@ export const TimetableGrid = React.memo(
             className="h-full w-full overflow-auto custom-scrollbar always-visible-scrollbar touch-pan-x touch-pan-y overscroll-none"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            <div className="grid min-w-400 md:min-w-475 xl:min-w-550 h-full grid-cols-[40px_repeat(6,minmax(0,1fr))_32px_repeat(7,minmax(0,1fr))] md:grid-cols-[50px_repeat(6,minmax(0,1fr))_40px_repeat(7,minmax(0,1fr))] grid-rows-[40px_repeat(6,minmax(120px,1fr))]">
+            <div
+              className="grid min-w-400 md:min-w-475 xl:min-w-550 h-full grid-cols-[40px_repeat(6,minmax(0,1fr))_32px_repeat(7,minmax(0,1fr))] md:grid-cols-[50px_repeat(6,minmax(0,1fr))_40px_repeat(7,minmax(0,1fr))]"
+              style={{
+                gridTemplateRows: `40px repeat(${activeDays.length}, minmax(120px, 1fr))`,
+              }}
+            >
               {gridCells}
             </div>
           </div>

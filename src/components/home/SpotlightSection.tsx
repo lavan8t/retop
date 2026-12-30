@@ -1,14 +1,9 @@
 import React, { useMemo } from 'react';
-import {
-  Campaign,
-  OpenInNew,
-  Download,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { SpotlightCategoryGroup, SpotlightLinkItem } from '../../types/vtop';
 import { Card } from '../ui/Card';
 import { currentCampus } from '../../utils/campus';
 import { getVtopBaseUrl } from '../../utils/vtopClient';
-import { HOME_LIST_STYLE } from './m3eListStyles';
+import { MtrlIcon } from '../mtrl';
 
 interface SpotlightSectionProps {
   spotlightCategories: SpotlightCategoryGroup[];
@@ -54,91 +49,82 @@ export const SpotlightSection: React.FC<SpotlightSectionProps> = ({
     }
   };
 
-  // Compact Mobile Widget Mode
   if (isMobileWidget) {
     return (
       <Card
-        className={`w-full bg-(--md-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 overflow-hidden transition-all ${className}`}
+        className={`w-full bg-(--mtrl-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 overflow-hidden transition-all ${className}`}
       >
-        {/* Widget Header */}
         <div className="px-5 pt-4 pb-2 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-2">
-            <Campaign className="w-4 h-4 text-(--md-sys-color-primary)" />
-            <span className="text-xs font-expanded font-semibold uppercase tracking-wide text-(--text-muted) leading-none">
-              Spotlight ({items.length})
+            <MtrlIcon
+              name="campaign"
+              filled
+              className="text-[18px] text-(--mtrl-sys-color-primary)"
+            />
+            <span className="text-xs font-expanded font-semibold uppercase tracking-wide text-(--mtrl-sys-color-on-surface-variant) leading-none">
+              Spotlight
             </span>
           </div>
         </div>
 
-        {/* Items List */}
-        <m3e-list
-          variant="segmented"
-          style={HOME_LIST_STYLE}
-          className="p-3 max-h-75 overflow-y-auto custom-scrollbar"
-        >
+        <ul className="mtrl-list mtrl-list--segmented mtrl-list--tone-surface-container flex flex-col gap-[2px] p-3 max-h-75 overflow-y-auto custom-scrollbar list-none m-0">
           {items.map((item, idx) => (
-            <m3e-list-action
-              key={idx}
-              onClick={() => handleLinkClick(item)}
-              className="active:scale-[0.99]"
-            >
-              <span className="text-xs font-medium text-(--text-main) line-clamp-2 leading-snug">
-                {item.title}
-              </span>
-              <span
-                slot="trailing"
-                className="shrink-0 text-(--text-muted) pl-1"
+            <li key={idx}>
+              <button
+                type="button"
+                onClick={() => handleLinkClick(item)}
+                className="mtrl-list__item retop-home-row w-full flex items-center justify-between gap-2 px-3 py-2 bg-(--mtrl-sys-color-surface-container-low) hover:bg-(--mtrl-sys-color-surface-container-high) text-left cursor-pointer border-0 active:scale-[0.99] transition-colors"
               >
-                {item.isDownload ? (
-                  <Download className="w-4 h-4 text-(--accent-base)" />
-                ) : (
-                  <OpenInNew className="w-4 h-4 text-(--accent-base)" />
-                )}
-              </span>
-            </m3e-list-action>
+                <span className="text-xs font-medium text-(--mtrl-sys-color-on-surface) line-clamp-2 leading-snug">
+                  {item.title}
+                </span>
+                <span className="shrink-0 text-(--mtrl-sys-color-primary) pl-1">
+                  <MtrlIcon
+                    name={item.isDownload ? 'download' : 'open_in_new'}
+                    className="text-[16px]"
+                  />
+                </span>
+              </button>
+            </li>
           ))}
-        </m3e-list>
+        </ul>
       </Card>
     );
   }
 
-  // Desktop Left Column View
   return (
     <div className={`w-full flex flex-col gap-3 relative mb-4 ${className}`}>
       <div className="flex items-center justify-between">
-        <span className="font-expanded font-medium text-xs md:text-sm uppercase tracking-wide text-(--text-main)">
+        <span className="font-expanded font-medium text-xs md:text-sm uppercase tracking-wide text-(--mtrl-sys-color-on-surface)">
           Spotlight
         </span>
-        <Campaign className="w-8 h-8 text-(--text-main) mix-blend-overlay opacity-80 shrink-0" />
+        <MtrlIcon
+          name="campaign"
+          filled
+          className="text-[24px] text-(--mtrl-sys-color-on-surface-variant)/70 shrink-0"
+        />
       </div>
-      <m3e-list
-        variant="segmented"
-        style={HOME_LIST_STYLE}
-        className="rounded-2xl overflow-hidden pt-1 pr-1"
-      >
+      <ul className="mtrl-list mtrl-list--segmented mtrl-list--tone-surface-container flex flex-col gap-[2px] rounded-2xl overflow-hidden pt-1 pr-1 list-none m-0 p-0">
         {items.map((item: SpotlightLinkItem, idx: number) => (
-          <m3e-list-action
-            key={idx}
-            onClick={() => handleLinkClick(item)}
-            className="group"
-          >
-            <span className="text-xs md:text-sm font-medium text-(--text-main) group-hover:text-(--md-sys-color-primary) transition-colors wrap-break-words">
-              {item.title}
-            </span>
-
-            <span
-              slot="trailing"
-              className="shrink-0 text-(--text-muted) group-hover:text-(--md-sys-color-primary) transition-colors"
+          <li key={idx}>
+            <button
+              type="button"
+              onClick={() => handleLinkClick(item)}
+              className="mtrl-list__item retop-home-row group w-full flex items-center justify-between gap-2 px-3 py-2 bg-(--mtrl-sys-color-surface-container-low) hover:bg-(--mtrl-sys-color-surface-container-high) text-left cursor-pointer border-0 transition-colors"
             >
-              {item.isDownload ? (
-                <Download className="w-4 h-4" />
-              ) : (
-                <OpenInNew className="w-4 h-4" />
-              )}
-            </span>
-          </m3e-list-action>
+              <span className="text-xs md:text-sm font-medium text-(--mtrl-sys-color-on-surface) group-hover:text-(--mtrl-sys-color-primary) transition-colors wrap-break-words">
+                {item.title}
+              </span>
+              <span className="shrink-0 text-(--mtrl-sys-color-on-surface-variant) group-hover:text-(--mtrl-sys-color-primary) transition-colors">
+                <MtrlIcon
+                  name={item.isDownload ? 'download' : 'open_in_new'}
+                  className="text-[16px]"
+                />
+              </span>
+            </button>
+          </li>
         ))}
-      </m3e-list>
+      </ul>
     </div>
   );
 };

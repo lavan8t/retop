@@ -19,7 +19,7 @@ import { useIsDark } from '../../hooks/useTheme';
 import { parseVtopDate, TimeFormatMode } from '../../utils/formatting';
 import { openAssignmentInDA } from '../../utils/daNavigation';
 
-import { KeyboardArrowDown } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 
 interface LazyCalendarDayProps {
   d: Date;
@@ -52,20 +52,16 @@ export const LazyCalendarDay = React.memo(
     nowRef,
     onNavigate,
   }: LazyCalendarDayProps) => {
-    const { settings } = useSettingsStore();
+    const calendarEventColor = useSettingsStore(
+      (s) => s.settings.calendarEventColor,
+    );
     const isDark = useIsDark();
     const [showCompleted, setShowCompleted] = React.useState(false);
 
     const calHolidayBg = getMaterialThemeColor('red', isDark);
     const calHolidayFg = getMaterialOnThemeColor('red', isDark);
-    const calEventBg = getMaterialThemeColor(
-      settings.calendarEventColor,
-      isDark,
-    );
-    const calEventFg = getMaterialOnThemeColor(
-      settings.calendarEventColor,
-      isDark,
-    );
+    const calEventBg = getMaterialThemeColor(calendarEventColor, isDark);
+    const calEventFg = getMaterialOnThemeColor(calendarEventColor, isDark);
 
     const isToday =
       d.toDateString() === new Date(2026, 10, 29, 9, 30, 0).toDateString();
@@ -238,15 +234,17 @@ export const LazyCalendarDay = React.memo(
           <div
             className={`flex items-center justify-center font-bold tracking-normal transition-all min-w-8 h-8 px-1 rounded-full text-[14px] leading-5 ${
               isToday
-                ? 'bg-(--md-sys-color-tertiary-container) text-(--md-sys-color-on-tertiary-container)'
-                : 'bg-transparent text-(--text-main)'
+                ? 'bg-(--mtrl-sys-color-tertiary-container) text-(--mtrl-sys-color-on-tertiary-container)'
+                : 'bg-transparent text-(--mtrl-sys-color-on-surface)'
             }`}
           >
             {d.getDate()}
           </div>
           <div
             className={`text-[12px] leading-4 font-bold tracking-normal whitespace-nowrap ${
-              isToday ? 'text-(--md-sys-color-tertiary)' : 'text-(--text-muted)'
+              isToday
+                ? 'text-(--mtrl-sys-color-tertiary)'
+                : 'text-(--mtrl-sys-color-on-surface-variant)'
             }`}
           >
             {d.toLocaleDateString('en-US', { weekday: 'short' })}
@@ -409,11 +407,12 @@ export const LazyCalendarDay = React.memo(
                     <button
                       type="button"
                       onClick={() => setShowCompleted((v) => !v)}
-                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[14px] text-[12px] leading-4 font-semibold tracking-normal text-(--md-sys-color-on-surface-variant) hover:text-(--text-main) transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[14px] text-[12px] leading-4 font-semibold tracking-normal text-(--mtrl-sys-color-on-surface-variant) hover:text-(--mtrl-sys-color-on-surface) transition-colors cursor-pointer bg-transparent border-0"
                     >
                       <span>Completed · {doneEvents.length}</span>
-                      <KeyboardArrowDown
-                        className={`w-[18px] h-[18px] shrink-0 transition-transform duration-200 ${showCompleted ? 'rotate-180' : ''}`}
+                      <MtrlIcon
+                        name="keyboard_arrow_down"
+                        className={`text-[18px] shrink-0 transition-transform duration-200 ${showCompleted ? 'rotate-180' : ''}`}
                       />
                     </button>
                     {showCompleted && (

@@ -1,5 +1,5 @@
-import { EventNote } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { MtrlIcon } from '../components/mtrl';
 import { AppSettings } from '../utils/settings-store';
 import {
   CourseSummary,
@@ -22,9 +22,12 @@ import { SpotlightSection } from '../components/home/SpotlightSection';
 import { AppDownloadCard } from '../components/home/AppDownloadCard';
 import { mergeAssignmentStatuses } from '../utils/daStatus';
 import { openAssignmentInDA } from '../utils/daNavigation';
-import { Campaign } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { Card } from '../components/ui/Card';
 import { parseVtopDate, TimeFormatMode } from '../utils/formatting';
+
+const EventNoteIcon = ({ className }: { className?: string }) => (
+  <MtrlIcon name="event_note" className={className} />
+);
 
 export type EventFilterType = 'all' | 'classes' | 'assignments' | 'events';
 
@@ -303,7 +306,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         useDataStore.getState().setCalSelectedSem(sem.id);
                         useDataStore.getState().setTtSelectedSem(sem.id);
                       }}
-                      className="text-[11px] font-bold px-3 py-1 rounded-full bg-(--md-sys-color-surface-container-high) text-(--md-sys-color-on-surface) hover:bg-(--md-sys-color-primary) hover:text-(--md-sys-color-on-primary) transition-colors cursor-pointer whitespace-nowrap"
+                      className="text-[11px] font-bold px-3 py-1 rounded-full bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-primary) hover:text-(--mtrl-sys-color-on-primary) transition-colors cursor-pointer whitespace-nowrap border-0"
                     >
                       {sem.label}
                     </button>
@@ -344,7 +347,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         category: 'Academics',
                       })
                     }
-                    className="shrink-0 snap-start min-w-[270px] sm:min-w-[300px] w-[80vw] max-w-[360px] bg-(--md-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all h-fit"
+                    className="shrink-0 snap-start min-w-[270px] sm:min-w-[300px] w-[80vw] max-w-[360px] bg-(--mtrl-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all h-fit"
                   >
                     <div className="px-4 pt-3 pb-2 flex justify-start shrink-0">
                       <span className="text-sm font-medium capitalize text-(--text-main) leading-none">
@@ -368,11 +371,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         category: 'Examinations',
                       })
                     }
-                    className="shrink-0 snap-start min-w-[270px] sm:min-w-[300px] w-[80vw] max-w-[360px] bg-(--md-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all h-fit"
+                    className="shrink-0 snap-start min-w-[270px] sm:min-w-[300px] w-[80vw] max-w-[360px] bg-(--mtrl-sys-color-surface-container) rounded-3xl flex flex-col relative z-30 cursor-pointer overflow-hidden transition-all h-fit"
                   >
                     <div className="px-4 pt-3 pb-2 flex justify-between items-center shrink-0">
                       <span className="text-[0.5625rem] font-expanded font-bold uppercase text-(--text-muted)">
-                        Upcoming Assignments ({pendingAssignments.length})
+                        Upcoming Assignments
                       </span>
                     </div>
                     <div className="p-2.5 flex flex-col gap-0.5 rounded-2xl max-h-56 overflow-y-auto custom-scrollbar">
@@ -451,7 +454,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {!hasCalendarEvents && (
             <EmptyState
-              icon={EventNote}
+              icon={EventNoteIcon}
               msg="No events to show"
               subMsg="Classes, assignments and exams appear here once your data is synced."
               size="md"
@@ -469,24 +472,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
         onNavigate={onNavigate}
       />
 
-      {/* Mobile Sticky Left Edge Spotlight Pill Button & Bottom Sheet */}
+      {/* Mobile Spotlight FAB & Bottom Sheet */}
       {spotlightCategories && spotlightCategories.length > 0 && (
         <>
           <button
             type="button"
             onClick={() => setIsMobileSpotlightOpen(true)}
-            className="fixed left-1.5 top-1/2 -translate-y-1/2 z-90 lg:hidden px-2 py-3.5 rounded-full bg-(--accent-base) text-(--text-inverse) shadow-lg active:scale-95 transition-all flex flex-col items-center justify-center gap-1 cursor-pointer select-none"
+            className="fixed right-3 bottom-24 z-90 lg:hidden px-3.5 py-2.5 rounded-full bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container) shadow-lg active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer select-none border-0"
             aria-label="Spotlight"
             title="Spotlight"
           >
-            <Campaign className="w-4 h-4 shrink-0" />
-            <span
-              className="font-expanded font-bold text-[9px] uppercase text-center"
-              style={{
-                writingMode: 'vertical-rl',
-                transform: 'rotate(180deg)',
-              }}
-            >
+            <MtrlIcon name="campaign" filled className="text-[18px] shrink-0" />
+            <span className="font-expanded font-bold text-[11px] uppercase leading-none">
               Spotlight
             </span>
           </button>
@@ -519,7 +516,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         : undefined,
                     animation: sheetDragY > 0 ? 'none' : undefined,
                   }}
-                  className={`w-full max-w-lg mx-auto bg-(--md-sys-color-surface-container) rounded-[32px] p-4 sm:p-5 shadow-2xl flex flex-col gap-2 max-h-[80vh] overflow-hidden pointer-events-auto ${
+                  className={`w-full max-w-lg mx-auto bg-(--mtrl-sys-color-surface-container) rounded-[32px] p-4 sm:p-5 shadow-2xl flex flex-col gap-2 max-h-[80vh] overflow-hidden pointer-events-auto ${
                     isSpotlightClosing
                       ? 'animate-sheet-down'
                       : sheetDragY > 0

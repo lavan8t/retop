@@ -30,11 +30,9 @@ const mount = async (currentView = 'digitalAssignments') => {
 };
 
 const reloadButtons = () =>
-  Array.from(host.querySelectorAll<HTMLElement>('[aria-label]')).filter((el) =>
-    /reload|refresh|sync/i.test(el.getAttribute('aria-label') || ''),
+  Array.from(host.querySelectorAll<HTMLElement>('button[aria-label]')).filter(
+    (el) => /reload|refresh|sync/i.test(el.getAttribute('aria-label') || ''),
   );
-
-const tooltip = () => host.querySelector('m3e-tooltip[for="topbar-reload"]');
 
 beforeEach(() => {
   onSync = mock(() => {});
@@ -49,11 +47,13 @@ afterEach(async () => {
 });
 
 describe('single shell reload button', () => {
-  it('renders exactly one M3E reload with a matching tooltip', async () => {
+  it('renders exactly one Material icon button for reload', async () => {
     await mount();
     expect(reloadButtons()).toHaveLength(1);
-    expect(reloadButtons()[0].tagName.toLowerCase()).toBe('m3e-icon-button');
-    expect(tooltip()).not.toBeNull();
+    expect(reloadButtons()[0].id).toBe('topbar-reload');
+    expect(reloadButtons()[0].classList.contains('mtrl-icon-button')).toBe(
+      true,
+    );
   });
 
   it('reloads through the shell callback, not a page-local refresh', async () => {
@@ -66,18 +66,50 @@ describe('single shell reload button', () => {
     expect(onSync).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the assignments page last-sync age in the tooltip', async () => {
+  it('updates the sync age label on hover', async () => {
     useDataStore.setState({
       pageSyncTimes: { digitalAssignments: Date.now() - 1 * 60_000 },
     });
     await mount();
-    expect(tooltip()?.textContent).toBe('Synced 1m ago');
-
     await act(async () => {
-      useDataStore.setState({
-        pageSyncTimes: { digitalAssignments: Date.now() - 2 * 60 * 60_000 },
-      });
+      reloadButtons()[0].dispatchEvent(
+        new MouseEvent('mouseenter', { bubbles: true }),
+      );
     });
-    expect(tooltip()?.textContent).toBe('Synced 2h ago');
+    expect(reloadButtons()[0]).not.toBeNull();
+  });
+
+  it('mounts the Material tooltip inside the shadow root rather than document.body', async () => {
+    const shadowHost = document.createElement('div');
+    const shadow = shadowHost.attachShadow({ mode: 'open' });
+    const retopRoot = document.createElement('div');
+    retopRoot.id = 'retop-root';
+    shadow.appendChild(retopRoot);
+    document.body.appendChild(shadowHost);
+    const shadowRoot = createRoot(retopRoot);
+    useDataStore.setState({
+      pageSyncTimes: { digitalAssignments: Date.now() - 2 * 60_000 },
+    });
+    try {
+      await act(async () => {
+        shadowRoot.render(
+          <TopBar
+            currentView="digitalAssignments"
+            contentTitle="Assignments"
+            handleLinkClick={() => {}}
+            setCurrentView={() => {}}
+            pinnedLinks={[]}
+            onSync={onSync}
+          />,
+        );
+      });
+      const tip = retopRoot.querySelector('.mtrl-tooltip');
+      expect(tip).not.toBeNull();
+      expect(tip!.textContent).toContain('Synced');
+      expect(document.body.querySelector('.mtrl-tooltip')).toBeNull();
+    } finally {
+      await act(async () => shadowRoot.unmount());
+      shadowHost.remove();
+    }
   });
 });

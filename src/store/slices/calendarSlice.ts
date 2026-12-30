@@ -179,23 +179,10 @@ export const createCalendarSlice: StateCreator<
           return;
         }
 
-        const body = new URLSearchParams();
-        body.append('_csrf', network.csrf);
-        body.append('paramReturnId', 'getDateForSemesterPreview');
-        body.append('semSubId', semId);
-        body.append('authorizedID', network.authorizedID);
-        body.append('x', new Date().toUTCString());
-
-        const res = await fetch('/vtop/getDateForSemesterPreview', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-            'X-Requested-With': 'XMLHttpRequest',
-          },
-          body: body,
+        const html = await network.fetchVtopApi('getDateForSemesterPreview', {
+          paramReturnId: 'getDateForSemesterPreview',
+          semSubId: semId,
         });
-
-        const html = await res.text();
         const parsed = parseCalendarGroupsAndMonths(html);
 
         if (parsed.groups.length > 0 && parsed.months.length > 0) {

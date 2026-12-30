@@ -1,8 +1,4 @@
 import React from 'react';
-import {
-  Celebration,
-  Event as EventIcon,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
 import { CourseSummary, Assignment, Event } from '../../types/vtop';
 import { UpcomingClass } from '../../utils/timetable-slots';
 import { ExamEntry } from '../../parsers/exam-schedule';
@@ -15,31 +11,12 @@ import { SelectableRow } from '../ui/SelectableRow';
 import { getMaterialChipStyle } from '../../utils/settings-store';
 import { useIsDark } from '../../hooks/useTheme';
 import { useDataStore } from '../../store/dataStore';
+import { MtrlIcon } from '../mtrl';
 
 const CONDENSED_TITLE_STYLE: React.CSSProperties = {
   fontVariationSettings: "'wdth' 70, 'wght' 500",
   letterSpacing: 0,
 };
-
-const ROW_BASE_TOKENS: React.CSSProperties = {
-  '--m3e-list-item-leading-space': '12px',
-  '--m3e-list-item-trailing-space': '12px',
-  '--m3e-list-item-one-line-top-space': '8px',
-  '--m3e-list-item-one-line-bottom-space': '8px',
-  '--m3e-list-item-two-line-top-space': '8px',
-  '--m3e-list-item-two-line-bottom-space': '8px',
-  '--m3e-list-item-one-line-height': '40px',
-  '--m3e-list-item-two-line-height': '52px',
-  '--m3e-list-item-tracking': '0px',
-  '--m3e-list-item-supporting-text-tracking': '0px',
-  '--m3e-list-item-trailing-text-tracking': '0px',
-  '--m3e-list-item-overline-tracking': '0px',
-  '--m3e-list-item-font-size': '14px',
-  '--m3e-list-item-line-height': '18px',
-  '--m3e-list-item-supporting-text-font-size': '12px',
-  '--m3e-list-item-supporting-text-line-height': '16px',
-  '--m3e-list-item-container-shape': '14px',
-} as React.CSSProperties;
 
 const isLabCourse = (type = '', slot = ''): boolean => {
   const ct = type.trim();
@@ -64,27 +41,14 @@ export const AttendanceRow = React.memo(
           : 'text-(--attendance-blue)';
 
     return (
-      <m3e-list-item
-        className="group cursor-pointer"
-        style={
-          {
-            '--m3e-list-item-leading-space': '12px',
-            '--m3e-list-item-trailing-space': '12px',
-            '--m3e-list-item-one-line-top-space': '8px',
-            '--m3e-list-item-one-line-bottom-space': '8px',
-            '--m3e-list-item-one-line-height': '40px',
-            '--m3e-list-item-tracking': '0px',
-            '--m3e-list-item-trailing-text-tracking': '0px',
-          } as React.CSSProperties
-        }
+      <li
+        className="mtrl-list__item retop-home-row group cursor-pointer flex items-center justify-between gap-2 px-3 py-2 min-h-[40px] bg-(--mtrl-sys-color-surface-container-low) hover:bg-(--mtrl-sys-color-surface-container-high) transition-colors"
+        style={{ letterSpacing: 0 }}
       >
-        <span className="text-xs font-medium tracking-normal text-(--text-main) truncate leading-snug">
+        <span className="mtrl-list__headline text-xs font-medium tracking-normal text-(--mtrl-sys-color-on-surface) truncate leading-snug min-w-0">
           {course.name}
         </span>
-        <div
-          slot="trailing"
-          className="shrink-0 flex items-center gap-3 tracking-normal text-(--text-muted)"
-        >
+        <div className="mtrl-list__trailing shrink-0 flex items-center gap-3 tracking-normal text-(--mtrl-sys-color-on-surface-variant)">
           {course.type && (
             <span className="w-5 text-center text-[11px] font-medium">
               {course.type}
@@ -94,7 +58,7 @@ export const AttendanceRow = React.memo(
             {isNaN(val) ? '--' : `${displayVal}%`}
           </span>
         </div>
-      </m3e-list-item>
+      </li>
     );
   },
 );
@@ -118,8 +82,9 @@ export const ScheduleRow = React.memo(
       item.isLab ?? isLabCourse(item.course?.type, item.course?.slot);
     const formattedTime = formatTimeStr(item.time, use24HourTime);
 
-    const { attendance, stats } = useDataStore();
-    const cgpaVal = parseFloat(stats?.cgpa || '0');
+    const attendance = useDataStore((s) => s.attendance);
+    const cgpa = useDataStore((s) => s.stats?.cgpa);
+    const cgpaVal = parseFloat(cgpa || '0');
     const isNinePointer = !isNaN(cgpaVal) && cgpaVal >= 9.0;
 
     const attObj = (attendance || []).find(
@@ -139,36 +104,29 @@ export const ScheduleRow = React.memo(
     ).trim();
 
     const containerColor = isNow
-      ? 'var(--accent-base)'
+      ? 'var(--mtrl-sys-color-primary)'
       : isLab
-        ? 'var(--md-sys-color-secondary-container)'
-        : 'var(--md-sys-color-surface-variant)';
+        ? 'var(--mtrl-sys-color-secondary-container)'
+        : 'var(--mtrl-sys-color-surface-variant)';
     const titleColor = isNow
-      ? 'var(--text-inverse)'
-      : 'var(--md-sys-color-on-surface)';
+      ? 'var(--mtrl-sys-color-on-primary)'
+      : 'var(--mtrl-sys-color-on-surface)';
     const timeColor = isNow
-      ? 'var(--text-inverse)'
+      ? 'var(--mtrl-sys-color-on-primary)'
       : isLab
-        ? 'var(--md-sys-color-secondary)'
-        : 'var(--md-sys-color-on-surface-variant)';
+        ? 'var(--mtrl-sys-color-secondary)'
+        : 'var(--mtrl-sys-color-on-surface-variant)';
 
     return (
-      <m3e-list-action
-        aria-label={`${item.course.title}, ${formattedTime}`}
-        onClick={() => onClick?.(item)}
-        className={`@container relative select-none overflow-hidden rounded-[14px] ${className || ''}`}
-        style={
-          {
-            ...ROW_BASE_TOKENS,
-            '--m3e-list-item-container-color': containerColor,
-            '--m3e-list-item-label-text-color': titleColor,
-            '--m3e-list-item-supporting-text-color': timeColor,
-            '--m3e-list-item-trailing-color': titleColor,
-            '--m3e-list-item-trailing-text-font-size': '16px',
-            '--m3e-list-item-trailing-text-line-height': '22px',
-            '--m3e-list-item-between-space': '8px',
-          } as React.CSSProperties
-        }
+      <SelectableRow
+        label={`${item.course.title}, ${formattedTime}`}
+        onActivate={() => onClick?.(item)}
+        className={`mtrl-list__item mtrl-list__item--two-line retop-home-row @container relative select-none overflow-hidden rounded-[14px] w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[52px] border-0 transition-opacity hover:opacity-95 ${className || ''}`}
+        style={{
+          backgroundColor: containerColor,
+          color: titleColor,
+          letterSpacing: 0,
+        }}
       >
         {progress > 0 && progress < 1 && (
           <div
@@ -177,41 +135,41 @@ export const ScheduleRow = React.memo(
           />
         )}
 
-        <span
-          className="relative z-10 block w-full text-[14px] leading-[18px] font-medium tracking-normal truncate min-w-0"
-          style={CONDENSED_TITLE_STYLE}
-        >
-          {item.course.title}
-        </span>
-
-        {formattedTime && (
+        <div className="mtrl-list__content relative z-10 flex flex-col flex-1 min-w-0">
           <span
-            slot="supporting-text"
-            className={`relative z-10 mt-0.5 flex items-center gap-1.5 text-[12px] leading-4 font-medium tracking-normal ${isNow ? 'opacity-85' : ''}`}
-            style={{ color: timeColor, letterSpacing: 0 }}
+            className="mtrl-list__headline block w-full text-[14px] leading-[18px] font-medium tracking-normal truncate min-w-0"
+            style={{ ...CONDENSED_TITLE_STYLE, color: titleColor }}
           >
-            <span className="truncate">{formattedTime}</span>
-            {isCriticalAtt && (
-              <span
-                className="text-[10px] font-medium tracking-normal px-1.5 py-0.5 rounded-full shrink-0 leading-none border"
-                style={getMaterialChipStyle('red', isDark)}
-              >
-                {Math.round(attVal)}%
-              </span>
-            )}
+            {item.course.title}
           </span>
-        )}
+
+          {formattedTime && (
+            <span
+              className={`mtrl-list__supporting mt-0.5 flex items-center gap-1.5 text-[12px] leading-4 font-medium tracking-normal ${isNow ? 'opacity-85' : ''}`}
+              style={{ color: timeColor, letterSpacing: 0 }}
+            >
+              <span className="truncate">{formattedTime}</span>
+              {isCriticalAtt && (
+                <span
+                  className="text-[10px] font-medium tracking-normal px-1.5 py-0.5 rounded-full shrink-0 leading-none border"
+                  style={getMaterialChipStyle('red', isDark)}
+                >
+                  {Math.round(attVal)}%
+                </span>
+              )}
+            </span>
+          )}
+        </div>
 
         {venue && (
           <span
-            slot="trailing"
-            className="relative z-10 text-[16px] leading-[22px] font-bold tracking-normal whitespace-nowrap shrink-0"
+            className="mtrl-list__trailing relative z-10 text-[16px] leading-[22px] font-bold tracking-normal whitespace-nowrap shrink-0"
             style={{ color: titleColor, letterSpacing: 0 }}
           >
             {venue}
           </span>
         )}
-      </m3e-list-action>
+      </SelectableRow>
     );
   },
 );
@@ -264,7 +222,7 @@ export const AssignmentRow = React.memo(
     const { status, exact, diffDays } = getDueDaysText(assignment);
 
     let badgeClass =
-      'bg-(--md-sys-color-surface) text-(--md-sys-color-on-surface-variant)';
+      'bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface-variant)';
     if (assignment.status !== 'submitted' && diffDays < 0) {
       badgeClass = 'bg-(--att-danger-container) text-(--att-danger)';
     } else if (assignment.status !== 'submitted' && diffDays <= 1) {
@@ -274,63 +232,48 @@ export const AssignmentRow = React.memo(
     const label = status ? (isHovered ? exact : status) : '';
 
     return (
-      <m3e-list-action
-        aria-label={`${assignment.title}${label ? `, ${label}` : ''}`}
-        onClick={() => onClick?.(assignment)}
+      <SelectableRow
+        label={`${assignment.title}${label ? `, ${label}` : ''}`}
+        onActivate={() => onClick?.(assignment)}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`relative select-none overflow-hidden rounded-[14px] group transition-colors ${className || ''}`}
-        style={
-          {
-            ...ROW_BASE_TOKENS,
-            '--m3e-list-item-container-color':
-              'var(--md-sys-color-surface-variant)',
-            '--m3e-list-item-label-text-color':
-              'var(--md-sys-color-on-surface)',
-            '--m3e-list-item-supporting-text-color':
-              'var(--md-sys-color-on-surface-variant)',
-            '--m3e-list-item-trailing-color':
-              'var(--md-sys-color-on-surface-variant)',
-            '--m3e-list-item-trailing-text-font-size': '10px',
-            '--m3e-list-item-trailing-text-line-height': '14px',
-            '--m3e-list-item-between-space': '10px',
-          } as React.CSSProperties
-        }
+        className={`mtrl-list__item mtrl-list__item--two-line retop-home-row relative select-none overflow-hidden rounded-[14px] w-full flex items-center justify-between gap-2.5 px-3 py-2 min-h-[52px] bg-(--mtrl-sys-color-surface-variant) text-(--mtrl-sys-color-on-surface) border-0 transition-opacity hover:opacity-95 ${className || ''}`}
+        style={{ letterSpacing: 0 }}
       >
         {progress > 0 && progress < 1 && (
           <div
-            className="absolute top-0 left-0 bottom-0 bg-(--accent-base)/20 pointer-events-none transition-all duration-500 z-0"
+            className="absolute top-0 left-0 bottom-0 bg-(--mtrl-sys-color-primary)/20 pointer-events-none transition-all duration-500 z-0"
             style={{ width: `${Math.round(progress * 100)}%` }}
           />
         )}
 
-        <span
-          className="relative z-10 block text-[14px] leading-[18px] font-medium tracking-normal text-(--md-sys-color-on-surface) truncate min-w-0"
-          style={{ letterSpacing: 0 }}
-        >
-          {assignment.title}
-        </span>
-
-        {assignment.course && (
+        <div className="mtrl-list__content relative z-10 flex flex-col flex-1 min-w-0">
           <span
-            slot="supporting-text"
-            className="relative z-10 mt-0.5 block text-[12px] leading-4 font-medium tracking-normal text-(--md-sys-color-on-surface-variant) truncate"
-            style={CONDENSED_TITLE_STYLE}
+            className="mtrl-list__headline block text-[14px] leading-[18px] font-medium tracking-normal text-(--mtrl-sys-color-on-surface) truncate min-w-0"
+            style={{ letterSpacing: 0 }}
           >
-            {assignment.course}
+            {assignment.title}
           </span>
-        )}
+
+          {assignment.course && (
+            <span
+              className="mtrl-list__supporting mt-0.5 block text-[12px] leading-4 font-medium tracking-normal text-(--mtrl-sys-color-on-surface-variant) truncate"
+              style={CONDENSED_TITLE_STYLE}
+            >
+              {assignment.course}
+            </span>
+          )}
+        </div>
 
         {label && (
           <span
-            slot="trailing"
-            className={`relative z-10 px-2 py-0.5 rounded-full text-[10px] leading-[14px] font-medium tracking-normal whitespace-nowrap shrink-0 ${badgeClass}`}
+            className={`mtrl-list__trailing relative z-10 px-2 py-0.5 rounded-full text-[10px] leading-[14px] font-medium tracking-normal whitespace-nowrap shrink-0 ${badgeClass}`}
             style={{ letterSpacing: 0 }}
           >
             {label}
           </span>
         )}
-      </m3e-list-action>
+      </SelectableRow>
     );
   },
 );
@@ -351,7 +294,8 @@ export const EventRow = React.memo(
 
     return (
       <div
-        className={`w-full px-3 py-2 shadow-none select-none relative border-0 overflow-hidden shrink-0 bg-(--md-sys-color-secondary-container) text-(--md-sys-color-on-secondary-container) tracking-normal ${className || 'rounded-[14px]'}`}
+        className={`mtrl-list__item retop-home-row w-full px-3 py-2 min-h-[40px] shadow-none select-none relative border-0 overflow-hidden shrink-0 bg-(--mtrl-sys-color-secondary-container) text-(--mtrl-sys-color-on-secondary-container) tracking-normal ${className || 'rounded-[14px]'}`}
+        style={{ letterSpacing: 0 }}
       >
         {progress > 0 && progress < 1 && (
           <div
@@ -359,12 +303,12 @@ export const EventRow = React.memo(
             style={{ width: `${Math.round(progress * 100)}%` }}
           />
         )}
-        <div className="flex flex-col gap-0.5 relative z-10 w-full min-w-0">
-          <span className="text-[14px] leading-[18px] font-medium tracking-normal truncate min-w-0">
+        <div className="mtrl-list__content flex flex-col gap-0.5 relative z-10 w-full min-w-0">
+          <span className="mtrl-list__headline text-[14px] leading-[18px] font-medium tracking-normal truncate min-w-0">
             {event.title}
           </span>
           {subtitle && (
-            <span className="text-[12px] leading-4 font-medium tracking-normal opacity-85 truncate min-w-0">
+            <span className="mtrl-list__supporting text-[12px] leading-4 font-medium tracking-normal opacity-85 truncate min-w-0">
               {subtitle}
             </span>
           )}
@@ -440,7 +384,8 @@ export const ExamRow = React.memo(
         onActivate={() => onClick?.()}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`@container w-full flex items-center gap-2 px-3 py-2 shadow-none select-none overflow-hidden relative border-0 shrink-0 bg-(--md-sys-color-surface-container-high) text-(--md-sys-color-on-surface) tracking-normal ${className || 'rounded-[14px]'}`}
+        className={`mtrl-list__item mtrl-list__item--two-line retop-home-row @container w-full flex items-center gap-2 px-3 py-2 min-h-[52px] shadow-none select-none overflow-hidden relative border-0 shrink-0 bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface) tracking-normal ${className || 'rounded-[14px]'}`}
+        style={{ letterSpacing: 0 }}
       >
         {progress > 0 && progress < 1 && (
           <div
@@ -449,31 +394,35 @@ export const ExamRow = React.memo(
           />
         )}
 
-        <EventIcon className="relative z-10 w-[18px] h-[18px] shrink-0 text-(--md-sys-color-tertiary)" />
+        <MtrlIcon
+          name="event"
+          filled
+          className="relative z-10 text-[18px] shrink-0 text-(--mtrl-sys-color-tertiary)"
+        />
 
-        <div className="relative z-10 flex flex-col flex-1 min-w-0">
+        <div className="mtrl-list__content relative z-10 flex flex-col flex-1 min-w-0">
           <span
-            className="text-[14px] leading-[18px] font-medium tracking-normal text-(--md-sys-color-on-surface) truncate"
+            className="mtrl-list__headline text-[14px] leading-[18px] font-medium tracking-normal text-(--mtrl-sys-color-on-surface) truncate"
             style={CONDENSED_TITLE_STYLE}
           >
             {exam.courseTitle}
           </span>
           {subtitle && (
-            <span className="mt-0.5 text-[12px] leading-4 font-medium tracking-normal text-(--md-sys-color-on-surface-variant) truncate">
+            <span className="mtrl-list__supporting mt-0.5 text-[12px] leading-4 font-medium tracking-normal text-(--mtrl-sys-color-on-surface-variant) truncate">
               {subtitle}
             </span>
           )}
         </div>
 
         {(cleanVenue || seatText) && (
-          <div className="relative z-10 flex flex-col items-end shrink-0 pl-2">
+          <div className="mtrl-list__trailing relative z-10 flex flex-col items-end shrink-0 pl-2">
             {cleanVenue && (
-              <span className="text-[16px] leading-[22px] font-bold tracking-normal text-(--md-sys-color-on-surface) whitespace-nowrap">
+              <span className="text-[16px] leading-[22px] font-bold tracking-normal text-(--mtrl-sys-color-on-surface) whitespace-nowrap">
                 {cleanVenue}
               </span>
             )}
             {seatText && (
-              <span className="text-[12px] leading-4 font-semibold tracking-normal text-(--md-sys-color-on-surface-variant) whitespace-nowrap">
+              <span className="text-[12px] leading-4 font-semibold tracking-normal text-(--mtrl-sys-color-on-surface-variant) whitespace-nowrap">
                 {seatText}
               </span>
             )}
@@ -485,9 +434,16 @@ export const ExamRow = React.memo(
 );
 
 export const HolidayRow = React.memo(({ text }: { text: string }) => (
-  <div className="w-full flex items-center gap-2 rounded-[14px] bg-(--md-sys-color-surface-container-high) text-(--md-sys-color-on-surface) px-3 py-2 tracking-normal select-none">
-    <Celebration className="w-[18px] h-[18px] shrink-0 text-(--md-sys-color-on-surface-variant)" />
-    <span className="text-[14px] leading-[18px] font-semibold tracking-normal">
+  <div
+    className="mtrl-list__item retop-home-row w-full flex items-center gap-2 rounded-[14px] bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface) px-3 py-2 min-h-[40px] tracking-normal select-none"
+    style={{ letterSpacing: 0 }}
+  >
+    <MtrlIcon
+      name="celebration"
+      filled
+      className="text-[18px] shrink-0 text-(--mtrl-sys-color-on-surface-variant)"
+    />
+    <span className="mtrl-list__headline text-[14px] leading-[18px] font-semibold tracking-normal">
       {text}
     </span>
   </div>

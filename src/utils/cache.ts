@@ -62,32 +62,11 @@ export const scopedCacheKey = (
 
 const cacheKeysFor = (key: string): string[] => [`${CACHE_PREFIX}${key}`, key];
 
-const firstStored = (
-  storage: Record<string, any>,
-  keys: string[],
-): any | undefined => {
-  for (const key of keys) {
-    if (storage[key] !== undefined && storage[key] !== null) {
-      return storage[key];
-    }
-  }
-  return undefined;
-};
-
-/**
- * Unowned legacy copies cannot be attributed to a student, so a read deletes
- * them instead of adopting them into whichever account happens to be active.
- */
-const removeLegacyGeneric = async (scopedKey: string): Promise<void> => {
+const legacyKeysFor = (scopedKey: string): string[] => {
   const owner = ownerOf(scopedKey);
-  if (!owner) return;
+  if (!owner) return [];
   const baseKey = scopedKey.slice(owner.length + 1);
-  if (!baseKey) return;
-  const legacyKeys = cacheKeysFor(baseKey);
-  const legacy = await getStorageData(legacyKeys);
-  if (legacyKeys.some((key) => legacy[key] !== undefined)) {
-    await removeStorageKeys(legacyKeys);
-  }
+  return baseKey ? cacheKeysFor(baseKey) : [];
 };
 
 export const getCachedDataWithTimestamp = async <T>(
@@ -97,13 +76,26 @@ export const getCachedDataWithTimestamp = async <T>(
   try {
     const scope = currentCacheAccount();
     const effectiveKey = scopedCacheKey(key, scope);
-    const keysToTry = cacheKeysFor(effectiveKey);
+    const primaryKey = `${CACHE_PREFIX}${effectiveKey}`;
+    const legacyKeys = legacyKeysFor(effectiveKey);
+    const batchKeys = legacyKeys.length
+      ? [primaryKey, ...legacyKeys]
+      : [primaryKey];
 
-    const storageRes = await getStorageData(keysToTry);
-    const stored = firstStored(storageRes, keysToTry);
-    await removeLegacyGeneric(effectiveKey);
+    // Single batched read covers primary + legacy orphan detection in one trip.
+    const storageRes = await getStorageData(batchKeys);
+    let stored = storageRes[primaryKey];
+    if (stored === undefined || stored === null) {
+      const bareRes = await getStorageData([effectiveKey]);
+      stored = bareRes[effectiveKey];
+    }
 
-    if (stored !== undefined) {
+    const foundLegacy = legacyKeys.filter((k) => storageRes[k] !== undefined);
+    if (foundLegacy.length > 0) {
+      await removeStorageKeys(foundLegacy);
+    }
+
+    if (stored !== undefined && stored !== null) {
       if (
         typeof stored === 'object' &&
         stored.timestamp &&

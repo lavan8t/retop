@@ -1,68 +1,71 @@
 import React, { useEffect, useRef } from 'react';
+import { createSnackbar, type SnackbarComponent } from 'material';
 import { useAppStore, SnackbarData } from '../../store/appStore';
-import {
-  Warning,
-  CheckCircle,
-  Info,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
-import { M3eSnackbar } from '../attendance/m3eTags';
+import { ensureMtrlSetup } from '../../utils/mtrlSetup';
 
 export const Snackbar: React.FC<{
   snackbar: SnackbarData;
   onDismiss: () => void;
 }> = ({ snackbar, onDismiss }) => {
-  const snackbarRef = useRef<any>(null);
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
 
-  const isError = snackbar.type === 'error';
-  const IconComponent =
-    snackbar.icon ||
-    (isError ? Warning : snackbar.type === 'success' ? CheckCircle : Info);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    ensureMtrlSetup();
 
-  const iconColor = isError
-    ? 'text-(--md-sys-color-error)'
-    : snackbar.type === 'success'
-      ? 'text-(--md-sys-color-success)'
-      : 'text-(--md-sys-color-inverse-primary)';
+    const sb: SnackbarComponent = createSnackbar({
+      message: snackbar.message,
+      duration: 5000,
+      action: snackbar.action?.label,
+      position: 'start',
+      queueBehavior: 'replace',
+      onAction: () => snackbar.action?.onClick(),
+      onClose: () => onDismissRef.current(),
+    });
 
-  return (
-    <M3eSnackbar
-      ref={snackbarRef}
-      role={isError ? 'alert' : 'status'}
-      aria-live={isError ? 'assertive' : 'polite'}
-      open
-      duration={5000}
-      dismissible
-      action={snackbar.action?.label || ''}
-      onToggle={(e: any) => {
-        if (e.newState !== 'closed') return;
-        if (snackbarRef.current?.isActionTaken) snackbar.action?.onClick();
-        onDismiss();
-      }}
-      className="flex items-center gap-3 px-5 py-3.5 bg-(--md-sys-color-inverse-surface) text-(--md-sys-color-inverse-on-surface) border-none rounded-full shadow-2xl text-xs md:text-sm font-semibold pointer-events-auto min-w-[18rem] sm:min-w-104 max-w-lg w-full animate-in fade-in slide-in-from-bottom-4 zoom-in-95 duration-200"
-      style={
-        {
-          '--m3e-snackbar-container-color':
-            'var(--md-sys-color-inverse-surface)',
-          '--m3e-snackbar-supporting-text-color':
-            'var(--md-sys-color-inverse-on-surface)',
-          '--m3e-snackbar-container-shape': '9999px',
-          '--m3e-snackbar-action-text-color':
-            'var(--md-sys-color-inverse-primary)',
-        } as React.CSSProperties
-      }
-    >
-      <span className="flex items-center gap-3 w-full">
-        <IconComponent className={`w-5 h-5 shrink-0 ${iconColor}`} />
-        <span className="flex-1 text-left leading-snug">
-          {snackbar.message}
-        </span>
-      </span>
-    </M3eSnackbar>
-  );
+    // Render inside the shadow-scoped host rather than document.body so VTOP
+    // never receives extension DOM or styles.
+    sb.element.setAttribute(
+      'role',
+      snackbar.type === 'error' ? 'alert' : 'status',
+    );
+    sb.element.setAttribute(
+      'aria-live',
+      snackbar.type === 'error' ? 'assertive' : 'polite',
+    );
+    sb.element.classList.add('mtrl-snackbar--visible');
+    sb.element.style.position = 'relative';
+    sb.element.style.inset = 'auto';
+    sb.element.style.transform = 'none';
+    sb.element.style.opacity = '1';
+    sb.element.style.pointerEvents = 'auto';
+    if (snackbar.type === 'error') {
+      sb.element.style.borderLeft = '4px solid var(--mtrl-sys-color-error)';
+    } else if (snackbar.type === 'success') {
+      sb.element.style.borderLeft = '4px solid var(--mtrl-sys-color-success)';
+    }
+
+    host.replaceChildren(sb.element);
+
+    const timer = window.setTimeout(() => onDismissRef.current(), 5000);
+    return () => {
+      window.clearTimeout(timer);
+      try {
+        sb.destroy?.();
+      } catch {}
+      host.replaceChildren();
+    };
+  }, [snackbar.id, snackbar.message, snackbar.type, snackbar.action]);
+
+  return <div ref={hostRef} className="pointer-events-auto" />;
 };
 
 export const SnackbarManager: React.FC = () => {
-  const { snackbars, removeSnackbar } = useAppStore();
+  const snackbars = useAppStore((s) => s.snackbars);
+  const removeSnackbar = useAppStore((s) => s.removeSnackbar);
 
   useEffect(() => {
     const handleToast = (e: any) => {
@@ -76,7 +79,6 @@ export const SnackbarManager: React.FC = () => {
               ? 'success'
               : 'default',
       });
-      // NOTE: Never force redirect or shut back to legacy VTOP!
     };
 
     window.addEventListener('retop-toast', handleToast);

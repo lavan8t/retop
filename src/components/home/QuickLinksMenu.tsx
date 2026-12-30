@@ -13,7 +13,6 @@ import { useDataStore } from '../../store/dataStore';
 import { SpotlightSection } from './SpotlightSection';
 import { isTypingEvent } from '../../utils/keyboard';
 import { matchRegisteredAttendance } from '../../utils/courseCodeMatching';
-import { HOME_LIST_STYLE } from './m3eListStyles';
 
 interface QuickLinksMenuProps {
   className?: string;
@@ -40,20 +39,15 @@ export const QuickLinksMenu: React.FC<QuickLinksMenuProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  const {
-    status,
-    ttLoading,
-    calLoadingGrid,
-    calLoadingMonths,
-    attRecordsLoading,
-  } = useDataStore();
-  const isLoading =
-    status === 'Syncing...' ||
-    status === 'Initializing...' ||
-    ttLoading ||
-    calLoadingGrid ||
-    calLoadingMonths ||
-    attRecordsLoading;
+  const isLoading = useDataStore(
+    (s) =>
+      s.status === 'Syncing...' ||
+      s.status === 'Initializing...' ||
+      s.ttLoading ||
+      s.calLoadingGrid ||
+      s.calLoadingMonths ||
+      s.attRecordsLoading,
+  );
 
   // Recent Links State & Handler
   const [recentLinks, setRecentLinks] = useState<QuickLink[]>(() => {
@@ -266,15 +260,11 @@ export const QuickLinksMenu: React.FC<QuickLinksMenuProps> = ({
           {sortedAttendance.length === 0 ? (
             <EmptyState msg="No Registered Courses" size="sm" />
           ) : (
-            <m3e-list
-              variant="segmented"
-              style={HOME_LIST_STYLE}
-              className="rounded-2xl overflow-hidden pt-1 pr-1"
-            >
+            <ul className="mtrl-list mtrl-list--segmented mtrl-list--tone-surface-container flex flex-col gap-[2px] rounded-2xl overflow-hidden pt-1 pr-1 list-none m-0 p-0">
               {sortedAttendance.map((c, i) => (
                 <AttendanceRow key={i} course={c} />
               ))}
-            </m3e-list>
+            </ul>
           )}
         </div>
 

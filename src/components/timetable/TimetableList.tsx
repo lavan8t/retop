@@ -3,12 +3,7 @@ import { TimetableCourse, CourseSummary } from '../../types/vtop';
 import { TimeFormatMode } from '../../utils/formatting';
 import { Pill } from '../ui/Pill';
 
-import {
-  Person,
-  Schedule,
-  LocationOn,
-  PieChart,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../mtrl';
 import { useDataStore } from '../../store/dataStore';
 
 interface TimetableListProps {
@@ -45,7 +40,10 @@ const getTypeBadge = (type: string) => {
 
 export const TimetableList: React.FC<TimetableListProps> = React.memo(
   ({ courses, attendance }) => {
-    const { highlightedCourseCode, setHighlightedCourseCode } = useDataStore();
+    const highlightedCourseCode = useDataStore((s) => s.highlightedCourseCode);
+    const setHighlightedCourseCode = useDataStore(
+      (s) => s.setHighlightedCourseCode,
+    );
     const highlightedRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -79,94 +77,105 @@ export const TimetableList: React.FC<TimetableListProps> = React.memo(
         <div className="pointer-events-none h-6 bg-gradient-to-b from-(--bg-main) to-transparent z-10 -mt-1 shrink-0" />
 
         {/* List Scroll Area */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar px-4 md:px-6 pb-32 flex flex-col gap-3 -mt-5 pt-3">
-          {courses.map((c, i) => {
-            const typeInfo = getTypeBadge(c.type);
-            const attStr = attendance?.find(
-              (a) => a.code === c.code,
-            )?.attendance;
-            const attVal = parseFloat(attStr || '0');
-            const hasAtt = Boolean(attStr);
-            const isLowAtt = hasAtt && attVal <= 75;
-            const isHighlighted = highlightedCourseCode === c.code;
+        <div className="flex-1 overflow-y-auto custom-scrollbar px-4 md:px-6 pb-32 -mt-5 pt-3">
+          <div className="flex flex-col gap-[2px]">
+            {courses.map((c, i) => {
+              const typeInfo = getTypeBadge(c.type);
+              const attStr = attendance?.find(
+                (a) => a.code === c.code,
+              )?.attendance;
+              const attVal = parseFloat(attStr || '0');
+              const hasAtt = Boolean(attStr);
+              const isLowAtt = hasAtt && attVal <= 75;
+              const isHighlighted = highlightedCourseCode === c.code;
+              const isFirst = i === 0;
+              const isLast = i === courses.length - 1;
+              const shapeClass =
+                courses.length === 1
+                  ? 'rounded-2xl'
+                  : isFirst
+                    ? 'rounded-t-2xl rounded-b-[4px]'
+                    : isLast
+                      ? 'rounded-t-[4px] rounded-b-2xl'
+                      : 'rounded-[4px]';
 
-            return (
-              <div
-                key={c.code + '-' + i}
-                ref={
-                  isHighlighted
-                    ? (el) => {
-                        (highlightedRef as any).current = el;
-                      }
-                    : undefined
-                }
-                className={`rounded-2xl p-4 md:px-5 md:py-4 flex flex-col md:grid md:grid-cols-12 gap-3 md:gap-4 items-start md:items-center border transition-all duration-300 ${
-                  isHighlighted
-                    ? 'bg-(--accent-base)/25 border-(--accent-base) ring-2 ring-(--accent-base)/50 scale-[1.02]'
-                    : 'bg-(--bg-surface)/40 hover:bg-(--bg-surface)/80 border-transparent shadow-none'
-                }`}
-              >
-                {/* Left Column: Pill Above Name + Attendance Next to Course */}
-                <div className="col-span-5 flex flex-col gap-1.5 w-full">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {/* Course Code Pill */}
-                    <Pill variant="accent">{c.code}</Pill>
+              return (
+                <div
+                  key={c.code + '-' + i}
+                  ref={
+                    isHighlighted
+                      ? (el) => {
+                          (highlightedRef as any).current = el;
+                        }
+                      : undefined
+                  }
+                  className={`${shapeClass} p-4 md:px-5 md:py-3.5 flex flex-col md:grid md:grid-cols-12 gap-3 md:gap-4 items-start md:items-center border transition-all duration-300 ${
+                    isHighlighted
+                      ? 'bg-(--mtrl-sys-color-primary-container) border-(--mtrl-sys-color-primary) ring-2 ring-(--mtrl-sys-color-primary)/40'
+                      : 'bg-(--mtrl-sys-color-surface-container) hover:bg-(--mtrl-sys-color-surface-container-high) border-transparent shadow-none'
+                  }`}
+                >
+                  {/* Left Column: Pill Above Name + Attendance Next to Course */}
+                  <div className="col-span-5 flex flex-col gap-1.5 w-full">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {/* Course Code Pill */}
+                      <Pill variant="accent">{c.code}</Pill>
 
-                    {/* Type Badge (TH, LO, E, SS) */}
-                    <Pill variant="main">{typeInfo.label}</Pill>
+                      {/* Type Badge (TH, LO, E, SS) */}
+                      <Pill variant="main">{typeInfo.label}</Pill>
+                    </div>
 
-                    {/* Attendance Pill next to course */}
-                    <Pill
-                      variant={
-                        !hasAtt ? 'muted' : isLowAtt ? 'error' : 'success'
-                      }
+                    {/* Course Name */}
+                    <h3 className="text-base font-bold text-(--mtrl-sys-color-on-surface) leading-snug">
+                      {c.title}
+                    </h3>
+                  </div>
+
+                  {/* Middle Column: Slot & Venue */}
+                  <div className="col-span-2 flex flex-col gap-1 text-xs text-(--mtrl-sys-color-on-surface-variant)">
+                    <div className="flex items-center gap-1.5 font-semibold text-(--mtrl-sys-color-on-surface)">
+                      <MtrlIcon
+                        name="schedule"
+                        className="text-[16px] text-(--mtrl-sys-color-primary) shrink-0"
+                      />
+                      <span>{c.slot}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <MtrlIcon
+                        name="location_on"
+                        className="text-[16px] text-(--mtrl-sys-color-on-surface-variant) shrink-0"
+                      />
+                      <span className="truncate">{c.venue}</span>
+                    </div>
+                  </div>
+
+                  {/* Faculty Column */}
+                  <div className="col-span-3 flex items-center gap-2 text-xs text-(--mtrl-sys-color-on-surface-variant)">
+                    <MtrlIcon
+                      name="person"
+                      className="text-[16px] shrink-0 text-(--mtrl-sys-color-on-surface-variant)"
+                    />
+                    <span className="truncate">{c.faculty}</span>
+                  </div>
+
+                  {/* Right Column: Attendance Summary (Mobile/Desktop) */}
+                  <div className="col-span-2 flex md:justify-end items-center w-full md:w-auto">
+                    <span
+                      className={`text-sm font-mono font-bold px-3 py-1 rounded-full ${
+                        !hasAtt
+                          ? 'bg-(--bg-highlight) text-(--text-muted)'
+                          : isLowAtt
+                            ? 'bg-(--att-danger-container) text-(--att-danger)'
+                            : 'bg-(--att-safe-container) text-(--att-safe)'
+                      }`}
                     >
-                      <PieChart className="w-3.5 h-3.5" />
                       {hasAtt ? `${attStr}` : 'N/A'}
-                    </Pill>
-                  </div>
-
-                  {/* Course Name */}
-                  <h3 className="text-base font-bold text-(--text-main) leading-snug">
-                    {c.title}
-                  </h3>
-                </div>
-
-                {/* Middle Column: Slot & Venue */}
-                <div className="col-span-2 flex flex-col gap-1 text-xs text-(--text-muted)">
-                  <div className="flex items-center gap-1.5 font-mono font-semibold text-(--text-main)">
-                    <Schedule className="w-4 h-4 text-(--accent-base) shrink-0" />
-                    <span>{c.slot}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <LocationOn className="w-4 h-4 text-(--text-muted) shrink-0" />
-                    <span className="truncate">{c.venue}</span>
+                    </span>
                   </div>
                 </div>
-
-                {/* Faculty Column */}
-                <div className="col-span-3 flex items-center gap-2 text-xs text-(--text-muted)">
-                  <Person className="w-4 h-4 shrink-0 text-(--text-muted)" />
-                  <span className="truncate">{c.faculty}</span>
-                </div>
-
-                {/* Right Column: Attendance Summary (Mobile/Desktop) */}
-                <div className="col-span-2 flex md:justify-end items-center w-full md:w-auto">
-                  <span
-                    className={`text-sm font-mono font-bold px-3 py-1 rounded-full ${
-                      !hasAtt
-                        ? 'bg-(--bg-highlight) text-(--text-muted)'
-                        : isLowAtt
-                          ? 'bg-(--att-danger-container) text-(--att-danger)'
-                          : 'bg-(--att-safe-container) text-(--att-safe)'
-                    }`}
-                  >
-                    {hasAtt ? `${attStr}` : 'N/A'}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
     );

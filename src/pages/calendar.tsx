@@ -1,228 +1,95 @@
-import React, { useState, useEffect } from 'react';
-
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import { refreshEventFor } from '../utils/routes';
 import { OfflineNotSynced } from '../components/ui/OfflineNotSynced';
-import {
-  ProgressActivity,
-  CalendarMonth as CalendarIcon,
-  ChevronLeft,
-  ChevronRight,
-  GridView,
-  List,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../components/mtrl';
 import { VTOPNetwork } from '../utils/network';
-import { ClassGroupDropdown } from '../components/ui/Dropdown';
 import { ConnectedViewToggle } from '../components/ui/ConnectedViewToggle';
-
-import {
-  parseCalendarSemesters,
-  parseCalendarGroupsAndMonths,
-  parseCalendarDays,
-} from '../parsers/calendar';
-
-import { CalendarMonthPreview, CalendarEvent, ClassGroup } from '../types/vtop';
-
+import { parseCalendarSemesters } from '../parsers/calendar';
+import { CalendarEvent } from '../types/vtop';
 import { useDataStore } from '../store/dataStore';
 import { useAppStore } from '../store/appStore';
 import {
-  useSettingsStore,
-  getMaterialThemeColor,
-  getMaterialOnThemeColor,
-} from '../utils/settings-store';
+  buildCalendarDayExtras,
+  calendarCountLabel,
+  calendarDayKey,
+  calendarDayOrderShort,
+  calendarTileCategory,
+  computeDayScheduleCounts,
+  hasCalendarCellContent,
+  type CalendarTileCategory,
+} from '../components/calendar/calendarHelpers';
+import { CalendarTimelineMonth } from '../components/calendar/CalendarTimeline';
+import {
+  CalendarDayPopup,
+  type SelectedCalendarPopupDay,
+} from '../components/calendar/CalendarDayPopup';
 
 interface CalendarPageProps {
   network: VTOPNetwork;
 }
 
-const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const spring = { type: 'spring', stiffness: 300, damping: 30 } as const;
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-interface MergedCalendarGroup {
-  id: string;
-  startDay: CalendarEvent;
-  endDay: CalendarEvent;
-  count: number;
-  info: string;
-  subInfo: string;
-  isHoliday: boolean;
-  isInstructional: boolean;
-  isExam: boolean;
-  isToday: boolean;
-}
+const TILE_CATEGORY_CLASSES: Record<CalendarTileCategory, string> = {
+  holiday:
+    'bg-(--mtrl-sys-color-error-container) text-(--mtrl-sys-color-on-error-container)',
+  exam: 'bg-(--mtrl-sys-color-tertiary-container) text-(--mtrl-sys-color-on-tertiary-container)',
+  instructional:
+    'bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container)',
+  event:
+    'bg-(--mtrl-sys-color-secondary-container) text-(--mtrl-sys-color-on-secondary-container)',
+  plain: 'bg-transparent text-(--mtrl-sys-color-on-surface-variant)/65',
+};
 
-function getMergedCalendarGroups(days: CalendarEvent[]): MergedCalendarGroup[] {
-  // 1. Filter out empty days without events/instructional/holiday/exam
-  const eventDays = days.filter((day) =>
-    Boolean(
-      day.info ||
-      day.subInfo ||
-      day.isHoliday ||
-      day.isExam ||
-      day.isInstructional,
-    ),
-  );
-
-  if (eventDays.length === 0) return [];
-
-  const groups: MergedCalendarGroup[] = [];
-  const todayStr = new Date(2026, 10, 29).toDateString();
-
-  let currentGroup: {
-    startDay: CalendarEvent;
-    endDay: CalendarEvent;
-    count: number;
-    info: string;
-    subInfo: string;
-    isHoliday: boolean;
-    isInstructional: boolean;
-    isExam: boolean;
-    hasToday: boolean;
-  } | null = null;
-
-  for (const day of eventDays) {
-    const isDayToday = new Date(day.dateObj).toDateString() === todayStr;
-    const title =
-      day.info ||
-      (day.isHoliday
-        ? 'Holiday'
-        : day.isExam
-          ? 'Exam Day'
-          : day.isInstructional
-            ? 'Instructional Day'
-            : '');
-
-    const sub = day.subInfo || '';
-
-    if (!currentGroup) {
-      currentGroup = {
-        startDay: day,
-        endDay: day,
-        count: 1,
-        info: title,
-        subInfo: sub,
-        isHoliday: Boolean(day.isHoliday),
-        isInstructional: Boolean(day.isInstructional),
-        isExam: Boolean(day.isExam),
-        hasToday: isDayToday,
-      };
-      continue;
-    }
-
-    const prevDate = new Date(currentGroup.endDay.dateObj);
-    const currDate = new Date(day.dateObj);
-    const diffDays = Math.round(
-      (currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24),
-    );
-
-    // Merge if consecutive day (+1 day) and matching event info/category
-    const canMerge =
-      diffDays === 1 &&
-      currentGroup.info.toLowerCase() === title.toLowerCase() &&
-      currentGroup.subInfo.toLowerCase() === sub.toLowerCase() &&
-      currentGroup.isHoliday === Boolean(day.isHoliday) &&
-      currentGroup.isExam === Boolean(day.isExam) &&
-      currentGroup.isInstructional === Boolean(day.isInstructional);
-
-    if (canMerge) {
-      currentGroup.endDay = day;
-      currentGroup.count += 1;
-      if (isDayToday) currentGroup.hasToday = true;
-    } else {
-      groups.push({
-        id: `${currentGroup.startDay.dayNumber}-${currentGroup.endDay.dayNumber}-${currentGroup.info}`,
-        startDay: currentGroup.startDay,
-        endDay: currentGroup.endDay,
-        count: currentGroup.count,
-        info: currentGroup.info,
-        subInfo: currentGroup.subInfo,
-        isHoliday: currentGroup.isHoliday,
-        isInstructional: currentGroup.isInstructional,
-        isExam: currentGroup.isExam,
-        isToday: currentGroup.hasToday,
-      });
-
-      currentGroup = {
-        startDay: day,
-        endDay: day,
-        count: 1,
-        info: title,
-        subInfo: sub,
-        isHoliday: Boolean(day.isHoliday),
-        isInstructional: Boolean(day.isInstructional),
-        isExam: Boolean(day.isExam),
-        hasToday: isDayToday,
-      };
-    }
-  }
-
-  if (currentGroup) {
-    groups.push({
-      id: `${currentGroup.startDay.dayNumber}-${currentGroup.endDay.dayNumber}-${currentGroup.info}`,
-      startDay: currentGroup.startDay,
-      endDay: currentGroup.endDay,
-      count: currentGroup.count,
-      info: currentGroup.info,
-      subInfo: currentGroup.subInfo,
-      isHoliday: currentGroup.isHoliday,
-      isInstructional: currentGroup.isInstructional,
-      isExam: currentGroup.isExam,
-      isToday: currentGroup.hasToday,
-    });
-  }
-
-  return groups;
-}
+const formatMonthHeading = (raw: string): string =>
+  raw.replace(/\s*-\s*/, ' ').trim();
 
 export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
-  const { settings } = useSettingsStore();
+  const calViewMode = useAppStore((s) => s.calViewMode);
+  const setCalViewMode = useAppStore((s) => s.setCalViewMode);
+  const setCurrentView = useAppStore((s) => s.setCurrentView);
 
-  const sysDark =
-    typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const isDark =
-    settings.themeMode === 'dark' ||
-    settings.themeMode === 'amoled' ||
-    (settings.themeMode === 'auto' && sysDark);
+  const calSemesters = useDataStore((s) => s.calSemesters);
+  const setCalSemesters = useDataStore((s) => s.setCalSemesters);
+  const calSelectedSem = useDataStore((s) => s.calSelectedSem);
+  const setCalSelectedSem = useDataStore((s) => s.setCalSelectedSem);
+  const calClassGroups = useDataStore((s) => s.calClassGroups);
+  const calSelectedGroup = useDataStore((s) => s.calSelectedGroup);
+  const calAvailableMonths = useDataStore((s) => s.calAvailableMonths);
+  const calGridData = useDataStore((s) => s.calGridData);
+  const calLoadingMonths = useDataStore((s) => s.calLoadingMonths);
+  const calLoadingGrid = useDataStore((s) => s.calLoadingGrid);
+  const fetchCalendarMonthsAndGroups = useDataStore(
+    (s) => s.fetchCalendarMonthsAndGroups,
+  );
+  const fetchCalendarGrid = useDataStore((s) => s.fetchCalendarGrid);
+  const assignments = useDataStore((s) => s.assignments || []);
+  const examGroups = useDataStore((s) => s.examGroups || []);
+  const ttCourses = useDataStore((s) => s.ttCourses || []);
 
-  const classBg = getMaterialThemeColor(settings.calendarClassColor, isDark);
-  const classFg = getMaterialOnThemeColor(settings.calendarClassColor, isDark);
+  const [popupDay, setPopupDay] = useState<SelectedCalendarPopupDay | null>(
+    null,
+  );
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const todayRef = useRef<HTMLDivElement>(null);
+  const initialScrollDone = useRef(false);
 
-  const eventBg = getMaterialThemeColor(settings.calendarEventColor, isDark);
-  const eventFg = getMaterialOnThemeColor(settings.calendarEventColor, isDark);
+  const todayStr = useMemo(() => new Date().toDateString(), []);
 
-  const holidayBg = getMaterialThemeColor('red', isDark);
-  const holidayFg = getMaterialOnThemeColor('red', isDark);
+  const dayExtras = useMemo(
+    () => buildCalendarDayExtras({ assignments, examGroups }),
+    [assignments, examGroups],
+  );
 
-  const examBg = getMaterialThemeColor('orange', isDark);
-  const examFg = getMaterialOnThemeColor('orange', isDark);
-
-  const { calViewMode, setCalViewMode } = useAppStore();
-  const {
-    calSemesters,
-    setCalSemesters,
-    calSelectedSem,
-    setCalSelectedSem,
-    calClassGroups,
-    calSelectedGroup,
-    setCalSelectedGroup,
-    calAvailableMonths,
-    calGridData,
-    calLoadingInitial,
-    calLoadingMonths,
-    calLoadingGrid,
-    fetchCalendarMonthsAndGroups,
-    fetchCalendarGrid,
-  } = useDataStore();
-
-  const todayRef = React.useRef<HTMLDivElement>(null);
-  const initialScrollDone = React.useRef(false);
+  const allCalendarEvents = useMemo(
+    () => calGridData.flatMap((m) => m.days),
+    [calGridData],
+  );
 
   // Fetch Semesters
   useEffect(() => {
     if (calSemesters.length > 0) return;
-
     const fetchSems = async () => {
       try {
         const html = await network.fetchWithCache('cal_semester_list', () =>
@@ -251,12 +118,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
     setCalSelectedSem,
   ]);
 
-  // Fetch Months and Class Groups based on selected Semester
+  // Fetch Months and Class Groups
   useEffect(() => {
     if (!calSelectedSem) return;
-    // Prevent fetching if we already have it cached
     if (calAvailableMonths.length > 0 && calClassGroups.length > 0) return;
-
     fetchCalendarMonthsAndGroups(network, calSelectedSem);
   }, [
     calSelectedSem,
@@ -266,12 +131,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
     calClassGroups.length,
   ]);
 
-  // Fetch Grid Data based on active month and selected group
+  // Fetch Grid Data
   useEffect(() => {
     if (calAvailableMonths.length === 0 || !calSelectedGroup || !calSelectedSem)
       return;
     if (calGridData.length > 0) return;
-
     fetchCalendarGrid(
       network,
       calSelectedSem,
@@ -325,33 +189,70 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
     return () => clearTimeout(t);
   }, [calGridData]);
 
+  // Close anchored popup when scrolling or switching views.
+  useEffect(() => {
+    setPopupDay(null);
+  }, [calViewMode]);
+
+  useEffect(() => {
+    if (!popupDay) return;
+    const el = scrollerRef.current;
+    if (!el) return;
+    const close = () => setPopupDay(null);
+    el.addEventListener('scroll', close, { passive: true });
+    return () => el.removeEventListener('scroll', close);
+  }, [popupDay]);
+
+  const openDayPopup = (
+    el: HTMLElement,
+    key: string,
+    day: CalendarEvent,
+    extra: ReturnType<typeof dayExtras.get>,
+    category: CalendarTileCategory,
+  ) => {
+    if (popupDay?.key === key) {
+      setPopupDay(null);
+      return;
+    }
+    const { classCount, labCount } = computeDayScheduleCounts({
+      day,
+      ttCourses,
+      allCalendarEvents,
+      examGroups,
+    });
+    setPopupDay({
+      key,
+      day,
+      extra,
+      category,
+      classCount,
+      labCount,
+      anchorRect: el.getBoundingClientRect(),
+      anchorEl: el,
+    });
+  };
+
   return (
-    <div className="h-full w-full flex flex-col bg-(--bg-main) text-(--text-main) overflow-hidden px-1 sm:px-3 md:px-6 max-w-425 mx-auto">
-      <div className="flex flex-wrap items-center justify-end gap-2 py-2 shrink-0">
-        {calClassGroups.length > 0 && (
-          <ClassGroupDropdown
-            groups={calClassGroups}
-            selectedId={calSelectedGroup}
-            onChange={setCalSelectedGroup}
-          />
-        )}
+    <div className="h-full w-full flex flex-col bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface) overflow-hidden px-2 sm:px-4 md:px-6 lg:pr-14 max-w-5xl mx-auto">
+      <div className="flex items-center justify-end py-2 shrink-0">
         <ConnectedViewToggle
           ariaLabel="Calendar view"
           options={[
-            { value: 'grid', label: 'Grid View', Icon: GridView },
-            { value: 'list', label: 'List View', Icon: List },
+            { value: 'grid', label: 'Grid View', icon: 'grid_view' },
+            { value: 'list', label: 'List View', icon: 'list' },
           ]}
           value={calViewMode}
           onChange={setCalViewMode}
         />
       </div>
+
       {calLoadingMonths ? (
         <div className="flex-1 flex flex-col pb-8 px-2 animate-pulse min-h-0 h-full overflow-hidden">
-          <div className="flex-1 grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 auto-rows-[minmax(38px,auto)] sm:auto-rows-[minmax(50px,auto)] md:auto-rows-[minmax(64px,auto)]">
+          <div className="flex-1 grid grid-cols-7 gap-1.5 auto-rows-[minmax(44px,auto)] md:auto-rows-[minmax(96px,auto)]">
             {[...Array(28)].map((_, i) => (
               <div
                 key={i}
-                className="bg-(--bg-surface) rounded-xl sm:rounded-2xl"
+                className="bg-(--mtrl-sys-color-surface-container) rounded-[16px]"
               />
             ))}
           </div>
@@ -365,354 +266,281 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ network }) => {
             <EmptyState
               msg="No calendar data"
               subMsg="The calendar grid for this semester could not be fetched or does not exist yet."
-              icon={CalendarIcon}
+              icon={() => (
+                <MtrlIcon name="calendar_month" className="text-[40px]" />
+              )}
             />
           )}
         </div>
       ) : (
-        <div className="flex-1 flex flex-col min-h-0 w-full relative z-0">
-          {/* Fixed Top Weekdays (Only in Grid View) */}
-          {calViewMode === 'grid' && (
-            <div className="w-full bg-(--bg-main) relative z-20 pb-1">
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 px-0.5 w-full">
-                {WEEKDAYS.map((day, i) => (
+        <div
+          ref={scrollerRef}
+          className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-28 pt-1"
+        >
+          {calLoadingGrid ? (
+            calViewMode === 'list' ? (
+              <div className="flex flex-col gap-2 pt-2">
+                {[...Array(10)].map((_, i) => (
                   <div
-                    key={day}
-                    className={`text-center font-expanded font-black text-[10px] sm:text-xs md:text-sm uppercase tracking-normal sm:tracking-widest ${
-                      i === 0
-                        ? 'text-(--md-sys-color-error)'
-                        : 'text-(--text-muted)'
-                    }`}
-                  >
-                    {day}
-                  </div>
+                    key={i}
+                    className="h-14 bg-(--mtrl-sys-color-surface-container) rounded-[18px] animate-pulse"
+                  />
                 ))}
               </div>
-              {/* Fade below */}
-              <div className="absolute top-full left-0 right-0 h-4 bg-linear-to-b from-(--bg-main) to-transparent pointer-events-none" />
-            </div>
-          )}
+            ) : (
+              <div className="grid grid-cols-7 gap-1.5 auto-rows-[minmax(44px,auto)] md:auto-rows-[minmax(96px,auto)] pt-2">
+                {[...Array(35)].map((_, i) => (
+                  <div
+                    key={i}
+                    className="bg-(--mtrl-sys-color-surface-container) rounded-[16px] animate-pulse"
+                  />
+                ))}
+              </div>
+            )
+          ) : calGridData.length > 0 ? (
+            <div className="flex flex-col gap-8">
+              {calGridData.map((data, mIdx) => {
+                return (
+                  <section
+                    key={mIdx}
+                    className={`flex flex-col gap-2 w-full mx-auto ${
+                      calViewMode === 'list' ? 'max-w-2xl' : 'max-w-5xl'
+                    }`}
+                  >
+                    <h2
+                      className={`m-0 text-xl sm:text-2xl font-bold text-(--mtrl-sys-color-on-surface) ${
+                        calViewMode === 'grid' ? 'text-center' : 'px-1'
+                      }`}
+                    >
+                      {formatMonthHeading(data.month.label)}
+                    </h2>
 
-          {/* Grid or List Container */}
-          <div className="flex-1 flex flex-col overflow-hidden relative z-10">
-            <div
-              className={`flex-1 overflow-y-auto custom-scrollbar bg-transparent relative pb-24 ${calViewMode === 'list' ? 'px-1 sm:px-2' : 'pt-2 md:pt-4'}`}
-            >
-              {calLoadingGrid ? (
-                <div key="loading" className="absolute inset-0 z-30 pt-4">
-                  {calViewMode === 'list' ? (
-                    <div className="flex flex-col gap-3 p-1 sm:p-2">
-                      {[...Array(10)].map((_, i) => (
-                        <div
-                          key={i}
-                          className="h-18 bg-(--bg-surface) rounded-2xl animate-pulse"
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 auto-rows-[minmax(38px,auto)] sm:auto-rows-[minmax(50px,auto)] md:auto-rows-[minmax(64px,auto)] p-0.5 sm:p-1">
-                      {[...Array(35)].map((_, i) => (
-                        <div
-                          key={i}
-                          className="bg-(--bg-surface) rounded-xl sm:rounded-2xl animate-pulse"
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : calGridData.length > 0 ? (
-                <div key="content" className="flex flex-col relative">
-                  {calGridData.map((data, mIdx) => {
-                    const mergedGroups =
-                      calViewMode === 'list'
-                        ? getMergedCalendarGroups(data.days)
-                        : [];
-
-                    return (
-                      <div
-                        key={mIdx}
-                        className="flex flex-col pb-6 md:pb-8 pt-2 md:pt-4"
-                      >
-                        <div className="flex items-center justify-start pb-2 md:pb-4 pointer-events-none sticky top-0 z-50 pt-1 md:pt-2 bg-transparent">
-                          <h2 className="font-expanded font-black text-lg sm:text-2xl md:text-3xl uppercase tracking-tighter m-0 text-(--text-main) px-1 sm:px-2">
-                            {data.month.label.replace(/\s*-\s*/, ' ')}
-                          </h2>
+                    {calViewMode === 'list' ? (
+                      <CalendarTimelineMonth
+                        days={data.days}
+                        todayStr={todayStr}
+                        todayRef={todayRef}
+                        dayExtras={dayExtras}
+                        ttCourses={ttCourses}
+                        allCalendarEvents={allCalendarEvents}
+                        examGroups={examGroups}
+                        onNavigate={(view) => setCurrentView(view)}
+                      />
+                    ) : (
+                      <>
+                        {/* Inline weekday labels matching retop-app */}
+                        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 max-w-5xl mx-auto w-full px-0.5">
+                          {WEEKDAYS.map((day, i) => (
+                            <div
+                              key={day}
+                              className={`text-center text-xs font-semibold ${
+                                i === 0
+                                  ? 'text-(--mtrl-sys-color-error)'
+                                  : 'text-(--mtrl-sys-color-on-surface-variant)'
+                              }`}
+                            >
+                              {day}
+                            </div>
+                          ))}
                         </div>
 
-                        {calViewMode === 'list' ? (
-                          /* List View for Month: Merged schedule-based timeline */
-                          <div className="flex flex-col gap-1 p-0.5 sm:p-1">
-                            {mergedGroups.length === 0 ? (
-                              <div className="py-4 px-3 text-xs font-bold text-(--text-muted) italic">
-                                No scheduled events or instructional days for
-                                this month.
-                              </div>
-                            ) : (
-                              mergedGroups.map((group) => {
-                                const startDateObj = new Date(
-                                  group.startDay.dateObj,
-                                );
-                                const endDateObj = new Date(
-                                  group.endDay.dateObj,
-                                );
-                                const startWeekday = !isNaN(
-                                  startDateObj.getTime(),
-                                )
-                                  ? WEEKDAYS[startDateObj.getDay()]
-                                  : '';
-                                const endWeekday = !isNaN(endDateObj.getTime())
-                                  ? WEEKDAYS[endDateObj.getDay()]
-                                  : '';
+                        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 auto-rows-[minmax(44px,auto)] sm:auto-rows-[minmax(76px,auto)] md:auto-rows-[minmax(96px,auto)] lg:auto-rows-[minmax(120px,auto)] max-w-5xl mx-auto w-full p-0.5 sm:p-1">
+                          {Array.from({ length: data.startOffset }).map(
+                            (_, i) => (
+                              <div
+                                key={`empty-${i}`}
+                                className="bg-transparent opacity-0 pointer-events-none"
+                              />
+                            ),
+                          )}
 
-                                let cardStyle: React.CSSProperties = {};
-                                let bgClass =
-                                  'bg-(--bg-surface) hover:bg-(--bg-highlight)';
-                                let titleClass = 'text-(--text-main)';
+                          {data.days.map((day, idx) => {
+                            const key = `${mIdx}-${day.dayNumber}-${idx}`;
+                            const extra =
+                              day.dateObj instanceof Date &&
+                              !isNaN(day.dateObj.getTime())
+                                ? dayExtras.get(calendarDayKey(day.dateObj))
+                                : undefined;
+                            const category = calendarTileCategory(day, extra);
+                            const interactive = hasCalendarCellContent(
+                              day,
+                              extra,
+                            );
+                            const isToday =
+                              todayStr === new Date(day.dateObj).toDateString();
+                            const isSelected = popupDay?.key === key;
+                            const dayOrderShort = calendarDayOrderShort(day);
 
-                                if (group.isHoliday) {
-                                  cardStyle = {
-                                    backgroundColor: holidayBg,
-                                    color: holidayFg,
-                                  };
-                                  bgClass = 'border-0 hover:opacity-90';
-                                  titleClass = 'font-black';
-                                } else if (group.isExam) {
-                                  cardStyle = {
-                                    backgroundColor: examBg,
-                                    color: examFg,
-                                  };
-                                  bgClass = 'border-0 hover:opacity-90';
-                                  titleClass = 'font-black';
-                                } else if (group.isInstructional) {
-                                  cardStyle = {
-                                    backgroundColor: classBg,
-                                    color: classFg,
-                                  };
-                                  bgClass = 'border-0 hover:opacity-90';
-                                  titleClass = 'font-black';
-                                } else if (group.info) {
-                                  cardStyle = {
-                                    backgroundColor: eventBg,
-                                    color: eventFg,
-                                  };
-                                  bgClass = 'border-0 hover:opacity-90';
-                                  titleClass = 'font-black';
-                                }
+                            const examCount =
+                              (extra?.exams.length ?? 0) +
+                              (day.isExam && (extra?.exams.length ?? 0) === 0
+                                ? 1
+                                : 0);
+                            const badgeTotal =
+                              examCount + (extra?.das.length ?? 0);
+                            const badgeText = calendarCountLabel(badgeTotal);
 
-                                const dateLabel =
-                                  group.count > 1
-                                    ? `${group.startDay.dayNumber} - ${group.endDay.dayNumber}`
-                                    : group.startDay.dayNumber;
+                            const hasNoEvent =
+                              !day.info &&
+                              !day.isHoliday &&
+                              !day.isExam &&
+                              !day.isInstructional;
 
-                                const weekdayLabel =
-                                  group.count > 1
-                                    ? `${startWeekday} - ${endWeekday}`
-                                    : startWeekday;
+                            const tileBase = isSelected
+                              ? 'bg-transparent text-transparent'
+                              : TILE_CATEGORY_CLASSES[category];
 
-                                return (
-                                  <div
-                                    key={group.id}
-                                    ref={group.isToday ? todayRef : null}
-                                    className="flex gap-2 sm:gap-3 relative select-none items-stretch my-0.5"
+                            const todayRing =
+                              isToday && !isSelected
+                                ? 'ring-2 ring-(--mtrl-sys-color-primary) z-10'
+                                : '';
+
+                            const inner = (
+                              <>
+                                {/* Corner dot / count badge for exams & DAs matching retop-app */}
+                                {badgeTotal > 0 && !isSelected && (
+                                  <span
+                                    aria-hidden="true"
+                                    className={`absolute right-0.5 top-0.5 sm:right-1.5 sm:top-1.5 flex items-center justify-center rounded-full bg-(--mtrl-sys-color-tertiary) text-(--mtrl-sys-color-on-tertiary) font-bold leading-none ${
+                                      badgeText
+                                        ? 'min-w-[15px] h-[15px] px-0.5 text-[10px] sm:min-w-[18px] sm:h-[18px] sm:px-1 sm:text-[11px]'
+                                        : 'w-1.5 h-1.5 sm:w-2 sm:h-2'
+                                    }`}
                                   >
-                                    {/* Left Date Column */}
-                                    <div className="flex flex-col items-center shrink-0 w-12 sm:w-16 pt-1 sticky top-4 h-fit">
-                                      <div
-                                        className={`flex items-center justify-center font-black transition-all px-2 h-7 sm:h-8 rounded-full text-xs sm:text-sm text-center ${
-                                          group.isToday
-                                            ? 'bg-(--accent-base) text-(--text-inverse)'
-                                            : 'bg-transparent text-(--text-main)'
-                                        }`}
-                                      >
-                                        {dateLabel}
-                                      </div>
-                                      <div
-                                        className={`text-[8px] sm:text-[9px] font-expanded font-bold uppercase mt-0.5 text-center ${
-                                          group.isToday
-                                            ? 'text-(--accent-base)'
-                                            : 'text-(--text-muted)'
-                                        }`}
-                                      >
-                                        {weekdayLabel}
-                                      </div>
-                                    </div>
+                                    {badgeText}
+                                  </span>
+                                )}
 
-                                    {/* Right Content Area: Card */}
-                                    <div className="flex flex-col flex-1 min-w-0 border-l-2 border-(--border-dim) pl-2 sm:pl-3 pb-1">
-                                      <div
-                                        style={cardStyle}
-                                        className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl flex items-center justify-between gap-2 transition-all shadow-xs ${bgClass}`}
-                                      >
-                                        <div className="flex items-center gap-2 min-w-0">
-                                          <span
-                                            className={`text-xs sm:text-sm font-bold leading-snug wrap-break-word ${titleClass}`}
-                                          >
-                                            {group.info}
-                                          </span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5 shrink-0">
-                                          {group.count > 1 && (
-                                            <span className="text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase bg-current/15 text-current">
-                                              {group.count} Days
-                                            </span>
-                                          )}
-                                          {group.subInfo && (
-                                            <span className="text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase bg-current/15 text-current">
-                                              {group.subInfo.replace(
-                                                /[()]/g,
-                                                '',
-                                              )}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              })
-                            )}
-                          </div>
-                        ) : (
-                          /* Grid View for Month: Colored day numbers on mobile, full event info on desktop */
-                          <div className="grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 auto-rows-[minmax(38px,auto)] sm:auto-rows-[minmax(70px,auto)] md:auto-rows-[minmax(90px,auto)] lg:auto-rows-[minmax(120px,auto)] max-w-5xl mx-auto p-0.5 sm:p-1">
-                            {Array.from({ length: data.startOffset }).map(
-                              (_, i) => (
-                                <div
-                                  key={`empty-${i}`}
-                                  className="bg-transparent opacity-0 pointer-events-none"
-                                />
-                              ),
-                            )}
+                                {/* Mobile: centered day number + optional day-order short */}
+                                <div className="flex sm:hidden flex-col items-center justify-center my-auto pt-1">
+                                  <span
+                                    className={`text-sm leading-none ${
+                                      isToday ? 'font-bold' : 'font-normal'
+                                    }`}
+                                  >
+                                    {day.dayNumber}
+                                  </span>
+                                  {dayOrderShort && (
+                                    <span className="mt-0.5 text-[11px] font-bold leading-none opacity-85">
+                                      {dayOrderShort}
+                                    </span>
+                                  )}
+                                </div>
 
-                            {data.days.map((day, idx) => {
-                              const isToday =
-                                new Date(2026, 10, 29).toDateString() ===
-                                new Date(day.dateObj).toDateString();
-
-                              let bgClass =
-                                'bg-(--md-sys-color-surface-variant) text-(--md-sys-color-on-surface-variant)';
-                              let textClass = 'opacity-95 font-bold';
-                              let numberClass =
-                                'text-(--md-sys-color-on-surface-variant)';
-
-                              if (day.isHoliday) {
-                                bgClass =
-                                  'bg-(--md-sys-color-error-container) text-(--md-sys-color-on-error-container)';
-                                numberClass =
-                                  'text-(--md-sys-color-on-error-container)';
-                              } else if (day.isExam) {
-                                bgClass =
-                                  'bg-(--md-sys-color-tertiary-container) text-(--md-sys-color-on-tertiary-container)';
-                                numberClass =
-                                  'text-(--md-sys-color-on-tertiary-container)';
-                              } else if (day.isInstructional) {
-                                bgClass =
-                                  'bg-(--md-sys-color-primary-container) text-(--md-sys-color-on-primary-container)';
-                                numberClass =
-                                  'text-(--md-sys-color-on-primary-container)';
-                              } else if (day.info) {
-                                bgClass =
-                                  'bg-(--md-sys-color-secondary-container) text-(--md-sys-color-on-secondary-container)';
-                                numberClass =
-                                  'text-(--md-sys-color-on-secondary-container)';
-                              }
-
-                              const hasNoEvent =
-                                !day.info &&
-                                !day.isHoliday &&
-                                !day.isExam &&
-                                !day.isInstructional;
-
-                              if (isToday) {
-                                bgClass +=
-                                  ' z-10 ring-1 ring-(--md-sys-color-outline)';
-                                numberClass =
-                                  'text-(--md-sys-color-on-primary) bg-(--md-sys-color-primary) w-8 h-8 rounded-full flex items-center justify-center font-black text-sm';
-                              }
-
-                              return (
-                                <div
-                                  key={idx}
-                                  ref={isToday ? todayRef : null}
-                                  title={
-                                    day.info
-                                      ? `${day.info}${day.subInfo ? ` (${day.subInfo})` : ''}`
-                                      : undefined
-                                  }
-                                  className={`relative p-1 sm:p-2.5 md:p-3.5 flex flex-col transition-all group rounded-2xl ${bgClass}`}
-                                >
-                                  {/* Mobile: Centered day number */}
-                                  <div className="flex sm:hidden items-center justify-center my-auto">
+                                {/* Desktop: roomy tile with day number, full unwrapped title & day-order pill */}
+                                <div className="hidden sm:flex flex-col h-full w-full text-left">
+                                  <div className="flex items-center gap-1.5 mb-1">
                                     <span
-                                      className={`font-black text-xs font-expanded leading-none transition-transform duration-fast ease-out group-hover:scale-110 ${numberClass}`}
+                                      className={`text-base md:text-lg leading-none ${
+                                        isToday ? 'font-extrabold' : 'font-bold'
+                                      }`}
                                     >
                                       {day.dayNumber}
                                     </span>
+                                    {dayOrderShort && (
+                                      <span className="rounded-md bg-current/15 px-1.5 py-0.5 text-[11px] font-bold leading-none">
+                                        {dayOrderShort}
+                                      </span>
+                                    )}
                                   </div>
 
-                                  {/* Desktop: Number at top, item name & subInfo below */}
-                                  <div className="hidden sm:flex flex-col h-full w-full">
-                                    <div className="flex justify-between items-start mb-1 relative z-10">
-                                      <span
-                                        className={`font-black text-sm md:text-base lg:text-lg font-expanded leading-none transition-transform duration-fast ease-out group-hover:scale-[1.12] origin-top-left ${numberClass}`}
-                                      >
-                                        {day.dayNumber}
+                                  {hasNoEvent && (
+                                    <span className="text-xs md:text-sm leading-tight font-medium opacity-80 wrap-break-word">
+                                      {[0, 6].includes(day.dateObj.getDay())
+                                        ? 'Weekend'
+                                        : 'No event'}
+                                    </span>
+                                  )}
+
+                                  {day.info && (
+                                    <span className="text-xs md:text-sm leading-tight font-semibold wrap-break-word line-clamp-2 md:line-clamp-3 lg:line-clamp-none">
+                                      {day.info}
+                                    </span>
+                                  )}
+
+                                  {day.subInfo && (
+                                    <div className="mt-auto pt-1.5">
+                                      <span className="inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-lg leading-tight bg-current/15 max-w-full whitespace-normal break-words">
+                                        {day.subInfo.replace(/[()]/g, '')}
                                       </span>
                                     </div>
-
-                                    {hasNoEvent && (
-                                      <span
-                                        className={`text-xs md:text-sm leading-tight wrap-break-word relative z-10 ${textClass}`}
-                                      >
-                                        {[0, 6].includes(day.dateObj.getDay())
-                                          ? 'Weekend'
-                                          : 'No event'}
-                                      </span>
-                                    )}
-
-                                    {day.info && (
-                                      <span
-                                        className={`text-xs md:text-sm leading-tight wrap-break-word line-clamp-2 md:line-clamp-3 lg:line-clamp-none relative z-10 ${textClass}`}
-                                      >
-                                        {day.info}
-                                      </span>
-                                    )}
-
-                                    {day.subInfo && (
-                                      <div className="mt-auto pt-1 relative z-10">
-                                        <span className="inline-flex items-center text-[9px] md:text-[10px] font-black px-2 py-0.5 rounded-full uppercase w-max max-w-full bg-current/15 text-current">
-                                          <span className="whitespace-normal wrap-break-word truncate">
-                                            {day.subInfo.replace(/[()]/g, '')}
-                                          </span>
-                                        </span>
-                                      </div>
-                                    )}
-                                  </div>
+                                  )}
                                 </div>
-                              );
-                            })}
+                              </>
+                            );
 
-                            {Array.from({
-                              length:
-                                (7 -
-                                  ((data.startOffset + data.days.length) % 7)) %
-                                7,
-                            }).map((_, i) => (
+                            if (interactive) {
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  ref={(node) => {
+                                    if (isToday && node) {
+                                      todayRef.current =
+                                        node as unknown as HTMLDivElement;
+                                    }
+                                  }}
+                                  data-calendar-day-key={key}
+                                  aria-label={`${day.dayNumber} ${formatMonthHeading(data.month.label)}${day.info ? `, ${day.info}` : ''}`}
+                                  aria-expanded={isSelected}
+                                  onClick={(ev) =>
+                                    openDayPopup(
+                                      ev.currentTarget,
+                                      key,
+                                      day,
+                                      extra,
+                                      category,
+                                    )
+                                  }
+                                  style={
+                                    isSelected ? { opacity: 0.25 } : undefined
+                                  }
+                                  className={`relative p-1.5 sm:p-2.5 md:p-3 flex flex-col rounded-[16px] border-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) transition-[background-color,color,opacity,transform] duration-150 active:scale-[0.98] ${TILE_CATEGORY_CLASSES[category]} ${todayRing}`}
+                                >
+                                  {inner}
+                                </button>
+                              );
+                            }
+
+                            return (
                               <div
-                                key={`fill-${i}`}
-                                className="bg-transparent opacity-0 pointer-events-none"
-                              />
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
+                                key={key}
+                                ref={isToday ? todayRef : null}
+                                className={`relative p-1.5 sm:p-2.5 md:p-3 flex flex-col rounded-[16px] ${tileBase} ${todayRing}`}
+                              >
+                                {inner}
+                              </div>
+                            );
+                          })}
+
+                          {Array.from({
+                            length:
+                              (7 -
+                                ((data.startOffset + data.days.length) % 7)) %
+                              7,
+                          }).map((_, i) => (
+                            <div
+                              key={`fill-${i}`}
+                              className="bg-transparent opacity-0 pointer-events-none"
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </section>
+                );
+              })}
             </div>
-          </div>
+          ) : null}
         </div>
+      )}
+
+      {popupDay && (
+        <CalendarDayPopup
+          selected={popupDay}
+          onNavigate={(view) => setCurrentView(view)}
+          onClose={() => setPopupDay(null)}
+        />
       )}
     </div>
   );

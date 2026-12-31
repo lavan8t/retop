@@ -1,4 +1,9 @@
-﻿import { CurriculumCategory, CurriculumCourse } from '../types/vtop';
+﻿import {
+  BasketDetails,
+  CurriculumCategory,
+  CurriculumCourse,
+  CurriculumDistribution,
+} from '../types/vtop';
 import {
   parseHTMLFast,
   validateParsed,
@@ -7,6 +12,254 @@ import {
 } from '../utils/parser-utils';
 
 export const CURRICULUM_SCHEMA_VERSION = 1;
+
+const CURRICULUM_BADGE_ALIASES: ReadonlyArray<{
+  code: string;
+  aliases: readonly string[];
+}> = [
+  { code: 'FC', aliases: ['foundation core', 'foundation', 'fc'] },
+  {
+    code: 'DLES',
+    aliases: [
+      'discipline linked engineering sciences',
+      'discipline linked engineering science',
+      'discipline linked electives',
+      'discipline linked elective',
+      'dles',
+    ],
+  },
+  { code: 'DC', aliases: ['discipline core', 'dc'] },
+  { code: 'PC', aliases: ['programme core', 'program core', 'pc'] },
+  {
+    code: 'SE',
+    aliases: [
+      'specialization elective',
+      'specialization electives',
+      'spl elec',
+      'programme elective',
+      'programme electives',
+      'program elective',
+      'program electives',
+      'program elective basket',
+      'spe',
+      'pe',
+      'se',
+    ],
+  },
+  {
+    code: 'OE',
+    aliases: [
+      'open elective',
+      'open electives',
+      'open elec',
+      'university elective',
+      'university electives',
+      'oe',
+      'ue',
+    ],
+  },
+  {
+    code: 'PI',
+    aliases: [
+      'projects and internship',
+      'project and internship',
+      'projects and internships',
+      'proj internship',
+      'project internship',
+      'pi',
+    ],
+  },
+  {
+    code: 'NGCR',
+    aliases: [
+      'non graded core requirement',
+      'non graded core requirements',
+      'nongraded core requirement',
+      'ngcr',
+    ],
+  },
+  { code: 'UC', aliases: ['university core', 'uc'] },
+];
+
+export function normalizeCurriculumLabel(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function findCurriculumBadgeCode(value: string): string | null {
+  const norm = normalizeCurriculumLabel(value);
+  if (!norm) return null;
+  for (const entry of CURRICULUM_BADGE_ALIASES) {
+    if (
+      normalizeCurriculumLabel(entry.code) === norm ||
+      entry.aliases.some((alias) => normalizeCurriculumLabel(alias) === norm)
+    ) {
+      return entry.code;
+    }
+  }
+  return null;
+}
+
+export function isCreditRequirementMet(
+  earned: number,
+  required: number,
+): boolean {
+  return required > 0 && earned >= required - 1e-6;
+}
+
+function formatCreditNum(value: number): string {
+  return Number.isInteger(value)
+    ? String(value)
+    : String(Number(value.toFixed(2)));
+}
+
+export interface CategoryCreditDisplay {
+  earned: number;
+  required: number;
+  earnedLabel: string;
+  requiredLabel: string;
+  isComplete: boolean;
+  hasValue: boolean;
+}
+
+/**
+ * Resolve displayed earned/required credits and completion tick for a
+ * curriculum dashboard category. Prefers Grade History's Curriculum Details
+ * and Basket Details tables because VTOP's Curriculum Dashboard often echoes
+ * the category's allotted/max credits into both "Credit" and "Max. Credit".
+ */
+export function resolveCategoryCredits(input: {
+  category: CurriculumCategory;
+  historyCurriculum: readonly CurriculumDistribution[];
+  historyBaskets: readonly BasketDetails[];
+  loadedCourses?: readonly CurriculumCourse[];
+  completedCodes: ReadonlySet<string>;
+}): CategoryCreditDisplay {
+  const {
+    category,
+    historyCurriculum,
+    historyBaskets,
+    loadedCourses = [],
+    completedCodes,
+  } = input;
+
+  const normCat = normalizeCurriculumLabel(category.title);
+  const catBadge =
+    findCurriculumBadgeCode(category.title) ||
+    findCurriculumBadgeCode(category.id);
+
+  const matchByExact = (label: string) => {
+    const normLabel = normalizeCurriculumLabel(label);
+    return Boolean(normLabel && normCat && normLabel === normCat);
+  };
+  const matchByBadge = (label: string) =>
+    Boolean(catBadge && findCurriculumBadgeCode(label) === catBadge);
+  const matchBySubstring = (label: string) => {
+    const normLabel = normalizeCurriculumLabel(label);
+    return Boolean(
+      normLabel &&
+      normCat &&
+      (normLabel.includes(normCat) || normCat.includes(normLabel)),
+    );
+  };
+
+  const validDistributions = historyCurriculum.filter(
+    (item) => !item.title.toLowerCase().includes('total'),
+  );
+  const matchedDist =
+    validDistributions.find((d) => matchByExact(d.title)) ||
+    validDistributions.find((d) => matchByBadge(d.title)) ||
+    validDistributions.find((d) => matchBySubstring(d.title));
+
+  if (matchedDist) {
+    const earned = parseFloat(matchedDist.earned) || 0;
+    const required = parseFloat(matchedDist.required) || 0;
+    return {
+      earned,
+      required,
+      earnedLabel: formatCreditNum(earned),
+      requiredLabel: formatCreditNum(required),
+      isComplete: isCreditRequirementMet(earned, required),
+      hasValue: earned > 0 || required > 0,
+    };
+  }
+
+  const matchedBaskets = historyBaskets.filter((b) => {
+    const dist = b.distributionType || b.title;
+    return matchByExact(dist) || matchByBadge(dist) || matchBySubstring(dist);
+  });
+  if (matchedBaskets.length > 0) {
+    const earned = matchedBaskets.reduce(
+      (sum, b) => sum + (parseFloat(b.earned) || 0),
+      0,
+    );
+    const required = matchedBaskets.reduce(
+      (sum, b) => sum + (parseFloat(b.required) || 0),
+      0,
+    );
+    if (earned > 0 || required > 0) {
+      return {
+        earned,
+        required,
+        earnedLabel: formatCreditNum(earned),
+        requiredLabel: formatCreditNum(required),
+        isComplete: isCreditRequirementMet(earned, required),
+        hasValue: true,
+      };
+    }
+  }
+
+  const dashEarned = parseFloat(category.credits || '0') || 0;
+  const dashMax = parseFloat(category.maxCredits || '0') || 0;
+  const completedEarned = loadedCourses.reduce(
+    (sum, c) =>
+      c.isCompleted || completedCodes.has(c.code)
+        ? sum + (parseFloat(c.credits) || 0)
+        : sum,
+    0,
+  );
+  const looksLikeMaxEcho = dashMax > 0 && Math.abs(dashEarned - dashMax) < 1e-6;
+
+  if (looksLikeMaxEcho) {
+    if (loadedCourses.length > 0) {
+      return {
+        earned: completedEarned,
+        required: dashMax,
+        earnedLabel: formatCreditNum(completedEarned),
+        requiredLabel: formatCreditNum(dashMax),
+        isComplete: isCreditRequirementMet(completedEarned, dashMax),
+        hasValue: true,
+      };
+    }
+    return {
+      earned: 0,
+      required: dashMax,
+      earnedLabel: '',
+      requiredLabel: formatCreditNum(dashMax),
+      isComplete: false,
+      hasValue: true,
+    };
+  }
+
+  if (dashMax === 0 && dashEarned === 0) {
+    return {
+      earned: completedEarned,
+      required: 0,
+      earnedLabel: completedEarned > 0 ? formatCreditNum(completedEarned) : '',
+      requiredLabel: '',
+      isComplete: false,
+      hasValue: completedEarned > 0,
+    };
+  }
+
+  return {
+    earned: dashEarned,
+    required: dashMax,
+    earnedLabel: formatCreditNum(dashEarned),
+    requiredLabel: dashMax > 0 ? formatCreditNum(dashMax) : '',
+    isComplete: isCreditRequirementMet(dashEarned, dashMax),
+    hasValue: dashEarned > 0 || dashMax > 0,
+  };
+}
 
 const CATEGORY_ID_RE = /^[A-Z0-9_]{2,12}$/;
 
@@ -149,16 +402,62 @@ export function parseCurriculumDashboard(html: string): Versioned<{
 
       let credits = '0';
       let maxCredits = '0';
-      const creditsContainer = el.querySelectorAll('.col-6, .text-right, span');
 
-      creditsContainer.forEach((c) => {
-        const text = c.textContent || '';
-        const m = text.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
-        if (m) {
-          credits = m[1];
-          maxCredits = m[2];
+      // Check VTOP's "Credit:" / "Max. Credit:" labels first (matches retop-app).
+      const labelNodes = el.querySelectorAll('div, p, span, td, li');
+      let foundCredit = false;
+      let foundMax = false;
+      labelNodes.forEach((node) => {
+        if (foundCredit && foundMax) return;
+        const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!foundMax) {
+          const maxMatch = text.match(
+            /Max\.?\s*Credit(?:s)?\s*[:=-]?\s*(\d+(?:\.\d+)?)/i,
+          );
+          if (maxMatch) {
+            maxCredits = maxMatch[1];
+            foundMax = true;
+          }
+        }
+        if (!foundCredit) {
+          const credMatch = text.match(
+            /(?<!Max\.?\s*)Credit(?:s)?\s*[:=-]?\s*(\d+(?:\.\d+)?)/i,
+          );
+          if (credMatch) {
+            credits = credMatch[1];
+            foundCredit = true;
+          }
         }
       });
+
+      if (!foundCredit || !foundMax) {
+        const creditsContainer = el.querySelectorAll(
+          '.col-6, .text-right, span, div',
+        );
+        for (const c of Array.from(creditsContainer)) {
+          const text = c.textContent || '';
+          const m = text.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+          if (m) {
+            credits = m[1];
+            maxCredits = m[2];
+            break;
+          }
+        }
+        if (
+          !foundCredit &&
+          !foundMax &&
+          credits === '0' &&
+          maxCredits === '0'
+        ) {
+          const selfMatch = (el.textContent || '').match(
+            /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/,
+          );
+          if (selfMatch) {
+            credits = selfMatch[1];
+            maxCredits = selfMatch[2];
+          }
+        }
+      }
 
       const isCompleted =
         parseFloat(credits) >= parseFloat(maxCredits) &&

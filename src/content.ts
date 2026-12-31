@@ -66,7 +66,6 @@ const SHADOW_RESET = `
   }
   *, ::before, ::after {
     box-sizing: border-box;
-    border-color: transparent !important;
   }
   #retop-root {
     width: 100%;

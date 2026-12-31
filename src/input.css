@@ -1,8 +1,6 @@
 @import 'tailwindcss';
 @import './styles/fonts.css';
 @import './styles/tokens.css';
-@import './styles/m3e-tokens.css';
-@import './styles/material-web-tokens.css';
 @import './styles/attendance-tiles.css';
 
 @theme {
@@ -71,10 +69,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
     scroll-behavior: auto !important;
-  }
-
-  #retop-root m3e-icon.nav-rail-icon {
-    transition: none !important;
   }
 }
 
@@ -248,22 +242,30 @@ a:active,
     --accent-base: #2563eb;
 
     /* Auto-Calculated Interaction States using Material 3 Logic */
-    --accent-hover: color-mix(in srgb, var(--md-sys-color-primary) 80%, white);
-    --accent-active: color-mix(in srgb, var(--md-sys-color-primary) 80%, black);
+    --accent-hover: color-mix(
+      in srgb,
+      var(--mtrl-sys-color-primary) 80%,
+      white
+    );
+    --accent-active: color-mix(
+      in srgb,
+      var(--mtrl-sys-color-primary) 80%,
+      black
+    );
     --accent-tint: color-mix(
       in srgb,
-      var(--md-sys-color-primary) 15%,
+      var(--mtrl-sys-color-primary) 15%,
       transparent
     );
 
     /* Professional Theme mapping to Material Sys Colors */
-    --bg-main: var(--md-sys-color-background, #09090b);
-    --bg-card: var(--md-sys-color-surface, #18181b);
-    --bg-surface: var(--md-sys-color-surface-variant, #18181b);
+    --bg-main: var(--mtrl-sys-color-background, #09090b);
+    --bg-card: var(--mtrl-sys-color-surface, #18181b);
+    --bg-surface: var(--mtrl-sys-color-surface-variant, #18181b);
     --bg-highlight: color-mix(
       in srgb,
-      var(--md-sys-color-surface-variant, #18181b) 80%,
-      var(--md-sys-color-primary, #3b82f6) 20%
+      var(--mtrl-sys-color-surface-variant, #18181b) 80%,
+      var(--mtrl-sys-color-primary, #3b82f6) 20%
     );
 
     --border-main: color-mix(
@@ -277,15 +279,15 @@ a:active,
       transparent
     );
 
-    --text-main: var(--md-sys-color-on-background, #f8fafc);
-    --text-muted: var(--md-sys-color-on-surface-variant, #94a3b8);
+    --text-main: var(--mtrl-sys-color-on-background, #f8fafc);
+    --text-muted: var(--mtrl-sys-color-on-surface-variant, #94a3b8);
     --text-dim: color-mix(
       in srgb,
-      var(--md-sys-color-on-surface-variant, #94a3b8) 70%,
+      var(--mtrl-sys-color-on-surface-variant, #94a3b8) 70%,
       transparent
     );
 
-    --text-inverse: var(--md-sys-color-on-primary, #ffffff);
+    --text-inverse: var(--mtrl-sys-color-on-primary, #ffffff);
     --shadow-main: transparent;
     --brutal-shadow-sm: none;
     --brutal-shadow-hover: none;
@@ -320,17 +322,17 @@ a:active,
     --card-cyan: var(--color-cyan);
     --card-lime: var(--color-success);
     --card-yellow: var(--color-warning);
-    --card-blue: var(--md-sys-color-primary);
+    --card-blue: var(--mtrl-sys-color-primary);
     --card-red: var(--color-error);
 
     /* Professional Attendance Status Colors */
-    --att-safe: var(--md-sys-color-success, var(--md-sys-color-primary));
-    --att-warn: var(--md-sys-color-warning, var(--md-sys-color-secondary));
-    --att-danger: var(--md-sys-color-error);
+    --att-safe: var(--mtrl-sys-color-success, var(--mtrl-sys-color-primary));
+    --att-warn: var(--mtrl-sys-color-warning, var(--mtrl-sys-color-secondary));
+    --att-danger: var(--mtrl-sys-color-error);
 
-    --att-text-safe: var(--md-sys-color-on-success);
-    --att-text-warn: var(--md-sys-color-on-warning);
-    --att-text-danger: var(--md-sys-color-on-error);
+    --att-text-safe: var(--mtrl-sys-color-on-success);
+    --att-text-warn: var(--mtrl-sys-color-on-warning);
+    --att-text-danger: var(--mtrl-sys-color-on-error);
 
     /* Base Layout Specs */
     --sidebar-width: 280px;
@@ -404,18 +406,18 @@ a:active,
   /* Inject strong primary tint into the light theme background to make the accent pop */
   --bg-main: color-mix(
     in srgb,
-    var(--md-sys-color-surface) 90%,
-    var(--md-sys-color-primary) 10%
+    var(--mtrl-sys-color-surface) 90%,
+    var(--mtrl-sys-color-primary) 10%
   );
   --bg-surface: color-mix(
     in srgb,
-    var(--md-sys-color-surface-variant) 85%,
-    var(--md-sys-color-primary) 15%
+    var(--mtrl-sys-color-surface-variant) 85%,
+    var(--mtrl-sys-color-primary) 15%
   );
   --bg-highlight: color-mix(
     in srgb,
-    var(--md-sys-color-surface-variant) 75%,
-    var(--md-sys-color-primary) 25%
+    var(--mtrl-sys-color-surface-variant) 75%,
+    var(--mtrl-sys-color-primary) 25%
   );
 }
 
@@ -773,56 +775,29 @@ a:active,
 
 /* Search column expand / collapse from the nav rail edge. */
 .retop-search-panel {
-  transform-origin: left center;
-  transform: translateX(-8px) scaleX(0) !important;
-  transition: transform 180ms cubic-bezier(0.4, 0, 1, 1) !important;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-16px);
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s linear 160ms !important;
   pointer-events: none;
 }
 
+.retop-search-panel-rail {
+  transform: translateY(-4px);
+}
+
 .retop-search-panel-open {
-  transform: translateX(0) scaleX(1) !important;
-  transition: transform 400ms cubic-bezier(0.34, 1.25, 0.64, 1) !important;
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, 0);
+  transition:
+    opacity 180ms ease,
+    transform 260ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 0s !important;
   pointer-events: auto;
-}
-
-/* Rail spacing is CSS (not an inline style) so short viewports can compact it. */
-#retop-root m3e-nav-rail#app-nav-rail {
-  --m3e-nav-rail-compact-width: 88px;
-  --m3e-nav-rail-top-space: 4px;
-  --m3e-nav-rail-bottom-space: 6px;
-  --m3e-nav-rail-button-item-space: 2px;
-  --m3e-nav-rail-expanded-item-height: 48px;
-  --m3e-nav-rail-expanded-inline-padding: 8px;
-  background-color: var(--md-sys-color-surface-container);
-}
-
-#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] {
-  --m3e-nav-item-spacing: 0px;
-  --m3e-nav-rail-inline-padding: 0px;
-  --m3e-nav-bar-vertical-item-width: var(--m3e-nav-rail-compact-width, 88px);
-}
-
-#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] .nav-rail-label {
-  display: none;
-}
-
-#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] > .nav-rail-top-row,
-#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] > .nav-rail-brand-row {
-  padding-inline: 0;
-  justify-content: center;
-}
-
-#retop-root m3e-nav-rail#app-nav-rail[mode='compact'] > m3e-fab {
-  margin-inline: auto;
-}
-
-/* Ten+ destinations plus rail chrome overflow 638px at 150% zoom. */
-@media (max-height: 700px) {
-  #retop-root m3e-nav-rail#app-nav-rail {
-    --m3e-nav-rail-top-space: 0px;
-    --m3e-nav-rail-button-item-space: 1px;
-    --m3e-nav-rail-expanded-item-height: 44px;
-  }
 }
 
 /* --- 3. FONTS --- */
@@ -831,13 +806,382 @@ a:active,
   font-weight: 500;
 }
 
+:host,
+#retop-root {
+  --mtrl-ref-typeface-brand: 'Google Sans Flex', system-ui, sans-serif;
+  --mtrl-ref-typeface-plain: 'Google Sans Flex', system-ui, sans-serif;
+}
+
 #retop-root
-  *:not(i):not(.sem-text):not(.font-expanded):not(.font-logo):not(
-    .retop-logo
-  ):not(.font-signature):not(.font-squish):not(.retop-about-logo):not(
-    .retop-campus-text
-  ) {
+  *:not(i):not(.material-symbols-rounded):not(.sem-text):not(
+    .font-expanded
+  ):not(.font-logo):not(.retop-logo):not(.font-signature):not(.font-squish):not(
+    .retop-about-logo
+  ):not(.retop-campus-text) {
   font-family: var(--font-sans) !important;
+}
+
+/* Match retop-app Symbols.kt (Material Symbols Rounded, opsz 40, wght 700, filled)
+   and supply explicit font-size inside material component icon slots (which size
+   only width/height for SVGs). */
+#retop-root .material-symbols-rounded,
+#retop-root .retop-icon-filled {
+  font-weight: 700 !important;
+  font-variation-settings:
+    'FILL' 1,
+    'wght' 700,
+    'GRAD' 0,
+    'opsz' 40;
+}
+
+#retop-root .retop-icon-outlined {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 700,
+    'GRAD' 0,
+    'opsz' 40;
+}
+
+#retop-root .mtrl-icon-button .material-symbols-rounded {
+  font-size: 24px;
+}
+
+#retop-root .mtrl-icon-button--xs .material-symbols-rounded {
+  font-size: 20px;
+}
+
+#retop-root .mtrl-icon-button--l .material-symbols-rounded {
+  font-size: 32px;
+}
+
+#retop-root .mtrl-icon-button--xl .material-symbols-rounded {
+  font-size: 40px;
+}
+
+#retop-root .mtrl-button .material-symbols-rounded,
+#retop-root .mtrl-button-group__button .material-symbols-rounded {
+  font-size: 20px;
+}
+
+#retop-root .mtrl-fab .material-symbols-rounded,
+#retop-root .mtrl-extended-fab .material-symbols-rounded,
+#retop-root .mtrl-navigation-rail__icon .material-symbols-rounded,
+#retop-root .mtrl-navigation-bar__icon .material-symbols-rounded {
+  font-size: 22px;
+}
+
+#retop-root .mtrl-fab--medium .material-symbols-rounded {
+  font-size: 28px;
+}
+
+/* Bottom-right corner switch (uses transform instead of Tailwind v4 scale so transition runs smoothly). */
+#retop-root .retop-corner-switch {
+  transform-origin: bottom right;
+  transform: scale(1);
+  transition:
+    transform 240ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 200ms ease,
+    color 200ms ease,
+    filter 200ms ease;
+}
+
+#retop-root .retop-corner-switch:hover {
+  transform: scale(1.12);
+}
+
+#retop-root .retop-corner-switch:active {
+  transform: scale(1.04);
+  transition-duration: 90ms;
+}
+
+/* Keep Material rail & bar surface aligned with the search panel. */
+#retop-root .retop-mtrl-rail {
+  --mtrl-navigation-rail-collapsed-width: 88px;
+  --mtrl-navigation-rail-expanded-width: 220px;
+  background-color: var(--mtrl-sys-color-surface-container);
+  height: auto;
+  padding-block: 4px 12px;
+}
+
+#retop-root .retop-mtrl-rail .mtrl-navigation-rail__items {
+  gap: 2px;
+}
+
+#retop-root .retop-mtrl-rail .mtrl-navigation-rail__item {
+  block-size: 40px;
+}
+
+#retop-root .retop-mtrl-rail .mtrl-navigation-rail__indicator {
+  inset-block-start: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  block-size: 32px;
+}
+
+#retop-root .retop-mtrl-rail .mtrl-navigation-rail__icon {
+  inset-block-start: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+#retop-root .retop-mtrl-rail .mtrl-navigation-rail__label {
+  inset-block-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#retop-root
+  .retop-mtrl-rail.mtrl-navigation-rail--expanded
+  .mtrl-navigation-rail__item {
+  block-size: 38px;
+}
+
+#retop-root
+  .retop-mtrl-rail.mtrl-navigation-rail--expanded
+  .mtrl-navigation-rail__indicator {
+  inset-block-start: 0;
+  left: 4px;
+  transform: none;
+  inline-size: calc(100% - 8px);
+  block-size: 38px;
+}
+
+#retop-root
+  .retop-mtrl-rail.mtrl-navigation-rail--expanded
+  .mtrl-navigation-rail__icon {
+  inset-block-start: 7px;
+  left: 16px;
+  transform: none;
+}
+
+#retop-root
+  .retop-mtrl-rail.mtrl-navigation-rail--expanded
+  .mtrl-navigation-rail__label {
+  inset-block-start: 9px;
+  left: 50px;
+  inline-size: calc(100% - 64px);
+  block-size: auto;
+  overflow: hidden;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#retop-root .retop-rail-search-fab {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  justify-content: flex-start;
+  padding-inline: 14px;
+  gap: 10px;
+  border-radius: 14px;
+  background-color: var(--mtrl-sys-color-primary-container);
+  color: var(--mtrl-sys-color-on-primary-container);
+  box-shadow: none;
+}
+
+#retop-root .retop-rail-search-fab .mtrl-extended-fab__text {
+  display: inline-flex;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+#retop-root .retop-mtrl-nav-bar {
+  background-color: var(--mtrl-sys-color-surface-container);
+  box-shadow: none;
+}
+
+#retop-root .retop-mtrl-nav-bar .mtrl-navigation-bar__content {
+  block-size: 72px;
+  padding-block: 10px 8px;
+  padding-inline: 2px;
+  gap: 2px;
+}
+
+#retop-root .retop-mtrl-nav-bar .mtrl-navigation-bar__indicator {
+  inset-block-start: 10px;
+  left: 50%;
+  margin-left: -28px;
+  inline-size: 56px;
+}
+
+#retop-root .topbar-semester {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#retop-root .topbar-semester .mtrl-select,
+#retop-root .topbar-semester .mtrl-text-field {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Keep material menus and select popups aligned with primary theme roles instead of tertiary purple. */
+#retop-root .mtrl-menu,
+#retop-root .mtrl-menu--vertical,
+#retop-root .mtrl-menu--vibrant,
+#retop-root .mtrl-select__menu {
+  --mtrl-menu-container: var(--mtrl-sys-color-surface-container-high);
+  --mtrl-menu-label: var(--mtrl-sys-color-on-surface);
+  --mtrl-menu-supporting: var(--mtrl-sys-color-on-surface-variant);
+  --mtrl-menu-selected-container: var(--mtrl-sys-color-primary-container);
+  --mtrl-menu-selected-label: var(--mtrl-sys-color-on-primary-container);
+  --mtrl-menu-selected-disabled-container: color-mix(
+    in srgb,
+    var(--mtrl-sys-color-primary-container) 38%,
+    transparent
+  );
+}
+
+#retop-root .mtrl-select.mtrl-text-field--outlined {
+  --mtrl-text-field-outline-color: var(--mtrl-sys-color-outline-variant);
+  --mtrl-text-field-outline-open-color: var(--mtrl-sys-color-primary);
+  --mtrl-text-field-focus-label-color: var(--mtrl-sys-color-primary);
+  --mtrl-text-field-outlined-hover-label-color: var(
+    --mtrl-sys-color-on-surface
+  );
+}
+
+#retop-root .mtrl-select.mtrl-text-field--density-compact {
+  --mtrl-text-field-padding-inline: 12px;
+}
+
+#retop-root
+  .mtrl-select.mtrl-text-field--density-compact
+  .mtrl-text-field__input {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+#retop-root
+  .mtrl-select.mtrl-text-field--density-compact.mtrl-text-field--outlined:not(
+    :has(> .mtrl-text-field__field > .mtrl-text-field__label)
+  )
+  .mtrl-text-field__input {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+#retop-root
+  .mtrl-select.mtrl-text-field--density-compact.mtrl-text-field--outlined:has(
+    > .mtrl-text-field__field > .mtrl-text-field__label
+  )
+  .mtrl-text-field__input {
+  padding-top: 19px;
+  padding-bottom: 5px;
+}
+
+#retop-root
+  .mtrl-select.mtrl-text-field--density-compact
+  .mtrl-text-field__trailing-icon
+  svg {
+  width: 18px;
+  height: 18px;
+}
+
+#retop-root .mtrl-select__menu.mtrl-menu--vertical,
+#retop-root .mtrl-select__menu.mtrl-menu {
+  padding: 3px;
+  border-radius: 12px;
+}
+
+#retop-root .mtrl-select__menu .mtrl-menu__list {
+  gap: 1px;
+}
+
+#retop-root .mtrl-select__menu > .mtrl-menu__list > .mtrl-menu__item,
+#retop-root
+  .mtrl-select__menu
+  > .mtrl-menu__list
+  > .mtrl-menu__group
+  > ul
+  > .mtrl-menu__item {
+  --mtrl-menu-row-height: 30px;
+  min-height: 30px;
+  margin-block: 0;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 18px;
+  border-radius: 6px;
+}
+
+#retop-root .mtrl-select__menu .mtrl-menu__item--selected,
+#retop-root .mtrl-select__menu .mtrl-menu__item:first-child,
+#retop-root .mtrl-select__menu .mtrl-menu__item:last-child {
+  border-radius: 8px;
+}
+
+#retop-root .mtrl-select__menu .mtrl-menu__item-icon,
+#retop-root .mtrl-select__menu .mtrl-menu__item-icon svg,
+#retop-root .mtrl-select__menu .mtrl-menu__item-trailing-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+#retop-root .mtrl-select__menu .mtrl-menu__item-icon {
+  margin-inline-end: 8px;
+}
+
+#retop-root .mtrl-select__menu .mtrl-menu__item-trailing-icon {
+  margin-inline-start: 8px;
+}
+
+/* Ensure material checkboxes stay compact and visibly outlined across all themes. */
+#retop-root .mtrl-checkbox {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+#retop-root .mtrl-checkbox__icon {
+  border: 2px solid var(--mtrl-sys-color-outline);
+  background-color: transparent;
+}
+
+#retop-root .mtrl-checkbox .mtrl-checkbox__input:checked ~ .mtrl-checkbox__icon,
+#retop-root .mtrl-checkbox--indeterminate .mtrl-checkbox__icon {
+  background-color: var(--mtrl-sys-color-primary);
+  border-color: var(--mtrl-sys-color-primary);
+}
+
+#retop-root .mtrl-checkbox__icon svg {
+  color: var(--mtrl-sys-color-on-primary);
+  fill: currentColor;
+}
+
+/* Guaranteed visible outlined border for the rail/drawer search field. */
+#retop-root .retop-search-box {
+  border: 1.5px solid var(--mtrl-sys-color-outline);
+  background-color: var(--mtrl-sys-color-surface-container-low);
+}
+
+#retop-root .retop-search-box:focus-within {
+  border-color: var(--mtrl-sys-color-primary);
+  box-shadow: 0 0 0 1px var(--mtrl-sys-color-primary);
+}
+
+#retop-root .retop-mtrl-nav-bar .mtrl-navigation-bar__label {
+  font-size: 10px;
+  line-height: 12px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Home timeline card row layout inside material segmented lists */
+#retop-root .retop-home-row {
+  letter-spacing: 0;
+  border-radius: 14px;
+  padding: 8px 12px;
+  gap: 8px;
+}
+
+#retop-root .retop-home-row .mtrl-list__headline,
+#retop-root .retop-home-row .mtrl-list__supporting,
+#retop-root .retop-home-row .mtrl-list__trailing {
+  letter-spacing: 0;
 }
 
 #retop-root svg {
@@ -1133,28 +1477,6 @@ a:active,
     opacity: 0 !important;
     pointer-events: none !important;
   }
-
-  #vtop-ui-toggle-container {
-    @apply fixed bottom-8 right-8 z-2323 hidden opacity-0 transition-opacity duration-[var(--duration-host)];
-  }
-
-  body.show-legacy-ui #vtop-ui-toggle-container {
-    display: block;
-    opacity: 1;
-  }
-
-  /* The Neo-Brutalist Toggle Button (UNTOUCHED) */
-  .vtop-toggle-btn {
-    @apply bg-yellow-400 text-black font-black font-expanded px-8 py-4 border-4 border-(--border-main) cursor-pointer shadow-none transition-all duration-[var(--duration-normal)] uppercase;
-  }
-
-  .vtop-toggle-btn:hover {
-    @apply -translate-x-0.5 -translate-y-0.5 shadow-none;
-  }
-
-  .vtop-toggle-btn:active {
-    @apply translate-x-0 translate-y-0 shadow-none;
-  }
 }
 
 @keyframes profile-marquee {
@@ -1164,4 +1486,20 @@ a:active,
   100% {
     transform: translateX(-100%);
   }
+}
+
+.retop-settings-list > * {
+  padding: 16px;
+  background-color: var(--mtrl-sys-color-surface-container);
+  border-radius: 6px;
+}
+
+.retop-settings-list > *:first-child {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+.retop-settings-list > *:last-child {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
 }

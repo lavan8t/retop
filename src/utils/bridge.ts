@@ -82,8 +82,9 @@ export function injectGlobalFonts() {
 
       .material-symbols-rounded {
         font-family: 'Material Symbols Rounded' !important;
-        font-weight: normal !important;
+        font-weight: 700 !important;
         font-style: normal !important;
+        font-variation-settings: 'FILL' 1, 'wght' 700, 'GRAD' 0, 'opsz' 40;
         display: inline-block !important;
         line-height: 1 !important;
         text-transform: none !important;
@@ -122,18 +123,6 @@ export function injectGlobalFonts() {
           U+4DC0-4DFF, U+FFF9-FFFB, U+10140-1018E, U+10190-1019C, U+101A0,
           U+101D0-101FD, U+102E0-102FB, U+10E60-10E7E, U+1D2C0-1D2D3, U+1D2E0-1D37F,
           U+1F000-1F0FF, U+1F100-1F1AD;
-      }
-
-      /* m3e web components are registered in VTOP's main document (not retop's
-         shadow DOM). Their shadow internals use font-family: inherit, so without
-         a rule here they inherit VTOP's default font rather than Google Sans Flex. */
-      m3e-form-field, m3e-select, m3e-option,
-      m3e-button, m3e-icon-button, m3e-list-item, m3e-list-option,
-      m3e-chip, m3e-filter-chip, m3e-dialog, m3e-snackbar,
-      m3e-tooltip, m3e-nav-rail, m3e-nav-bar, m3e-tabs,
-      m3e-selection-list, m3e-fab, m3e-card, m3e-badge,
-      m3e-switch, m3e-checkbox, m3e-paginator, m3e-split-pane {
-        font-family: "Google Sans Flex", system-ui, sans-serif;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -212,7 +201,6 @@ export function initializeContainer(opts?: { includeAppStylesheet?: boolean }) {
         }
         *, ::before, ::after {
           box-sizing: border-box;
-          border-color: transparent !important;
         }
         #retop-root {
           width: 100%;
@@ -259,8 +247,15 @@ export async function adoptExtensionStyles(
     paths.map(async (path) => {
       try {
         const res = await fetch(getExtUrl(path));
-        return res.ok ? await res.text() : '';
-      } catch {
+        if (!res.ok) {
+          console.warn(
+            `[retop] Failed to load stylesheet ${path}: ${res.status}`,
+          );
+          return '';
+        }
+        return await res.text();
+      } catch (err) {
+        console.warn(`[retop] Error fetching stylesheet ${path}:`, err);
         return '';
       }
     }),

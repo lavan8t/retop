@@ -1,23 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import {
-  AccountCircle,
-  CreditCard,
-  FilterNone,
-  Key,
-  ManageAccounts,
-  Logout,
-  Settings,
-  Warning,
-  Download,
-  Upload,
-  Fingerprint,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlButton, MtrlIcon } from './mtrl';
 import { QuickLink } from '../types/vtop';
 import { fixBase64Image } from '../parsers/profile';
 import { showAlertDialog } from './ui/AlertDialog';
 import { isTypingEvent } from '../utils/keyboard';
 import { currentCampus } from '../utils/campus';
-
 import { createBackupJson, importBackupFromText } from '../utils/backupImport';
 
 interface ProfileMenuProps {
@@ -26,9 +13,17 @@ interface ProfileMenuProps {
   userProfileImg?: string;
   onNavigate: (link: QuickLink) => void;
   onLogout: () => void;
-  onLegacyToggle: () => void;
   onClose: () => void;
 }
+
+const isUsableName = (name: string, regNo: string): boolean => {
+  const trimmed = name.trim();
+  if (!trimmed) return false;
+  if (trimmed.toLowerCase() === 'student') return false;
+  if (regNo && trimmed.toUpperCase() === regNo.trim().toUpperCase())
+    return false;
+  return true;
+};
 
 export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   userName,
@@ -36,10 +31,21 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   userProfileImg,
   onNavigate,
   onLogout,
-  onLegacyToggle,
   onClose,
 }) => {
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+
+  const cleanRegNo = (userRegNo || '').trim();
+  const hasRealName = isUsableName(userName || '', cleanRegNo);
+  const displayName = hasRealName
+    ? userName.trim()
+    : cleanRegNo && cleanRegNo !== '...'
+      ? cleanRegNo
+      : 'Student';
+  const showRegSubtext = Boolean(
+    hasRealName && cleanRegNo && cleanRegNo !== '...',
+  );
+  const photoSrc = cleanRegNo !== '...' ? fixBase64Image(userProfileImg) : '';
 
   const handleExportBackup = async () => {
     try {
@@ -48,7 +54,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `retop_backup_${userRegNo || 'data'}.json`;
+      a.download = `retop_backup_${cleanRegNo || 'data'}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -84,35 +90,35 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
     {
       title: 'Profile',
       targetTitle: 'Student Profile All View',
-      icon: AccountCircle,
+      iconName: 'account_circle',
       url: 'studentsRecord/StudentProfileAllView',
       cat: 'Profile',
     },
     {
       title: 'Bank Info',
       targetTitle: 'Student Bank Info',
-      icon: CreditCard,
+      iconName: 'credit_card',
       url: 'fees/StudentBankInfo',
       cat: 'Profile',
     },
     {
       title: 'Login ID',
       targetTitle: 'Update Loginid',
-      icon: ManageAccounts,
+      iconName: 'manage_accounts',
       url: 'user/updateLoginId',
       cat: 'Settings',
     },
     {
       title: 'Password',
       targetTitle: 'Change Password',
-      icon: Key,
+      iconName: 'key',
       url: 'user/changePassword',
       cat: 'Settings',
     },
     {
       title: 'Backup Codes',
       targetTitle: 'Backup Codes',
-      icon: FilterNone,
+      iconName: 'filter_none',
       url: 'user/backupCodes',
       cat: 'Settings',
     },
@@ -121,7 +127,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
           {
             title: 'Biometric Log',
             targetTitle: 'Biometric Log',
-            icon: Fingerprint,
+            iconName: 'fingerprint',
             url: 'academics/biometriclogdisplay',
             cat: 'Academics',
           },
@@ -129,14 +135,14 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
       : []),
   ];
 
-  const [focusedIndex, setFocusedIndex] = useState(0);
+  const [focusedIndex, setFocusedIndex] = useState(-1);
 
   const isOffline =
-    typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__;
-  const bottomActionsCount = isOffline ? 4 : 3; // Settings, (VTOP or Export/Import), Logout
+    typeof window !== 'undefined' && Boolean((window as any).__RETOP_OFFLINE__);
+  const bottomActionsCount = isOffline ? 4 : 2;
   const totalItems = mainItems.length + bottomActionsCount;
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isTypingEvent(e)) return;
 
@@ -160,7 +166,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setFocusedIndex((prev) => (prev - 1 + totalItems) % totalItems);
-      } else if (e.key === 'Enter' || e.key === ' ') {
+      } else if ((e.key === 'Enter' || e.key === ' ') && focusedIndex >= 0) {
         e.preventDefault();
         if (focusedIndex < mainItems.length) {
           const item = mainItems[focusedIndex];
@@ -173,25 +179,17 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
         } else {
           const bottomIdx = focusedIndex - mainItems.length;
           if (bottomIdx === 0) {
-            // Settings
             onNavigate({
               title: 'Settings',
               url: '#settings',
               category: 'System',
             });
             onClose();
-          } else if (!isOffline && bottomIdx === 1) {
-            // VTOP Toggle
-            onLegacyToggle();
-            onClose();
           } else if (isOffline && bottomIdx === 1) {
-            // Export
-            handleExportBackup();
+            void handleExportBackup();
           } else if (isOffline && bottomIdx === 2) {
-            // Import
             handleImportBackup();
           } else {
-            // Logout
             setShowLogoutDialog(true);
           }
         }
@@ -206,18 +204,26 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
     totalItems,
     mainItems,
     onNavigate,
-    onLegacyToggle,
     isOffline,
-    handleImportBackup,
   ]);
 
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const path = e.composedPath ? e.composedPath() : [e.target as Node];
-      // Check the whole composed path: at document level a mousedown inside the
-      // top bar's shadow root is retargeted to the host, hiding the real button.
+    const rootNode = menuRef.current?.getRootNode?.() ?? document;
+    const handleClickOutside = (e: Event) => {
+      const event = e as MouseEvent;
+      const target = event.target as Node | null;
+      const path = event.composedPath
+        ? event.composedPath()
+        : target
+          ? [target]
+          : [];
+      // Inside a closed shadow root, document-level listeners see #retop-host
+      // instead of the clicked button and would close the menu before onClick.
+      if (rootNode instanceof ShadowRoot && target === rootNode.host) {
+        return;
+      }
       const onTrigger = path.some(
         (node) =>
           node instanceof Element &&
@@ -228,7 +234,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
       );
       if (
         menuRef.current &&
-        !menuRef.current.contains(e.target as Node) &&
+        !menuRef.current.contains(target) &&
         !path.includes(menuRef.current) &&
         !onTrigger
       ) {
@@ -236,94 +242,113 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside, true);
+    rootNode.addEventListener('mousedown', handleClickOutside, true);
+    if (rootNode !== document) {
+      document.addEventListener('mousedown', handleClickOutside, true);
+    }
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside, true);
+      rootNode.removeEventListener('mousedown', handleClickOutside, true);
+      if (rootNode !== document) {
+        document.removeEventListener('mousedown', handleClickOutside, true);
+      }
     };
   }, [onClose]);
 
   return (
     <div
       ref={menuRef}
-      style={{ transformOrigin: 'right top' }}
-      className="absolute right-0 top-0 md:right-1 md:top-1 w-70 bg-transparent border-0 z-9999 flex flex-col p-3 transition-all duration-200 animate-popup-open"
+      role="menu"
+      aria-label="Account menu"
+      style={{
+        position: 'fixed',
+        top: '58px',
+        right: '12px',
+        left: 'auto',
+        width: '240px',
+        transformOrigin: 'right top',
+      }}
+      className="mtrl-menu mtrl-menu--vertical mtrl-menu--visible z-9999 rounded-[18px] p-1.5 bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface) shadow-xl"
     >
-      <div className="flex-1 flex flex-col gap-2">
-        {/* Profile Header */}
-        <div className="flex flex-row items-center justify-between pl-4 py-0 pr-0 bg-(--bg-highlight) rounded-3xl overflow-hidden w-full border-2 border-(--border-dim) popup-shadow">
-          <div className="flex flex-col overflow-hidden relative flex-1 mr-2 py-3">
-            <div
-              className={`text-sm font-bold text-(--text-main) uppercase whitespace-nowrap inline-block ${(userName !== 'Student' ? userName : userRegNo).length > 18 ? 'animate-[profile-marquee_6s_linear_infinite]' : 'w-full text-left'}`}
-              title={userName !== 'Student' ? userName : userRegNo}
-            >
-              {userName !== 'Student' ? userName : userRegNo}
-            </div>
-            {userName !== 'Student' && (
-              <div className="text-[10px] text-(--text-muted) uppercase font-bold mt-0.5 text-left">
-                {userRegNo}
-              </div>
-            )}
-          </div>
-          <div className="w-16 h-full min-h-16 shadow-sm transition-all cursor-default bg-(--bg-main) shrink-0 z-9999 relative">
-            {userRegNo !== '...' && fixBase64Image(userProfileImg) ? (
-              <img
-                src={fixBase64Image(userProfileImg)}
-                className="w-full h-full bg-white px-0.5 object-contain"
-                alt="Profile"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = 'none';
-                }}
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <AccountCircle className="w-8 h-8 text-(--text-dim)" />
-              </div>
-            )}
-          </div>
+      {/* Profile Identity Header */}
+      <div className="flex flex-row items-center gap-2.5 px-2 py-1.5 mb-1 rounded-[12px] bg-(--mtrl-sys-color-surface-container)">
+        <div className="w-8 h-8 rounded-full overflow-hidden bg-white shrink-0 flex items-start justify-center">
+          {photoSrc ? (
+            <img
+              src={photoSrc}
+              className={
+                currentCampus() !== 'vitap'
+                  ? 'h-full w-[80%] object-cover object-top'
+                  : 'w-full h-full object-cover object-top'
+              }
+              alt={displayName}
+              onError={(e) => {
+                (e.target as HTMLElement).style.display = 'none';
+              }}
+            />
+          ) : (
+            <MtrlIcon
+              name="account_circle"
+              className="text-[22px] text-(--mtrl-sys-color-on-primary-container)"
+            />
+          )}
         </div>
-
-        <div className="flex flex-col gap-0.5 bg-(--bg-main) rounded-3xl border-2 border-(--border-dim) p-1.5 popup-shadow">
-          {mainItems.map((item, i) => {
-            const isHighlighted = focusedIndex === i;
-            const shape =
-              i === 0
-                ? 'rounded-t-[18px] rounded-b-[6px]'
-                : i === mainItems.length - 1
-                  ? 'rounded-t-[6px] rounded-b-[18px]'
-                  : 'rounded-[6px]';
-            return (
-              <button
-                key={i}
-                onMouseEnter={() => setFocusedIndex(i)}
-                onClick={() => {
-                  onNavigate({
-                    title: item.targetTitle || item.title,
-                    url: item.url,
-                    category: item.cat,
-                  });
-                  onClose();
-                }}
-                className={`flex w-full items-center justify-start px-4 py-3 transition-colors group text-(--text-main) cursor-pointer outline-none
-                  ${isHighlighted ? 'bg-(--bg-highlight)' : 'bg-(--bg-surface) hover:bg-(--bg-highlight)'}
-                  ${shape}
-                `}
-              >
-                <div className="flex items-center gap-3">
-                  <item.icon
-                    className={`w-4 h-4 transition-colors shrink-0 ${isHighlighted ? 'text-(--accent-base)' : 'text-(--text-muted) group-hover:text-(--text-main)'}`}
-                  />
-                  <span className="text-xs font-bold text-left transition-colors text-(--text-main)">
-                    {item.title}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+        <div className="flex flex-col min-w-0 flex-1 text-left">
+          <span
+            className="text-[13px] font-bold leading-tight text-(--mtrl-sys-color-on-surface) truncate"
+            title={displayName}
+          >
+            {displayName}
+          </span>
+          {showRegSubtext && (
+            <span className="text-[11px] font-medium text-(--mtrl-sys-color-on-surface-variant) leading-tight truncate">
+              {cleanRegNo}
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="flex gap-1.5 bg-(--bg-surface) rounded-3xl border-2 border-(--border-dim) p-1.5 shrink-0 popup-shadow">
+      {/* Material Menu List */}
+      <div className="mtrl-menu__list flex flex-col gap-[1px]">
+        {mainItems.map((item, i) => {
+          const isHighlighted = focusedIndex === i;
+          return (
+            <button
+              key={item.url}
+              type="button"
+              role="menuitem"
+              onMouseEnter={() => setFocusedIndex(i)}
+              onClick={() => {
+                onNavigate({
+                  title: item.targetTitle || item.title,
+                  url: item.url,
+                  category: item.cat,
+                });
+                onClose();
+              }}
+              className={`mtrl-menu__item rounded-[10px] min-h-8 px-2.5 py-1 text-left bg-transparent border-0 cursor-pointer transition-colors ${
+                isHighlighted
+                  ? 'mtrl-menu__item--active bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container)'
+                  : 'text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest)'
+              }`}
+            >
+              <span className="mtrl-menu__item-icon">
+                <MtrlIcon name={item.iconName} className="text-[18px]" />
+              </span>
+              <span className="mtrl-menu__item-text text-[13px] font-medium">
+                {item.title}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="my-1.5 h-px bg-(--mtrl-sys-color-outline-variant)/60 mx-1" />
+
+      {/* Bottom actions in one horizontal row */}
+      <div className="flex flex-row items-center gap-1">
         <button
+          type="button"
+          role="menuitem"
           onMouseEnter={() => setFocusedIndex(mainItems.length)}
           onClick={() => {
             onNavigate({
@@ -335,106 +360,93 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
           }}
           title="Settings"
           aria-label="Settings"
-          className={`w-full flex items-center justify-center gap-1 p-2.5 rounded-[18px] transition-colors active:scale-95 group outline-none ${
+          className={`flex-1 h-8 flex items-center justify-center gap-1.5 px-2.5 rounded-full transition-colors cursor-pointer outline-none border-0 ${
             focusedIndex === mainItems.length
-              ? 'bg-(--accent-base) text-(--text-inverse)'
-              : 'bg-(--bg-highlight) text-(--text-main) hover:text-(--accent-base)'
+              ? 'bg-(--mtrl-sys-color-primary) text-(--mtrl-sys-color-on-primary)'
+              : 'bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest)'
           }`}
         >
-          <Settings className="w-5 h-5 shrink-0 group-hover:rotate-90 transition-transform duration-700 ease-out" />
-          <span className="text-[11px] font-bold">Settings</span>
+          <MtrlIcon name="settings" className="text-[16px] shrink-0" />
+          <span className="text-xs font-semibold truncate">Settings</span>
         </button>
 
-        {!(
-          typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__
-        ) && (
-          <button
-            onMouseEnter={() => setFocusedIndex(mainItems.length + 1)}
-            onClick={() => {
-              onLegacyToggle();
-              onClose();
-            }}
-            title="Get back to VTOP"
-            aria-label="Get back to VTOP"
-            className={`w-full flex items-center justify-center p-2.5 rounded-[18px] transition-colors active:scale-95 group outline-none ${
-              focusedIndex === mainItems.length + 1
-                ? 'bg-(--accent-base) text-(--text-inverse)'
-                : 'bg-(--bg-highlight) text-(--text-main) hover:text-(--accent-base)'
-            }`}
-          >
-            <span className="text-md group-hover:scale-110 transition-transform font-['Times_New_Roman',Times,serif]! font-bold">
-              VTOP
-            </span>
-          </button>
-        )}
-
-        {typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__ && (
+        {isOffline && (
           <>
             <button
+              type="button"
+              role="menuitem"
               onMouseEnter={() => setFocusedIndex(mainItems.length + 1)}
               onClick={handleExportBackup}
               title="Export Backup"
               aria-label="Export Backup"
-              className={`w-full flex items-center justify-center p-2.5 rounded-[18px] transition-colors active:scale-95 group cursor-pointer outline-none ${
+              className={`h-8 w-8 shrink-0 flex items-center justify-center rounded-full transition-colors cursor-pointer outline-none border-0 ${
                 focusedIndex === mainItems.length + 1
-                  ? 'bg-(--accent-base) text-(--text-inverse)'
-                  : 'bg-(--bg-highlight) text-(--text-main) hover:text-(--accent-base)'
+                  ? 'bg-(--mtrl-sys-color-primary) text-(--mtrl-sys-color-on-primary)'
+                  : 'bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest)'
               }`}
             >
-              <Download className="w-6 h-6 group-hover:-translate-y-0.5 transition-transform" />
+              <MtrlIcon name="download" className="text-[18px]" />
             </button>
             <button
+              type="button"
+              role="menuitem"
               onMouseEnter={() => setFocusedIndex(mainItems.length + 2)}
               onClick={handleImportBackup}
               title="Import Backup"
               aria-label="Import Backup"
-              className={`w-full flex items-center justify-center p-2.5 rounded-[18px] transition-colors active:scale-95 group cursor-pointer outline-none ${
+              className={`h-8 w-8 shrink-0 flex items-center justify-center rounded-full transition-colors cursor-pointer outline-none border-0 ${
                 focusedIndex === mainItems.length + 2
-                  ? 'bg-(--accent-base) text-(--text-inverse)'
-                  : 'bg-(--bg-highlight) text-(--text-main) hover:text-(--accent-base)'
+                  ? 'bg-(--mtrl-sys-color-primary) text-(--mtrl-sys-color-on-primary)'
+                  : 'bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest)'
               }`}
             >
-              <Upload className="w-6 h-6 group-hover:-translate-y-0.5 transition-transform" />
+              <MtrlIcon name="upload" className="text-[18px]" />
             </button>
           </>
         )}
+
         <button
+          type="button"
+          role="menuitem"
           onMouseEnter={() => setFocusedIndex(totalItems - 1)}
           onClick={() => setShowLogoutDialog(true)}
           title="Log Out"
           aria-label="Log Out"
-          className={`w-full flex items-center justify-center p-2.5 rounded-[18px] transition-colors active:scale-95 group outline-none ${
+          className={`h-8 w-8 shrink-0 flex items-center justify-center rounded-full transition-colors cursor-pointer outline-none border-0 ${
             focusedIndex === totalItems - 1
-              ? 'bg-(--accent-base) text-(--text-inverse)'
-              : 'bg-(--bg-highlight) text-(--text-main) hover:text-(--accent-base)'
+              ? 'bg-(--mtrl-sys-color-error) text-(--mtrl-sys-color-on-error)'
+              : 'bg-(--mtrl-sys-color-error-container) text-(--mtrl-sys-color-on-error-container) hover:brightness-110'
           }`}
         >
-          <Logout className="w-6 h-6 group-hover:translate-x-1.5 transition-transform duration-500 ease-out" />
+          <MtrlIcon name="logout" className="text-[18px]" />
         </button>
       </div>
 
       {showLogoutDialog && (
-        <div className="absolute inset-0 z-50 bg-(--bg-main)/95 flex flex-col items-center justify-center p-4 text-center rounded-4xl transition-opacity duration-200">
-          <Warning className="w-12 h-12 text-att-danger mb-3" />
-          <h3 className="text-xl font-black font-expanded text-(--text-main) uppercase mb-1">
-            Log Out?
+        <div className="absolute inset-0 z-50 bg-(--mtrl-sys-color-surface-container-high)/95 flex flex-col items-center justify-center p-5 text-center rounded-[20px]">
+          <MtrlIcon
+            name="warning"
+            className="text-[40px] text-(--mtrl-sys-color-error) mb-2"
+          />
+          <h3 className="text-base font-bold font-expanded text-(--mtrl-sys-color-on-surface) mb-1">
+            Log out?
           </h3>
-          <p className="text-xs font-bold text-(--text-muted) mb-6">
+          <p className="text-xs text-(--mtrl-sys-color-on-surface-variant) mb-5">
             Are you sure you want to exit?
           </p>
-          <div className="flex gap-2 w-full max-w-50">
-            <button
+          <div className="flex flex-row gap-2 w-full justify-center">
+            <MtrlButton
+              variant="tonal"
+              size="s"
+              text="Cancel"
               onClick={() => setShowLogoutDialog(false)}
-              className="flex-1 py-2.5 bg-(--bg-highlight) text-(--text-main) font-bold rounded-xl hover:bg-(--border-dim) transition-colors text-sm cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
+            />
+            <MtrlButton
+              variant="filled"
+              size="s"
+              text="Log out"
               onClick={onLogout}
-              className="flex-1 py-2.5 bg-att-danger text-content-inverse font-bold rounded-xl hover:bg-att-danger transition-colors text-sm cursor-pointer"
-            >
-              Confirm
-            </button>
+            />
           </div>
         </div>
       )}

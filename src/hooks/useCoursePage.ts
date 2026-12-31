@@ -410,7 +410,8 @@ export const useCoursePageData = (
       return (
         m.title.toLowerCase().includes(term) ||
         m.faculty.toLowerCase().includes(term) ||
-        m.category.toLowerCase().includes(term)
+        m.category.toLowerCase().includes(term) ||
+        (m.module || '').toLowerCase().includes(term)
       );
     }) || [];
 
@@ -455,9 +456,48 @@ export const useCoursePageData = (
     [materialGroups],
   );
 
-  const courseAttendance = attendance.find(
+  const rawCourseAttendance = attendance.find(
     (a) => currentOption && a.code.includes(currentOption.code.trim()),
   );
+  const detailedMatch = currentOption
+    ? detailedAttendance.find((d) => {
+        const codeMatch = d.courseCode
+          ?.trim()
+          .toUpperCase()
+          .includes(currentOption.code.trim().toUpperCase());
+        if (!codeMatch) return false;
+        const optType = (currentOption.type || '').trim().toUpperCase();
+        const detType = (d.courseType || d.classType || '')
+          .trim()
+          .toUpperCase();
+        if (!optType || !detType) return true;
+        return detType.includes(optType) || optType.includes(detType);
+      }) ||
+      detailedAttendance.find((d) =>
+        d.courseCode
+          ?.trim()
+          .toUpperCase()
+          .includes(currentOption.code.trim().toUpperCase()),
+      )
+    : undefined;
+  const courseAttendance = rawCourseAttendance
+    ? {
+        ...rawCourseAttendance,
+        attended: rawCourseAttendance.attended ?? detailedMatch?.attended,
+        total: rawCourseAttendance.total ?? detailedMatch?.total,
+      }
+    : detailedMatch
+      ? {
+          code: detailedMatch.courseCode,
+          name: detailedMatch.courseTitle,
+          type: detailedMatch.courseType,
+          slot: '',
+          faculty: detailedMatch.faculty,
+          attendance: String(detailedMatch.percentage),
+          attended: detailedMatch.attended,
+          total: detailedMatch.total,
+        }
+      : undefined;
   const courseAssignments = assignments.filter(
     (a) =>
       currentOption &&

@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Refresh,
-  Visibility,
-  VisibilityOff,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlCheckbox, MtrlIcon } from '../mtrl';
 import {
   VtopClient,
   VtopCampus,
@@ -34,7 +30,6 @@ import {
   regularCaptchaRetryMessage,
   REGULAR_CAPTCHA_EXHAUSTED_MESSAGE,
 } from '../../utils/regularCaptchaRetry';
-import { M3eCheckbox } from '../attendance/m3eTags';
 
 const REMEMBERED_USER_KEY = 'retop_remembered_username';
 
@@ -482,6 +477,12 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
     }
   };
 
+  const isRecaptchaError = /recaptcha/i.test(errorMessage);
+  const showCaptchaSection =
+    Boolean(captchaData?.captchaImage) &&
+    !isRecaptchaError &&
+    (captchaInput.length < 6 || isFieldError('captcha'));
+
   return (
     <div id="loginBox" className="w-full max-w-md mx-auto select-none">
       {/* Card Header matching login-theme.css */}
@@ -525,7 +526,7 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
             <label>Verification code</label>
           </div>
           {errorMessage && (
-            <p className="text-xs text-(--md-sys-color-error)">
+            <p className="text-xs text-(--mtrl-sys-color-error)">
               {errorMessage}
             </p>
           )}
@@ -607,32 +608,24 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
               onClick={() => setShowPassword((s) => !s)}
               tabIndex={-1}
             >
-              {showPassword ? (
-                <VisibilityOff className="w-5 h-5" />
-              ) : (
-                <Visibility className="w-5 h-5" />
-              )}
+              <MtrlIcon
+                name={showPassword ? 'visibility_off' : 'visibility'}
+                className="text-[20px]"
+              />
             </button>
           </div>
           {fieldErrorText('password')}
 
           {/* Remember username */}
           <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
-            <M3eCheckbox
+            <MtrlCheckbox
               checked={rememberUsername}
               disabled={isSubmitting}
-              onChange={(e: any) => {
-                const checked = e.target.checked;
+              onChange={(checked) => {
                 setRememberUsername(checked);
                 if (!checked)
                   removeStorageKeys([REMEMBERED_USER_KEY]).catch(() => {});
               }}
-              style={
-                {
-                  '--m3e-checkbox-container-size': '32px',
-                  '--m3e-checkbox-icon-size': '16px',
-                } as React.CSSProperties
-              }
             />
             <span
               className="text-xs text-(--text-muted)"
@@ -645,7 +638,8 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
           {/* CAPTCHA Container Matching login-theme.css #retop-captcha-container */}
           <div
             id="retop-captcha-container"
-            className={`${captchaWiggle ? 'retop-wiggle' : ''} transition-all duration-300 ease-in-out overflow-hidden ${captchaInput.length >= 6 && !isFieldError('captcha') ? 'max-h-0 opacity-0' : 'max-h-40 opacity-100'}`}
+            aria-hidden={!showCaptchaSection}
+            className={`${captchaWiggle ? 'retop-wiggle' : ''} transition-all duration-300 ease-in-out overflow-hidden ${showCaptchaSection ? 'max-h-40 opacity-100' : 'retop-captcha-hidden max-h-0 opacity-0'}`}
           >
             {/* Captcha Image and Refresh Button */}
             <div id="captchaBlock">
@@ -673,8 +667,9 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
                 onClick={() => handleRefreshCaptcha()}
                 title="Refresh Captcha"
               >
-                <Refresh
-                  className={`w-5 h-5 ${loadingCaptcha ? 'animate-spin' : ''}`}
+                <MtrlIcon
+                  name="refresh"
+                  className={`text-[20px] ${loadingCaptcha ? 'animate-spin' : ''}`}
                 />
               </button>
             </div>
@@ -703,8 +698,8 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
                 Captcha
               </label>
             </div>
-            {fieldErrorText('captcha')}
           </div>
+          {fieldErrorText('captcha')}
 
           {/* Sync Progress Indicator */}
           {syncProgress && (

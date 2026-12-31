@@ -667,6 +667,13 @@ input:not(:placeholder-shown) ~ .retop-floating-label {
   margin-top: 1rem !important;
   width: 100% !important;
 }
+#retop-captcha-container.retop-captcha-hidden {
+  max-height: 0 !important;
+  opacity: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  pointer-events: none !important;
+}
 /* Captcha Input - Expanded width to fit typed content comfortably */
 #retop-captcha-container #captchaStr {
   width: 175px !important;

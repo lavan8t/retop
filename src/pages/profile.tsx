@@ -3,35 +3,14 @@ import { VTOPNetwork } from '../utils/network';
 import { refreshEventFor } from '../utils/routes';
 import { useDataStore } from '../store/dataStore';
 import { getCachedData, setCachedData } from '../utils/cache';
-import { parseStudentProfile, resolveProctorPhoto } from '../parsers/profile';
+import { parseStudentProfile } from '../parsers/profile';
+import { hydrateProctorPhotoCached } from '../utils/facultyDirectory';
 import { getUserProfileImage } from '../utils/pinSecurity';
 import { StudentProfile } from '../types/vtop';
-import { CopyableText } from '../components/profile/CopyableText';
-import {
-  AccountBalance,
-  Bloodtype,
-  CalendarMonth,
-  Call,
-  DirectionsBus,
-  DiversityThree,
-  Flag,
-  Groups,
-  Home,
-  KingBed,
-  LocationOn,
-  Mail,
-  MeetingRoom,
-  MenuBook,
-  Payments,
-  Person,
-  Restaurant,
-  School,
-  TranslateIndic,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon } from '../components/mtrl';
 import {
   formatBedType,
   formatHostelBlock,
-  formatHostelRoom,
   formatMessDetails,
 } from '../utils/hostelFormat';
 
@@ -46,7 +25,7 @@ const isValid = (val: string | null | undefined): val is string =>
   val.toUpperCase() !== 'N/A' &&
   val.toUpperCase() !== 'NA';
 
-/** Same grouped-list geometry as the app: 18px on the outside, 4px inside. */
+/** Same grouped-list geometry as retop-app: 18px outer corners, 4px inner corners. */
 const groupedShape = (index: number, total: number): string => {
   if (total <= 1) return 'rounded-[18px]';
   if (index === 0) return 'rounded-t-[18px] rounded-b-[4px]';
@@ -54,7 +33,188 @@ const groupedShape = (index: number, total: number): string => {
   return 'rounded-[4px]';
 };
 
-/** Section heading with the Android list's 14px lead-in spacer. */
+const KEEP_UPPER = new Set([
+  'AC',
+  'NAC',
+  'MH',
+  'LH',
+  'DLX',
+  'NRI',
+  'PVT',
+  'LTD',
+  'II',
+  'III',
+  'IV',
+  'VI',
+  'OBC',
+  'SC',
+  'ST',
+  'MBC',
+  'FC',
+  'CBSE',
+  'ICSE',
+  'HSC',
+  'SSLC',
+  'SCOPE',
+  'SENSE',
+  'SELECT',
+  'SMEC',
+  'SAS',
+  'SSL',
+  'VBS',
+  'SCORE',
+  'SCE',
+  'CSE',
+  'ECE',
+  'EEE',
+  'IT',
+]);
+
+const titleCaseWord = (word: string): string => {
+  if (!word) return '';
+  if (word.includes('-')) return word.split('-').map(titleCaseWord).join('-');
+  const upper = word.toUpperCase();
+  if (KEEP_UPPER.has(upper)) return upper;
+  if (/^([A-Z]\.)+$/.test(upper) || /^[A-Z]\.$/.test(upper)) return upper;
+  if (
+    upper === 'DR.' ||
+    upper === 'MR.' ||
+    upper === 'MRS.' ||
+    upper === 'PROF.'
+  ) {
+    return upper.charAt(0) + upper.slice(1).toLowerCase();
+  }
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+};
+
+const formatTitleCase = (text: string): string =>
+  text
+    .trim()
+    .split(/[\s_]+/)
+    .filter(Boolean)
+    .map(titleCaseWord)
+    .join(' ');
+
+const formatProgramDegree = (program: string): string => {
+  const trimmed = program.trim();
+  const upper = trimmed.toUpperCase().replace(/\s+/g, '');
+  if (upper === 'BTECH' || upper === 'B.TECH') return 'B.Tech';
+  if (upper === 'MTECH' || upper === 'M.TECH') return 'M.Tech';
+  if (upper === 'BSC' || upper === 'B.SC') return 'B.Sc';
+  if (upper === 'MSC' || upper === 'M.SC') return 'M.Sc';
+  if (upper === 'BCOM' || upper === 'B.COM') return 'B.Com';
+  if (upper === 'PHD' || upper === 'PH.D') return 'Ph.D.';
+  if (
+    upper === 'BCA' ||
+    upper === 'MCA' ||
+    upper === 'BBA' ||
+    upper === 'MBA'
+  ) {
+    return upper;
+  }
+  return formatTitleCase(trimmed) || trimmed;
+};
+
+const formatShortDob = (raw: string): string => {
+  const trimmed = raw.trim().replace(/-/g, ' ');
+  return trimmed.replace(/^0(\d)\s/, '$1 ');
+};
+
+const formatBloodGroup = (raw: string): string =>
+  raw.trim().toUpperCase().replace(/VE$/i, '');
+
+const formatRoomNumber = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '-') return '';
+  const stripped = trimmed
+    .replace(/^(?:room\s*(?:no\.?|number)?|room)\s*[-:]*\s*/i, '')
+    .trim();
+  return stripped || trimmed;
+};
+
+const formatBlockLeading = (
+  raw: string,
+): { letter?: string; isAnnex: boolean } => {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '-') return { isAnnex: false };
+  const skip = new Set([
+    'MH',
+    'LH',
+    'MENS',
+    'WOMENS',
+    'LADIES',
+    'HOSTEL',
+    'BLOCK',
+  ]);
+  const parens = [...trimmed.matchAll(/\(\s*([^)]+?)\s*\)/g)];
+  const chosen = parens.find((m) => !skip.has(m[1].trim().toUpperCase()));
+  const base = chosen
+    ? chosen[1]
+        .replace(/\bblock\b/gi, '')
+        .replace(/[-:]+/g, ' ')
+        .trim()
+    : trimmed
+        .replace(/^(?:MH|LH|Men's\s+Hostel|Ladies\s+Hostel)\s*[-:]*\s*/i, '')
+        .trim();
+  const anx = /^([A-Za-z0-9]*?)(?:\s*[-:]*\s*(?:ANX|ANNEX)|ANX|ANNEX)$/i.exec(
+    base,
+  );
+  if (anx) {
+    return { letter: anx[1].trim().toUpperCase() || undefined, isAnnex: true };
+  }
+  if (/^(?:ANX|ANNEX)$/i.test(base)) return { isAnnex: true };
+  const direct = /^([A-Za-z0-9]+)\s*[-:]*\s*(?:Block)?$/i.exec(base);
+  return { letter: direct?.[1]?.toUpperCase(), isAnnex: false };
+};
+
+const formatSiblings = (brothers?: string, sisters?: string): string | null => {
+  const b = parseInt((brothers || '').trim(), 10);
+  const s = parseInt((sisters || '').trim(), 10);
+  const bn = Number.isFinite(b) ? b : 0;
+  const sn = Number.isFinite(s) ? s : 0;
+  const parts: string[] = [];
+  if (bn === 1) parts.push('1 brother');
+  else if (bn > 1) parts.push(`${bn} brothers`);
+  if (sn === 1) parts.push('1 sister');
+  else if (sn > 1) parts.push(`${sn} sisters`);
+  if (parts.length > 0) return parts.join(' and ');
+  if (bn === 0 && sn === 0) return 'None';
+  return null;
+};
+
+const formatIndianInteger = (value: number): string => {
+  const neg = value < 0;
+  const digits = String(Math.abs(Math.trunc(value)));
+  if (digits.length <= 3) return (neg ? '-' : '') + digits;
+  const head = digits.slice(0, -3);
+  const tail = digits.slice(-3);
+  const grouped = head.replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + `${grouped},${tail}`;
+};
+
+const formatIncome = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '-') return '';
+  return trimmed
+    .split(/\s+to\s+/i)
+    .map((part) => {
+      const clean = part.trim();
+      return /^\d+$/.test(clean)
+        ? `₹${formatIndianInteger(Number(clean))}`
+        : formatTitleCase(clean);
+    })
+    .join(' to ');
+};
+
+const copyValue = (label: string, text: string) => {
+  navigator.clipboard?.writeText(text)?.catch?.(() => {});
+  window.dispatchEvent(
+    new CustomEvent('retop-toast', {
+      detail: { message: `Copied ${label}`, type: 'info' },
+    }),
+  );
+};
+
 const Section = ({
   title,
   children,
@@ -62,13 +222,11 @@ const Section = ({
   title: string;
   children: React.ReactNode;
 }) => (
-  <section className="flex h-full flex-col">
-    <h2 className="pb-1.5 pl-1.5 text-sm font-bold tracking-[0.2px] text-(--accent-base)">
+  <section className="flex flex-col">
+    <h2 className="pb-1.5 pl-1.5 text-sm font-bold tracking-[0.2px] text-(--mtrl-sys-color-primary)">
       {title}
     </h2>
-    <div className="flex flex-1 flex-col gap-0.5 [&>*:last-child]:flex-1">
-      {children}
-    </div>
+    <div className="flex flex-col gap-[2px]">{children}</div>
   </section>
 );
 
@@ -77,7 +235,7 @@ const SkeletonSection = ({ title, rows }: { title: string; rows: number }) => (
     {Array.from({ length: rows }).map((_, index) => (
       <div
         key={index}
-        className={`h-17 bg-(--bg-surface) ${groupedShape(index, rows)}`}
+        className={`h-16 bg-(--mtrl-sys-color-surface-variant) ${groupedShape(index, rows)}`}
       />
     ))}
   </Section>
@@ -88,52 +246,112 @@ interface RowItem {
   value: string;
   subtitle?: string;
   copy?: string;
-  icon?: React.ReactNode;
+  trailingCopy?: boolean;
+  icon?: string;
+  leadingText?: string;
+  leadingSubtext?: string;
 }
 
-const ListRow = ({
+/**
+ * Matches retop-app's ProfileDetailRow:
+ * Value first (font-normal), field label below (font-semibold),
+ * optional subtitle, leading Material icon or hostel block code,
+ * and optional trailing copy icon on identity rows.
+ */
+const DetailRow = ({
   label,
   value,
   subtitle,
   copy,
+  trailingCopy,
   icon,
+  leadingText,
+  leadingSubtext,
   shape,
-  large,
-}: RowItem & { shape: string; large?: boolean }) => (
-  <div className={`flex items-center bg-(--bg-surface) px-4 py-3 ${shape}`}>
-    {icon && (
-      <span className="mr-3.5 shrink-0 text-(--accent-base)">{icon}</span>
-    )}
-    <div className="min-w-0 flex-1">
-      <div className="text-[13px] font-semibold leading-4 text-(--text-muted) opacity-85">
-        {label}
-      </div>
-      <div className="mt-0.5 flex items-start justify-between gap-2">
-        <div
-          className={`min-w-0 whitespace-pre-line break-words font-bold text-(--text-main) ${large ? 'text-lg leading-6' : 'text-base leading-[22px]'}`}
-        >
-          {copy ? <CopyableText text={copy}>{value}</CopyableText> : value}
-        </div>
-      </div>
-      {isValid(subtitle) && (
-        <div className="mt-0.5 whitespace-pre-line break-words text-[13px] leading-[17px] text-(--text-muted)">
-          {subtitle}
-        </div>
+}: RowItem & { shape: string }) => {
+  const isClickable = Boolean(copy);
+  const content = (
+    <>
+      {leadingText || leadingSubtext ? (
+        <span className="mr-3.5 flex min-w-7 shrink-0 flex-col items-center justify-center text-(--mtrl-sys-color-primary)">
+          {leadingText && (
+            <span
+              className={`font-extrabold leading-tight ${
+                leadingText.length <= 2 ? 'text-[22px]' : 'text-base'
+              }`}
+            >
+              {leadingText}
+            </span>
+          )}
+          {leadingSubtext && (
+            <span className="text-[11px] font-extrabold leading-none tracking-wide">
+              {leadingSubtext}
+            </span>
+          )}
+        </span>
+      ) : icon ? (
+        <span className="mr-3.5 flex shrink-0 items-center justify-center text-(--mtrl-sys-color-primary)">
+          <MtrlIcon name={icon} className="text-[24px]" />
+        </span>
+      ) : null}
+
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block whitespace-pre-line break-words text-[15px] font-normal leading-[22px] text-(--mtrl-sys-color-on-surface)">
+          {value}
+        </span>
+        <span className="mt-0.5 block text-[13px] font-semibold leading-4 text-(--mtrl-sys-color-on-surface-variant)">
+          {label}
+        </span>
+        {isValid(subtitle) && (
+          <span className="mt-0.5 block whitespace-pre-line break-words text-xs font-normal leading-4 text-(--mtrl-sys-color-on-surface-variant)">
+            {subtitle}
+          </span>
+        )}
+      </span>
+
+      {trailingCopy && isClickable && (
+        <span className="ml-2 shrink-0 text-(--mtrl-sys-color-on-surface-variant)">
+          <MtrlIcon name="content_copy" className="text-[16px]" />
+        </span>
       )}
+    </>
+  );
+
+  if (isClickable) {
+    return (
+      <button
+        type="button"
+        onClick={() => copyValue(label, copy!)}
+        title={`Copy ${label}`}
+        className={`flex w-full items-center border-0 bg-(--mtrl-sys-color-surface-variant) px-4 py-3 text-left transition-colors hover:bg-(--mtrl-sys-color-surface-container-highest) cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) ${shape}`}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <div
+      className={`flex w-full items-center bg-(--mtrl-sys-color-surface-variant) px-4 py-3 ${shape}`}
+    >
+      {content}
     </div>
-  </div>
+  );
+};
+
+const ListRows = ({ items }: { items: RowItem[] }) => (
+  <>
+    {items.map((item, index) => (
+      <DetailRow
+        key={item.label}
+        {...item}
+        shape={groupedShape(index, items.length)}
+      />
+    ))}
+  </>
 );
 
-const ListRows = ({ items, large }: { items: RowItem[]; large?: boolean }) =>
-  items.map((item, index) => (
-    <ListRow
-      key={item.label}
-      {...item}
-      large={large}
-      shape={groupedShape(index, items.length)}
-    />
-  ));
-
+/** Matches retop-app's ProfileProctorRow: flush-left 108px full-height photo. */
 export const ProctorCard = ({
   data,
   shape,
@@ -151,37 +369,40 @@ export const ProctorCard = ({
 
   return (
     <div
-      className={`flex min-h-27 items-center gap-3.5 bg-(--bg-surface) px-3.5 py-3 ${shape}`}
+      className={`flex min-h-[108px] items-stretch overflow-hidden bg-(--mtrl-sys-color-surface-variant) ${shape}`}
     >
       {isValid(data.photoUrl) && !photoFailed ? (
         <img
           src={data.photoUrl}
           alt={data.name || 'Proctor photo'}
-          className="h-14 w-14 shrink-0 rounded-full bg-(--bg-surface) px-0.5 object-cover object-top"
+          className="w-[108px] shrink-0 self-stretch object-cover object-top bg-(--mtrl-sys-color-surface-container-highest)"
           onError={() => setPhotoFailed(true)}
         />
       ) : (
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-(--bg-highlight)">
+        <div className="flex w-[108px] shrink-0 self-stretch items-center justify-center bg-(--mtrl-sys-color-surface-container-highest)">
           {initials ? (
-            <span className="text-sm font-bold text-(--accent-base)">
+            <span className="text-base font-bold text-(--mtrl-sys-color-primary)">
               {initials}
             </span>
           ) : (
-            <Person className="h-7 w-7 text-(--accent-base)" />
+            <MtrlIcon
+              name="person"
+              className="text-[28px] text-(--mtrl-sys-color-primary)"
+            />
           )}
         </div>
       )}
-      <div className="min-w-0 flex-1">
-        <div className="break-words text-base font-bold leading-[22px] text-(--text-main)">
-          {isValid(data.name) ? data.name : 'Proctor'}
+      <div className="flex min-w-0 flex-1 flex-col justify-center px-3.5 py-3">
+        <div className="break-words text-base font-normal leading-[22px] text-(--mtrl-sys-color-on-surface)">
+          {isValid(data.name) ? formatTitleCase(data.name) : 'Proctor'}
         </div>
         {isValid(data.designation) && (
-          <div className="mt-0.5 break-words text-xs font-medium leading-4 text-(--text-muted)">
-            {data.designation}
+          <div className="mt-0.5 break-words text-xs font-normal leading-4 text-(--mtrl-sys-color-on-surface-variant)">
+            {formatTitleCase(data.designation)}
           </div>
         )}
         {(isValid(data.school) || isValid(data.dept)) && (
-          <div className="mt-[3px] whitespace-pre-line break-words text-[13px] leading-4 text-(--text-muted) opacity-85">
+          <div className="mt-0.5 whitespace-pre-line break-words text-xs font-normal leading-4 text-(--mtrl-sys-color-on-surface-variant)">
             {[data.school, data.dept].filter(isValid).join('\n')}
           </div>
         )}
@@ -190,6 +411,7 @@ export const ProctorCard = ({
   );
 };
 
+/** Matches retop-app's ProfileAddressRow: lines first, phone below, label last. */
 const AddressRow = ({
   title,
   lines,
@@ -200,30 +422,41 @@ const AddressRow = ({
   title: string;
   lines: string[];
   phone?: string;
-  icon: React.ReactNode;
+  icon: string;
   shape: string;
-}) => (
-  <div className={`flex items-center bg-(--bg-surface) px-4 py-3 ${shape}`}>
-    <span className="mr-3.5 shrink-0 text-(--accent-base)">{icon}</span>
-    <div className="min-w-0 flex-1">
-      <div className="text-[13px] font-semibold leading-4 text-(--text-muted) opacity-85">
-        {title}
-      </div>
-      <div className="mt-0.5 text-sm font-bold leading-5 text-(--text-main)">
+}) => {
+  const copyText = [...lines, ...(isValid(phone) ? [phone] : [])].join(', ');
+  return (
+    <button
+      type="button"
+      onClick={() => copyValue(title, copyText)}
+      title={`Copy ${title}`}
+      className={`flex w-full items-center border-0 bg-(--mtrl-sys-color-surface-variant) px-4 py-3 text-left transition-colors hover:bg-(--mtrl-sys-color-surface-container-highest) cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-(--mtrl-sys-color-primary) ${shape}`}
+    >
+      <span className="mr-3.5 flex shrink-0 items-center justify-center text-(--mtrl-sys-color-primary)">
+        <MtrlIcon name={icon} className="text-[24px]" />
+      </span>
+      <span className="min-w-0 flex-1">
         {lines.map((line, index) => (
-          <div key={index} className="break-words">
+          <span
+            key={index}
+            className="block break-words text-sm font-normal leading-5 text-(--mtrl-sys-color-on-surface)"
+          >
             {line}
-          </div>
+          </span>
         ))}
-      </div>
-      {isValid(phone) && (
-        <div className="mt-[3px] text-[13px] leading-[17px] text-(--text-muted)">
-          <CopyableText text={phone}>Phone: {phone}</CopyableText>
-        </div>
-      )}
-    </div>
-  </div>
-);
+        {isValid(phone) && (
+          <span className="mt-0.5 block break-words text-xs font-normal leading-4 text-(--mtrl-sys-color-on-surface-variant)">
+            {phone}
+          </span>
+        )}
+        <span className="mt-0.5 block text-[13px] font-semibold leading-4 text-(--mtrl-sys-color-on-surface-variant)">
+          {title}
+        </span>
+      </span>
+    </button>
+  );
+};
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
   const [loading, setLoading] = useState(true);
@@ -281,10 +514,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
           hostel: {
             appNo: '999999999',
             regNo: '22ABC1234',
-            block: 'Demo Block',
+            block: 'Demo Block (D)',
             room: '101',
-            mess: 'Special Mess',
-            bedType: '4',
+            mess: 'Special Mess - Demo Caterer',
+            bedType: '4-BED-AC',
           },
           proctor: {
             id: '123',
@@ -345,7 +578,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
               organization: 'Demo Corp',
               qualification: 'B.E.',
               occupation: 'Private Service',
-              income: 'N/A',
+              income: '500000',
               mobile: '9999988888',
               email: 'father@demo.com',
               address: {
@@ -396,7 +629,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
       const userPrefix = authId && authId !== '...' ? `${authId}_` : '';
       const profileCacheKey = `${userPrefix}student_profile_parsed`;
 
-      // 1. Fast restore from cached profile
       const cachedParsed = await getCachedData<StudentProfile>(profileCacheKey);
       if (cachedParsed?.basic?.name) {
         const photo = await hydrateStudentPhoto(authId, cachedParsed);
@@ -407,7 +639,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
         setLoading(false);
       }
 
-      // 2. Fetch fresh profile data
       try {
         const html = await network.fetchWithCache(
           'student_profile_data',
@@ -436,7 +667,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
           setData(parsedData);
           persistProfile(authId, parsedData);
 
-          resolveProctorPhoto(parsedData)
+          hydrateProctorPhotoCached(network, parsedData)
             .then((withPhoto) => {
               if (withPhoto.proctor?.photoUrl === parsedData.proctor?.photoUrl)
                 return;
@@ -458,7 +689,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
       setLoading(true);
       const authId =
         network.authorizedID || useDataStore.getState().user?.regNo;
-      const userPrefix = authId && authId !== '...' ? `${authId}_` : '';
       try {
         const html = await network.fetchWithCache(
           'student_profile_data',
@@ -488,7 +718,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
           setData(parsedData);
           persistProfile(authId, parsedData);
 
-          resolveProctorPhoto(parsedData)
+          hydrateProctorPhotoCached(network, parsedData)
             .then((withPhoto) => {
               if (withPhoto.proctor?.photoUrl === parsedData.proctor?.photoUrl)
                 return;
@@ -510,23 +740,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
 
   if (loading) {
     return (
-      <div className="h-full w-full overflow-y-auto bg-(--bg-main) px-5 pb-26 pt-2 custom-scrollbar">
-        <div className="mx-auto flex w-full max-w-3xl xl:max-w-5xl animate-pulse flex-col gap-2">
-          <div className="flex items-center gap-4 pb-3 pt-2">
-            <div className="h-27 w-27 shrink-0 rounded-2xl bg-(--bg-surface)" />
-            <div className="flex flex-1 flex-col gap-2">
-              <div className="h-5 w-2/3 rounded bg-(--bg-highlight)" />
-              <div className="h-4 w-1/3 rounded bg-(--bg-highlight)" />
-              <div className="h-4 w-1/2 rounded bg-(--bg-highlight)" />
-            </div>
+      <div className="h-full w-full overflow-y-auto bg-(--mtrl-sys-color-surface) px-5 pb-26 pt-4 custom-scrollbar">
+        <div className="mx-auto grid w-full max-w-5xl animate-pulse grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-5">
+            <SkeletonSection title="Personal Details" rows={8} />
+            <SkeletonSection title="Addresses" rows={2} />
           </div>
-          <SkeletonSection title="Academic Information" rows={3} />
-          <SkeletonSection title="Personal Details" rows={6} />
-          <SkeletonSection title="Campus Residence" rows={3} />
-          <SkeletonSection title="Proctor Details" rows={3} />
-          <SkeletonSection title="Family Details" rows={3} />
-          <SkeletonSection title="Addresses" rows={2} />
-          <SkeletonSection title="Education History" rows={1} />
+          <div className="flex flex-col gap-5">
+            <SkeletonSection title="Academic Information" rows={4} />
+            <SkeletonSection title="Campus Residence" rows={4} />
+            <SkeletonSection title="Proctor Details" rows={3} />
+          </div>
         </div>
       </div>
     );
@@ -534,81 +758,184 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
 
   if (!data) return null;
 
-  const proctorContacts: RowItem[] = [];
-  if (isValid(data.proctor.mobile)) {
-    proctorContacts.push({
-      label: 'Proctor Mobile',
-      value: data.proctor.mobile,
-      copy: data.proctor.mobile,
-      icon: <Call className="h-6 w-6" />,
+  // 1. Personal Details: identity rows first, matching ProfileScreen.kt.
+  const personalItems: RowItem[] = [];
+  if (isValid(data.basic.name)) {
+    personalItems.push({
+      label: 'Name',
+      value: formatTitleCase(data.basic.name),
+      copy: data.basic.name,
+      trailingCopy: true,
+      icon: 'person',
     });
   }
-  if (isValid(data.proctor.email)) {
-    proctorContacts.push({
-      label: 'Proctor Email',
-      value: data.proctor.email.toLowerCase(),
-      copy: data.proctor.email,
-      icon: <Mail className="h-6 w-6" />,
+  if (isValid(data.personal.mobile)) {
+    personalItems.push({
+      label: 'Student Mobile',
+      value: data.personal.mobile,
+      copy: data.personal.mobile,
+      trailingCopy: true,
+      icon: 'call',
     });
   }
-  if (isValid(data.proctor.cabin)) {
-    proctorContacts.push({
-      label: 'Proctor Cabin',
-      value: data.proctor.cabin,
-      icon: <MeetingRoom className="h-6 w-6" />,
+  const institutionalEmail = isValid(data.basic.email)
+    ? data.basic.email
+    : data.personal.email;
+  if (isValid(institutionalEmail)) {
+    personalItems.push({
+      label: 'Institutional Email',
+      value: institutionalEmail.toLowerCase(),
+      copy: institutionalEmail,
+      trailingCopy: true,
+      icon: 'mail',
+    });
+  }
+  if (isValid(data.basic.school)) {
+    personalItems.push({
+      label: 'Institution',
+      value: data.basic.school,
+      icon: 'school',
+    });
+  }
+  if (isValid(data.personal.dob)) {
+    personalItems.push({
+      label: 'Date of Birth',
+      value: formatShortDob(data.personal.dob),
+      icon: 'calendar_month',
+    });
+  }
+  if (isValid(data.personal.gender)) {
+    personalItems.push({
+      label: 'Gender',
+      value: formatTitleCase(data.personal.gender),
+      icon: 'person',
+    });
+  }
+  if (isValid(data.personal.bloodGroup)) {
+    personalItems.push({
+      label: 'Blood Group',
+      value: formatBloodGroup(data.personal.bloodGroup),
+      icon: 'bloodtype',
+    });
+  }
+  if (isValid(data.personal.nativeLanguage)) {
+    personalItems.push({
+      label: 'Native Language',
+      value: formatTitleCase(data.personal.nativeLanguage),
+      icon: 'translate_indic',
+    });
+  }
+  if (isValid(data.personal.nativeState)) {
+    personalItems.push({
+      label: 'Native State',
+      value: formatTitleCase(data.personal.nativeState),
+      icon: 'location_on',
+    });
+  }
+  if (isValid(data.personal.nationality)) {
+    personalItems.push({
+      label: 'Nationality',
+      value: formatTitleCase(data.personal.nationality),
+      icon: 'flag',
+    });
+  }
+  const relComm = [
+    isValid(data.personal.religion)
+      ? formatTitleCase(data.personal.religion)
+      : '',
+    isValid(data.personal.community)
+      ? data.personal.community.toUpperCase()
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' / ');
+  if (relComm) {
+    personalItems.push({
+      label: 'Religion / Community',
+      value: relComm,
+      icon: 'diversity_3',
     });
   }
 
+  // 2. Academic Information: registration & application numbers first.
   const academicItems: RowItem[] = [];
+  if (isValid(data.basic.regNo)) {
+    academicItems.push({
+      label: 'Registration Number',
+      value: data.basic.regNo,
+      copy: data.basic.regNo,
+      trailingCopy: true,
+      icon: 'confirmation_number',
+    });
+  }
+  if (isValid(data.personal.appNo)) {
+    academicItems.push({
+      label: 'Application Number',
+      value: data.personal.appNo,
+      copy: data.personal.appNo,
+      trailingCopy: true,
+      icon: 'description',
+    });
+  }
   const program = isValid(data.education.degree)
-    ? data.education.degree
-    : data.basic.program;
+    ? formatProgramDegree(data.education.degree)
+    : isValid(data.basic.program)
+      ? formatProgramDegree(data.basic.program)
+      : '';
   if (isValid(program)) {
     academicItems.push({
       label: 'Degree',
       value: program,
-      icon: <School className="h-6 w-6" />,
+      icon: 'school',
     });
   }
   if (isValid(data.education.branch)) {
     academicItems.push({
       label: 'Branch / Program',
       value: data.education.branch,
-      icon: <MenuBook className="h-6 w-6" />,
-    });
-  }
-  if (isValid(data.basic.school)) {
-    academicItems.push({
-      label: 'School',
-      value: data.basic.school,
-      icon: <AccountBalance className="h-6 w-6" />,
+      icon: 'menu_book',
     });
   }
 
+  // 3. Campus Residence
   const residenceItems: RowItem[] = [];
+  const hasHostel = Boolean(data.hostel);
+  residenceItems.push({
+    label: 'Residence',
+    value: hasHostel ? 'Hosteller' : 'Day Scholar',
+    subtitle: hasHostel ? 'On-Campus Hostel' : 'Off-Campus Student',
+    icon: hasHostel ? 'apartment' : 'directions_bus',
+  });
   if (data.hostel) {
     const block = formatHostelBlock(data.hostel.block);
-    const room = formatHostelRoom(data.hostel.room);
+    const blockLeading = formatBlockLeading(data.hostel.block);
+    const room = formatRoomNumber(data.hostel.room);
     const bed = formatBedType(data.hostel.bedType);
     const mess = formatMessDetails(data.hostel.mess);
     if (isValid(block.displayName)) {
       residenceItems.push({
         label: 'Hostel Block',
         value: block.displayName,
+        leadingText: blockLeading.letter,
+        leadingSubtext: blockLeading.isAnnex ? 'ANX' : undefined,
+        icon:
+          !blockLeading.letter && !blockLeading.isAnnex
+            ? 'apartment'
+            : undefined,
       });
     }
     if (isValid(room)) {
       residenceItems.push({
         label: 'Room Number',
         value: room,
-        icon: <MeetingRoom className="h-6 w-6" />,
+        icon: 'meeting_room',
       });
     }
     if (isValid(bed)) {
       residenceItems.push({
         label: 'Bed Type',
         value: bed,
-        icon: <KingBed className="h-6 w-6" />,
+        icon: 'king_bed',
       });
     }
     if (isValid(mess.messType)) {
@@ -616,79 +943,156 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
         label: 'Mess Facility',
         value: mess.messType,
         subtitle: mess.caterer,
-        icon: <Restaurant className="h-6 w-6" />,
+        icon: 'restaurant',
       });
     }
-  } else {
-    residenceItems.push({
-      label: 'Residence',
-      value: 'Day Scholar',
-      subtitle: 'Off-Campus Student',
-      icon: <DirectionsBus className="h-6 w-6" />,
+  }
+
+  // 4. Proctor Details
+  const proctorContacts: RowItem[] = [];
+  if (isValid(data.proctor.mobile)) {
+    proctorContacts.push({
+      label: 'Proctor Mobile',
+      value: data.proctor.mobile,
+      copy: data.proctor.mobile,
+      icon: 'call',
+    });
+  }
+  if (isValid(data.proctor.email)) {
+    proctorContacts.push({
+      label: 'Proctor Email',
+      value: data.proctor.email.toLowerCase(),
+      copy: data.proctor.email,
+      icon: 'mail',
+    });
+  }
+  if (isValid(data.proctor.cabin)) {
+    proctorContacts.push({
+      label: 'Proctor Cabin',
+      value: data.proctor.cabin,
+      icon: 'meeting_room',
     });
   }
 
-  // Android shows the student's phone/email in the hero, so it has no
-  // separate contact rows here.
-  const institutionalEmail = isValid(data.basic.email)
-    ? data.basic.email
-    : data.personal.email;
+  // 5. Family Details
+  const familyItems: RowItem[] = [];
+  const parentSubtitle = (parent: StudentProfile['family']['father']) =>
+    [
+      [
+        isValid(parent.designation) ? formatTitleCase(parent.designation) : '',
+        isValid(parent.organization)
+          ? formatTitleCase(parent.organization)
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' at '),
+      [
+        isValid(parent.qualification) ? parent.qualification : '',
+        isValid(parent.occupation) ? formatTitleCase(parent.occupation) : '',
+      ]
+        .filter(Boolean)
+        .join(' / '),
+    ]
+      .filter(Boolean)
+      .join('\n') || undefined;
 
-  const personalItems: RowItem[] = [];
-  if (isValid(data.personal.dob)) {
-    personalItems.push({
-      label: 'Date of Birth',
-      value: data.personal.dob.replace(/-/g, ' '),
-      icon: <CalendarMonth className="h-6 w-6" />,
+  if (isValid(data.family.father.name)) {
+    familyItems.push({
+      label: 'Father',
+      value: formatTitleCase(data.family.father.name),
+      subtitle: parentSubtitle(data.family.father),
+      icon: 'person',
+    });
+    if (isValid(data.family.father.mobile)) {
+      familyItems.push({
+        label: 'Father Mobile',
+        value: data.family.father.mobile,
+        copy: data.family.father.mobile,
+        icon: 'call',
+      });
+    }
+    if (isValid(data.family.father.email)) {
+      familyItems.push({
+        label: 'Father Email',
+        value: data.family.father.email.toLowerCase(),
+        copy: data.family.father.email,
+        icon: 'mail',
+      });
+    }
+  }
+  if (isValid(data.family.mother.name)) {
+    familyItems.push({
+      label: 'Mother',
+      value: formatTitleCase(data.family.mother.name),
+      subtitle: parentSubtitle(data.family.mother),
+      icon: 'person',
+    });
+    if (isValid(data.family.mother.mobile)) {
+      familyItems.push({
+        label: 'Mother Mobile',
+        value: data.family.mother.mobile,
+        copy: data.family.mother.mobile,
+        icon: 'call',
+      });
+    }
+    if (isValid(data.family.mother.email)) {
+      familyItems.push({
+        label: 'Mother Email',
+        value: data.family.mother.email.toLowerCase(),
+        copy: data.family.mother.email,
+        icon: 'mail',
+      });
+    }
+  }
+  const guardian = data.family.guardian;
+  const redundantGuardian =
+    !isValid(guardian) ||
+    ['PARENT', 'FATHER', 'MOTHER'].includes(guardian.trim().toUpperCase()) ||
+    (isValid(data.family.father.name) &&
+      guardian.trim().toLowerCase() ===
+        data.family.father.name.trim().toLowerCase());
+  if (!redundantGuardian && isValid(guardian)) {
+    familyItems.push({
+      label: 'Local Guardian',
+      value: formatTitleCase(guardian),
+      icon: 'person',
     });
   }
-  if (isValid(data.personal.gender)) {
-    personalItems.push({
-      label: 'Gender',
-      value: data.personal.gender,
-      icon: <Person className="h-6 w-6" />,
+  const siblingsText = formatSiblings(
+    data.family.brothers,
+    data.family.sisters,
+  );
+  if (
+    siblingsText &&
+    (isValid(data.family.brothers) || isValid(data.family.sisters))
+  ) {
+    familyItems.push({
+      label: 'Siblings',
+      value: siblingsText,
+      icon: 'groups',
     });
   }
-  if (isValid(data.personal.bloodGroup)) {
-    personalItems.push({
-      label: 'Blood Group',
-      value: data.personal.bloodGroup.toUpperCase(),
-      icon: <Bloodtype className="h-6 w-6" />,
+  const famIncome = [data.family.father.income, data.family.mother.income].find(
+    isValid,
+  );
+  if (famIncome) {
+    familyItems.push({
+      label: 'Annual Income',
+      value: formatIncome(famIncome),
+      icon: 'payments',
     });
   }
-  if (isValid(data.personal.nativeLanguage)) {
-    personalItems.push({
-      label: 'Native Language',
-      value: data.personal.nativeLanguage,
-      icon: <TranslateIndic className="h-6 w-6" />,
-    });
-  }
-  if (isValid(data.personal.nativeState)) {
-    personalItems.push({
-      label: 'Native State',
-      value: data.personal.nativeState,
-      icon: <LocationOn className="h-6 w-6" />,
-    });
-  }
-  if (isValid(data.personal.nationality)) {
-    personalItems.push({
-      label: 'Nationality',
-      value: data.personal.nationality,
-      icon: <Flag className="h-6 w-6" />,
-    });
-  }
-  const religionCommunity = [data.personal.religion, data.personal.community]
-    .filter(isValid)
-    .join(' / ');
-  if (isValid(religionCommunity)) {
-    personalItems.push({
-      label: 'Religion / Community',
-      value: religionCommunity,
-      icon: <DiversityThree className="h-6 w-6" />,
+  if (isValid(data.family.friendMobile)) {
+    familyItems.push({
+      label: 'Emergency / Friend Mobile',
+      value: data.family.friendMobile,
+      copy: data.family.friendMobile,
+      icon: 'call',
     });
   }
 
-  const addressItem = (
+  // 6. Addresses
+  const buildAddress = (
     title: string,
     address: StudentProfile['currentAddress'],
   ) => {
@@ -703,280 +1107,115 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ network }) => {
     return lines.length > 0 ? { title, lines, phone: address.phone } : null;
   };
   const addressItems = [
-    addressItem('Current Address', data.currentAddress),
-    addressItem('Permanent Address', data.permanentAddress),
+    buildAddress('Current Address', data.currentAddress),
+    buildAddress('Permanent Address', data.permanentAddress),
   ].filter((item): item is NonNullable<typeof item> => item !== null);
 
+  // 7. Education History
   const educationItems: RowItem[] = [];
   if (isValid(data.education.school)) {
-    const boardMedium = [
-      isValid(data.education.board) ? `Board: ${data.education.board}` : '',
-      isValid(data.education.medium) ? `Medium: ${data.education.medium}` : '',
+    const boardMed = [
+      isValid(data.education.board)
+        ? `Board: ${formatTitleCase(data.education.board)}`
+        : '',
+      isValid(data.education.medium)
+        ? `Medium: ${formatTitleCase(data.education.medium)}`
+        : '',
     ]
-      .filter(isValid)
-      .join(' · ');
-    const year = [data.education.year, data.education.month]
-      .filter(isValid)
+      .filter(Boolean)
+      .join(' / ');
+    const year = [
+      isValid(data.education.month)
+        ? formatTitleCase(data.education.month)
+        : '',
+      isValid(data.education.year) ? data.education.year : '',
+    ]
+      .filter(Boolean)
       .join(' ');
-    const yearReg = [
-      isValid(year) ? `Year: ${year}` : '',
-      isValid(data.education.regNo) ? `Reg: ${data.education.regNo}` : '',
+    const yrReg = [
+      year ? `Passing: ${year}` : '',
+      isValid(data.education.regNo) ? `Roll No: ${data.education.regNo}` : '',
     ]
-      .filter(isValid)
-      .join(' · ');
+      .filter(Boolean)
+      .join(' / ');
     educationItems.push({
       label: isValid(data.education.qualification)
-        ? data.education.qualification
+        ? formatTitleCase(data.education.qualification)
         : 'Previous Education',
-      value: data.education.school,
-      subtitle: [boardMedium, yearReg].filter(isValid).join('\n') || undefined,
-      icon: <School className="h-6 w-6" />,
+      value: formatTitleCase(data.education.school),
+      subtitle: [boardMed, yrReg].filter(Boolean).join('\n') || undefined,
+      icon: 'school',
     });
   }
 
-  const familyItems: RowItem[] = [];
-  const parentSubtitle = (parent: StudentProfile['family']['father']) =>
-    [
-      [parent.designation, parent.organization].filter(isValid).join(' at '),
-      [
-        parent.qualification,
-        parent.occupation,
-        isValid(parent.income) ? `Income: ${parent.income}` : '',
-      ]
-        .filter(isValid)
-        .join(' / '),
-    ]
-      .filter(isValid)
-      .join('\n') || undefined;
-
-  if (isValid(data.family.father.name)) {
-    familyItems.push({
-      label: 'Father',
-      value: data.family.father.name,
-      subtitle: parentSubtitle(data.family.father),
-      icon: <Person className="h-6 w-6" />,
-    });
-    if (isValid(data.family.father.mobile)) {
-      familyItems.push({
-        label: 'Father Mobile',
-        value: data.family.father.mobile,
-        copy: data.family.father.mobile,
-        icon: <Call className="h-6 w-6" />,
-      });
-    }
-    if (isValid(data.family.father.email)) {
-      familyItems.push({
-        label: 'Father Email',
-        value: data.family.father.email.toLowerCase(),
-        copy: data.family.father.email,
-        icon: <Mail className="h-6 w-6" />,
-      });
-    }
-  }
-  if (isValid(data.family.mother.name)) {
-    familyItems.push({
-      label: 'Mother',
-      value: data.family.mother.name,
-      subtitle: parentSubtitle(data.family.mother),
-      icon: <Person className="h-6 w-6" />,
-    });
-    if (isValid(data.family.mother.mobile)) {
-      familyItems.push({
-        label: 'Mother Mobile',
-        value: data.family.mother.mobile,
-        copy: data.family.mother.mobile,
-        icon: <Call className="h-6 w-6" />,
-      });
-    }
-    if (isValid(data.family.mother.email)) {
-      familyItems.push({
-        label: 'Mother Email',
-        value: data.family.mother.email.toLowerCase(),
-        copy: data.family.mother.email,
-        icon: <Mail className="h-6 w-6" />,
-      });
-    }
-  }
-  if (
-    isValid(data.family.guardian) &&
-    data.family.guardian.toUpperCase() !== 'PARENT'
-  ) {
-    familyItems.push({
-      label: 'Local Guardian',
-      value: data.family.guardian,
-      icon: <Person className="h-6 w-6" />,
-    });
-  }
-  if (isValid(data.family.brothers) || isValid(data.family.sisters)) {
-    familyItems.push({
-      label: 'Siblings',
-      value: `Brothers: ${data.family.brothers || '0'}\nSisters: ${data.family.sisters || '0'}`,
-      icon: <Groups className="h-6 w-6" />,
-    });
-  }
-  const familyIncome = [
-    data.family.father.income,
-    data.family.mother.income,
-  ].find(isValid);
-  if (familyIncome) {
-    familyItems.push({
-      label: 'Annual Income',
-      value: familyIncome,
-      icon: <Payments className="h-6 w-6" />,
-    });
-  }
-  if (isValid(data.family.friendMobile)) {
-    familyItems.push({
-      label: 'Emergency / Friend Mobile',
-      value: data.family.friendMobile,
-      copy: data.family.friendMobile,
-      icon: <Call className="h-6 w-6" />,
-    });
-  }
-
-  const heroInitials =
-    (data.basic.name || '')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join('') || '?';
+  const hasProctor =
+    isValid(data.proctor.name) ||
+    isValid(data.proctor.mobile) ||
+    isValid(data.proctor.email);
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-(--bg-main) px-5 pb-26 pt-2 custom-scrollbar">
-      <div className="mx-auto flex w-full max-w-3xl xl:max-w-5xl flex-col gap-2">
-        {/* Hero: circular avatar + identity, then contacts in two columns */}
-        <div className="flex flex-col gap-3 pb-3 pt-2">
-          <div className="flex items-center gap-4">
-            <div className="flex h-27 w-27 shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--bg-surface)">
-              {isValid(data.basic.photoUrl) ? (
-                <img
-                  src={data.basic.photoUrl}
-                  alt={data.basic.name || 'Student photo'}
-                  className="h-full w-full bg-white px-1 object-contain"
-                />
-              ) : (
-                <span className="text-[22px] font-bold text-(--text-muted)">
-                  {heroInitials}
-                </span>
-              )}
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-              <div className="line-clamp-2 text-[22px] font-bold leading-tight text-(--text-main)">
-                {isValid(data.basic.name) ? data.basic.name : 'Student'}
-              </div>
-              {isValid(data.basic.regNo) && (
-                <div className="text-[15px] font-bold text-(--accent-base)">
-                  <CopyableText text={data.basic.regNo}>
-                    {data.basic.regNo}
-                  </CopyableText>
-                </div>
-              )}
-              {isValid(data.personal.appNo) && (
-                <div className="text-sm font-semibold text-(--text-main)">
-                  <CopyableText text={data.personal.appNo}>
-                    Application Number: {data.personal.appNo}
-                  </CopyableText>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
-            {isValid(data.personal.mobile) && (
-              <div className="flex items-center gap-2 px-0 py-1.5">
-                <Call className="h-5 w-5 shrink-0 text-(--accent-base)" />
-                <div className="min-w-0 text-sm font-medium text-(--text-main)">
-                  <CopyableText text={data.personal.mobile}>
-                    {data.personal.mobile}
-                  </CopyableText>
-                </div>
-              </div>
-            )}
-            {isValid(institutionalEmail) && (
-              <div className="flex items-center gap-2 px-0 py-1.5">
-                <Mail className="h-5 w-5 shrink-0 text-(--accent-base)" />
-                <div className="min-w-0 truncate text-[13px] text-(--text-muted)">
-                  <CopyableText text={institutionalEmail}>
-                    {institutionalEmail.toLowerCase()}
-                  </CopyableText>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-          <div className="min-w-0">
-            {academicItems.length > 0 && (
-              <Section title="Academic Information">
-                <ListRows items={academicItems} />
-              </Section>
-            )}
-          </div>
-          <div className="min-w-0">
-            {personalItems.length > 0 && (
-              <Section title="Personal Details">
-                <ListRows items={personalItems} />
-              </Section>
-            )}
-          </div>
-          <div className="min-w-0">
-            <Section title="Campus Residence">
-              <ListRows items={residenceItems} large />
+    <div className="h-full w-full overflow-y-auto bg-(--mtrl-sys-color-surface) px-5 pb-26 pt-4 custom-scrollbar lg:pr-14">
+      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-5">
+          {personalItems.length > 0 && (
+            <Section title="Personal Details">
+              <ListRows items={personalItems} />
             </Section>
-          </div>
-          <div className="min-w-0">
-            {(isValid(data.proctor.name) ||
-              isValid(data.proctor.mobile) ||
-              isValid(data.proctor.email)) && (
-              <Section title="Proctor Details">
-                <ProctorCard
-                  data={data.proctor}
-                  shape={groupedShape(0, 1 + proctorContacts.length)}
+          )}
+          {addressItems.length > 0 && (
+            <Section title="Addresses">
+              {addressItems.map((item, index) => (
+                <AddressRow
+                  key={item.title}
+                  {...item}
+                  icon={
+                    item.title.toLowerCase().includes('permanent')
+                      ? 'home'
+                      : 'location_on'
+                  }
+                  shape={groupedShape(index, addressItems.length)}
                 />
-                {proctorContacts.map((item, index) => (
-                  <ListRow
-                    key={item.label}
-                    {...item}
-                    shape={groupedShape(index + 1, 1 + proctorContacts.length)}
-                  />
-                ))}
-              </Section>
-            )}
-          </div>
-          <div className="min-w-0">
-            {familyItems.length > 0 && (
-              <Section title="Family Details">
-                <ListRows items={familyItems} />
-              </Section>
-            )}
-          </div>
-          <div className="min-w-0">
-            {addressItems.length > 0 && (
-              <Section title="Addresses">
-                {addressItems.map((item, index) => (
-                  <AddressRow
-                    key={item.title}
-                    {...item}
-                    icon={
-                      item.title.toLowerCase().includes('permanent') ? (
-                        <Home className="h-6 w-6" />
-                      ) : (
-                        <LocationOn className="h-6 w-6" />
-                      )
-                    }
-                    shape={groupedShape(index, addressItems.length)}
-                  />
-                ))}
-              </Section>
-            )}
-          </div>
-          <div className="min-w-0">
-            {educationItems.length > 0 && (
-              <Section title="Education History">
-                <ListRows items={educationItems} />
-              </Section>
-            )}
-          </div>
+              ))}
+            </Section>
+          )}
+          {educationItems.length > 0 && (
+            <Section title="Education History">
+              <ListRows items={educationItems} />
+            </Section>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-5">
+          {academicItems.length > 0 && (
+            <Section title="Academic Information">
+              <ListRows items={academicItems} />
+            </Section>
+          )}
+          {residenceItems.length > 0 && (
+            <Section title="Campus Residence">
+              <ListRows items={residenceItems} />
+            </Section>
+          )}
+          {hasProctor && (
+            <Section title="Proctor Details">
+              <ProctorCard
+                data={data.proctor}
+                shape={groupedShape(0, 1 + proctorContacts.length)}
+              />
+              {proctorContacts.map((item, index) => (
+                <DetailRow
+                  key={item.label}
+                  {...item}
+                  shape={groupedShape(index + 1, 1 + proctorContacts.length)}
+                />
+              ))}
+            </Section>
+          )}
+          {familyItems.length > 0 && (
+            <Section title="Family Details">
+              <ListRows items={familyItems} />
+            </Section>
+          )}
         </div>
       </div>
     </div>

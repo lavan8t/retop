@@ -586,6 +586,11 @@ export class VTOPNetwork {
     const forCache = (value: any): any =>
       isProfileKey ? stripProfilePhotosForCache(value) : value;
 
+    const shouldSkipEmptyCache = (value: unknown) =>
+      (key.startsWith('marks_data_') || key.startsWith('da_courses_')) &&
+      Array.isArray(value) &&
+      value.length === 0;
+
     const doFetchAndCache = async () => {
       try {
         const data = await fetcher();
@@ -609,7 +614,9 @@ export class VTOPNetwork {
           if (parser && typeof data === 'string') {
             try {
               const parsed = parser(data);
-              setCachedData(userScopedKey, forCache(parsed));
+              if (!shouldSkipEmptyCache(parsed)) {
+                setCachedData(userScopedKey, forCache(parsed));
+              }
               return parsed;
             } catch (err) {
               // Raw HTML is not a valid parsed value: cache it and reads would
@@ -631,6 +638,16 @@ export class VTOPNetwork {
         this.inFlightRequests.delete(userScopedKey);
       }
     };
+
+    const isOffline = isOfflineNetworkEnv();
+    if (forceRefresh && !isOffline) {
+      if (this.inFlightRequests.has(userScopedKey)) {
+        return await this.inFlightRequests.get(userScopedKey)!;
+      }
+      const promise = doFetchAndCache();
+      this.inFlightRequests.set(userScopedKey, promise);
+      return await promise;
+    }
 
     const cachedInfo = await getCachedDataWithTimestamp<any>(
       userScopedKey,
@@ -662,8 +679,6 @@ export class VTOPNetwork {
 
       const age = Date.now() - (cachedInfo.timestamp || 0);
 
-      const isOffline = isOfflineNetworkEnv();
-
       let resolvedData = cachedInfo.data;
       if (typeof resolvedData === 'string' && parser) {
         try {
@@ -682,30 +697,23 @@ export class VTOPNetwork {
         return resolvedData;
       }
 
-      if (forceRefresh) {
-        if (this.inFlightRequests.has(userScopedKey)) {
-          return await this.inFlightRequests.get(userScopedKey)!;
+      if (shouldSkipEmptyCache(resolvedData)) {
+        await removeCacheKey(userScopedKey);
+      } else {
+        if (age > EXPIRY_MS) {
+          if (!this.inFlightRequests.has(userScopedKey)) {
+            console.log(`[VTOP Network] BG Fetch Triggered: ${userScopedKey}`);
+            const promise = doFetchAndCache();
+            this.inFlightRequests.set(userScopedKey, promise);
+            promise.catch((e) =>
+              console.warn(`BG Fetch Failed: ${userScopedKey}`, e),
+            );
+          }
         }
-        const promise = doFetchAndCache();
-        this.inFlightRequests.set(userScopedKey, promise);
-        return await promise;
-      }
 
-      if (age > EXPIRY_MS) {
-        if (!this.inFlightRequests.has(userScopedKey)) {
-          console.log(`[VTOP Network] BG Fetch Triggered: ${userScopedKey}`);
-          const promise = doFetchAndCache();
-          this.inFlightRequests.set(userScopedKey, promise);
-          promise.catch((e) =>
-            console.warn(`BG Fetch Failed: ${userScopedKey}`, e),
-          );
-        }
+        return resolvedData;
       }
-
-      return resolvedData;
     }
-
-    const isOffline = isOfflineNetworkEnv();
 
     if (isOffline) {
       // cache.ts already migrated any legacy generic copy into this scope.
@@ -1887,6 +1895,13 @@ export class VTOPNetwork {
   async getFacultyProfile(empId: string): Promise<string> {
     return this.fetchVtopApi('hrms/EmployeeSearch1ForStudent', {
       empId: empId.trim(),
+    });
+  }
+
+  /** Loads Dean and HoD details HTML from `/vtop/hrms/viewHodDeanDetails`. */
+  async getHodDeanDetails(): Promise<string> {
+    return this.fetchVtopApi('hrms/viewHodDeanDetails', {
+      verifyMenu: 'true',
     });
   }
 

@@ -444,11 +444,17 @@ export function scrapeUserProfile(doc: Document) {
     (typeof window !== 'undefined' &&
       window.location.hostname.includes('vtop.vitap.ac.in')) ||
     doc.documentElement.innerHTML.includes('vtop.vitap.ac.in');
-  const campus: 'Chennai' | 'Vellore' | 'VIT-AP' = isAP
+  const isBhopal =
+    (typeof window !== 'undefined' &&
+      window.location.hostname.includes('vtop.vitbhopal.ac.in')) ||
+    doc.documentElement.innerHTML.includes('vtop.vitbhopal.ac.in');
+  const campus: 'Chennai' | 'Vellore' | 'VIT-AP' | 'Bhopal' = isAP
     ? 'VIT-AP'
-    : isChennai
-      ? 'Chennai'
-      : 'Vellore';
+    : isBhopal
+      ? 'Bhopal'
+      : isChennai
+        ? 'Chennai'
+        : 'Vellore';
 
   let rawImg: string | undefined = undefined;
 

@@ -29,6 +29,7 @@ export interface DASlice {
     network: VTOPNetwork,
     classId: string,
     force?: boolean,
+    background?: boolean,
   ) => Promise<void>;
   setDaSelectedSem: (semId: string) => void;
 }
@@ -165,11 +166,12 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
     network: VTOPNetwork,
     classId: string,
     force = false,
+    background = false,
   ) => {
     const { status } = get();
     if (status === 'Demo Mode Active') return;
 
-    set({ daLoading: true, daError: null });
+    if (!background) set({ daLoading: true, daError: null });
     try {
       // Find which semester this course belongs to
       const latestId = latestDASemId(get().daSemesters);
@@ -188,12 +190,14 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
       }));
     } catch (e: any) {
       if (e.message !== 'OFFLINE_CACHE_MISS') {
-        set({ daError: e.message || 'Failed to fetch assignments' });
-      } else {
+        if (!background) {
+          set({ daError: e.message || 'Failed to fetch assignments' });
+        }
+      } else if (!background) {
         set({ status: 'Offline - Not Synced' });
       }
     } finally {
-      set({ daLoading: false });
+      if (!background) set({ daLoading: false });
     }
   },
 });

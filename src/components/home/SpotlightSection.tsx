@@ -29,10 +29,11 @@ export const SpotlightSection: React.FC<SpotlightSectionProps> = ({
     return null;
   }
 
-  // AP links only resolve on the AP origin; other campuses keep the Vellore base.
+  // Keep links scoped to the active campus origin.
+  const campus = currentCampus();
   const base =
-    currentCampus() === 'vitap'
-      ? getVtopBaseUrl('vitap')
+    campus === 'vitap' || campus === 'bhopal' || campus === 'chennai'
+      ? getVtopBaseUrl(campus)
       : 'https://vtop.vit.ac.in';
 
   const handleLinkClick = (item: SpotlightLinkItem) => {

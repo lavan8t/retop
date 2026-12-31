@@ -17,11 +17,17 @@ import {
   GOOGLE_CALENDAR_SCOPE,
   syncDraftsToGoogleCalendar,
 } from './utils/google-calendar';
+import {
+  buildOfflineRedirectUrl,
+  isOfflineNavigationError,
+  VTOP_HOSTNAMES,
+} from './utils/offlineNavigation';
 
 const VTOP_HOST_ORIGINS = [
   'https://vtop.vit.ac.in/*',
   'https://vtopcc.vit.ac.in/*',
   'https://vtop.vitap.ac.in/*',
+  'https://vtop.vitbhopal.ac.in/*',
   'https://getretop.web.app/*',
 ];
 
@@ -55,22 +61,35 @@ chrome.permissions?.onRemoved?.addListener?.(syncHostPermissionBadge);
 chrome.runtime.onInstalled.addListener((details) => {
   syncHostPermissionBadge();
   if (details.reason === 'install') {
-    // Open the web app as an onboarding screen on first install
-    chrome.tabs.create({ url: 'https://getretop.web.app/?installed=true' });
+    chrome.tabs.create({ url: 'https://vtop.vit.ac.in/vtop/' });
   }
 });
 
+// Redirect failed main-frame VTOP navigations straight to the extension's
+// offline.html so vtop.vit.ac.in opens cached data even with no internet.
+chrome.webNavigation?.onErrorOccurred?.addListener(
+  (details) => {
+    if (details.frameId !== 0 || details.tabId < 0) return;
+    const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    if (!isOfflineNavigationError(details.error, isOnline)) return;
+    const url = buildOfflineRedirectUrl(
+      chrome.runtime.getURL('offline.html'),
+      details.url,
+    );
+    try {
+      const res = chrome.tabs.update(details.tabId, { url });
+      if (res && typeof (res as any).catch === 'function') {
+        (res as any).catch(() => {});
+      }
+    } catch {}
+  },
+  { url: VTOP_HOSTNAMES.map((hostEquals) => ({ hostEquals })) },
+);
+
 chrome.action.onClicked.addListener(() => {
-  // No network: the toolbar is the app launcher. Open the offline page in its
-  // own window so it behaves like an installed PWA.
+  // No network: open cached offline data directly in a tab.
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    chrome.windows.create({
-      url: chrome.runtime.getURL('offline.html'),
-      type: 'popup',
-      width: 1100,
-      height: 820,
-      focused: true,
-    });
+    chrome.tabs.create({ url: chrome.runtime.getURL('offline.html') });
     return;
   }
   const openVtop = () => {
@@ -284,6 +303,7 @@ const clearDisabledHandler: MessageHandler = (
           'https://vtop.vit.ac.in/*',
           'https://vtopcc.vit.ac.in/*',
           'https://vtop.vitap.ac.in/*',
+          'https://vtop.vitbhopal.ac.in/*',
         ],
       },
       (tabs) => {
@@ -311,22 +331,23 @@ const openDisableHandler: MessageHandler = (
   return true;
 };
 
-const openOfflineHandler: MessageHandler = (
-  _message,
-  _sender,
-  sendResponse,
-) => {
-  const url = chrome.runtime.getURL('offline.html');
-  const win = chrome.windows?.create
-    ? chrome.windows.create({
-        url,
-        type: 'popup',
-        width: 1100,
-        height: 820,
-        focused: true,
-      })
-    : null;
-  if (!win) chrome.tabs.create({ url });
+const openOfflineHandler: MessageHandler = (_message, sender, sendResponse) => {
+  const url = buildOfflineRedirectUrl(
+    chrome.runtime.getURL('offline.html'),
+    sender.tab?.url || sender.url,
+  );
+  if (sender.tab?.id !== undefined && sender.tab.id >= 0) {
+    try {
+      const res = chrome.tabs.update(sender.tab.id, { url });
+      if (res && typeof (res as any).catch === 'function') {
+        (res as any).catch(() => chrome.tabs.create({ url }));
+      }
+    } catch {
+      chrome.tabs.create({ url });
+    }
+  } else {
+    chrome.tabs.create({ url });
+  }
   sendResponse({ success: true });
   return true;
 };

@@ -393,6 +393,44 @@ export default function DigitalAssignments({
     }
   }, [selectedClassId, daAssignments, fetchDAAssignments, network]);
 
+  // Gently preload assignments for remaining courses so next-due badges & sorting
+  // are ready without stressing VTOP (350ms spacing, skips already-cached entries).
+  useEffect(() => {
+    if (
+      !network ||
+      status === 'Demo Mode Active' ||
+      (typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
+      daCourses.length === 0
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const missing = daCourses.filter(
+      (c) =>
+        c.classId &&
+        c.classId !== selectedClassId &&
+        !useDataStore.getState().daAssignments[c.classId],
+    );
+    if (missing.length === 0) return;
+
+    (async () => {
+      for (let i = 0; i < missing.length; i++) {
+        if (cancelled) break;
+        const cid = missing[i].classId;
+        if (useDataStore.getState().daAssignments[cid]) continue;
+        if (i > 0) await new Promise((r) => setTimeout(r, 350));
+        if (cancelled) break;
+        await useDataStore
+          .getState()
+          .fetchDAAssignments(network, cid, false, true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [daCourses, status, network, selectedClassId]);
+
   const appendFiles = (incoming: File[]) => {
     if (incoming.length === 0) return;
     const unsupported = incoming.filter((f) => !isSupportedDAFile(f));
@@ -469,14 +507,40 @@ export default function DigitalAssignments({
   }, [daCourses, selectedClassId]);
 
   const { theoryCourses, labCourses } = useMemo(() => {
+    const courseDueRank = (course: DACourse): [number, number] => {
+      const assgns = daAssignments[course.classId];
+      if (!assgns || assgns.length === 0) return [3, Infinity];
+      const unsubmitted = assgns.filter((a) => !isAssignmentSubmitted(a));
+      if (unsubmitted.length === 0) return [3, Infinity];
+      const upcoming = unsubmitted
+        .filter((a) => !isAssignmentOverdue(a, nowMs))
+        .map((a) => getDueMs(a) ?? Infinity);
+      if (upcoming.length > 0) return [0, Math.min(...upcoming)];
+      const overdue = unsubmitted.map((a) => getDueMs(a) ?? Infinity);
+      return [1, Math.min(...overdue)];
+    };
+
+    const sortByNearestDue = (list: DACourse[]) =>
+      list
+        .map((course, idx) => ({ course, idx, rank: courseDueRank(course) }))
+        .sort((a, b) => {
+          if (a.rank[0] !== b.rank[0]) return a.rank[0] - b.rank[0];
+          if (a.rank[1] !== b.rank[1]) return a.rank[1] - b.rank[1];
+          return a.idx - b.idx;
+        })
+        .map((entry) => entry.course);
+
     const theory: DACourse[] = [];
     const lab: DACourse[] = [];
     for (const c of filteredCourses) {
       if (isLabCourse(c)) lab.push(c);
       else theory.push(c);
     }
-    return { theoryCourses: theory, labCourses: lab };
-  }, [filteredCourses]);
+    return {
+      theoryCourses: sortByNearestDue(theory),
+      labCourses: sortByNearestDue(lab),
+    };
+  }, [filteredCourses, daAssignments, nowMs]);
 
   const upcomingMobile = useMemo(() => {
     if (!isMobile) return [];
@@ -1478,9 +1542,20 @@ export default function DigitalAssignments({
                                 {assgn.maxMark && (
                                   <span>{assgn.maxMark} marks</span>
                                 )}
-                                {assgn.weightage && (
-                                  <span>Weightage: {assgn.weightage}</span>
-                                )}
+                                {assgn.weightage &&
+                                  (() => {
+                                    const maxVal = parseFloat(
+                                      assgn.maxMark || '',
+                                    );
+                                    const wtVal = parseFloat(assgn.weightage);
+                                    const same =
+                                      Number.isFinite(maxVal) &&
+                                      Number.isFinite(wtVal) &&
+                                      Math.abs(maxVal - wtVal) < 1e-4;
+                                    return same ? null : (
+                                      <span>Weightage: {assgn.weightage}</span>
+                                    );
+                                  })()}
                                 {!isSubmitted && assgn.dueDate && (
                                   <span
                                     className={

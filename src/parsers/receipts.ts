@@ -37,17 +37,26 @@ export function parseStudentReceipts(
 
   const table =
     doc.getElementById('dataTable') ||
-    Array.from(doc.querySelectorAll('table')).find((t) =>
-      (t.textContent || '').toLowerCase().includes('invoice'),
-    );
+    Array.from(doc.querySelectorAll('table')).find((t) => {
+      const text = (t.textContent || '').toLowerCase();
+      return text.includes('invoice') || text.includes('receipt');
+    });
 
   if (!table) {
     return validateParsed({ applno, regno, receipts: [] }, 'receipts');
   }
 
-  const headerCells = Array.from(table.querySelectorAll('thead th, tr th')).map(
+  let headerCells = Array.from(table.querySelectorAll('thead th, tr th')).map(
     (th) => clean(th.textContent).toLowerCase(),
   );
+  if (headerCells.length === 0) {
+    const firstRow = table.querySelector('tr');
+    if (firstRow) {
+      headerCells = Array.from(firstRow.querySelectorAll('td, th')).map((c) =>
+        clean(c.textContent).toLowerCase(),
+      );
+    }
+  }
   const colIdx = (match: string) =>
     headerCells.findIndex((h) => h.includes(match));
 
@@ -56,6 +65,7 @@ export function parseStudentReceipts(
   const dateIdx = colIdx('date');
   const amountIdx = colIdx('amount');
   const campusIdx = colIdx('campus');
+  const hasInvoiceCol = invoiceIdx >= 0;
 
   const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
   const rows =
@@ -68,18 +78,37 @@ export function parseStudentReceipts(
     const cell = (idx: number, fallback: number) =>
       clean(cols[idx >= 0 ? idx : fallback]?.textContent);
 
-    const invoiceNumber = cell(invoiceIdx, 0);
-    if (!invoiceNumber) continue;
+    const dupOnclick =
+      row
+        .querySelector('[onclick*="doDuplicateReceipt"]')
+        ?.getAttribute('onclick') || '';
+    const dupMatch = dupOnclick.match(
+      /doDuplicateReceipt\s*\(\s*['"]([^'"]+)['"]/i,
+    );
+    const duplicateReceiptNo = dupMatch?.[1]?.trim() || undefined;
 
-    const amountRaw = cell(amountIdx, 3).replace(/,/g, '');
+    const receiptNumber = cell(receiptIdx, hasInvoiceCol ? 1 : 0);
+    const invoiceNumber = hasInvoiceCol
+      ? cell(invoiceIdx, 0)
+      : duplicateReceiptNo || receiptNumber;
+    if (!invoiceNumber) continue;
+    if (
+      /^receipt\s*(number|no\.?)$/i.test(receiptNumber) ||
+      /^invoice\s*(number|no\.?)$/i.test(invoiceNumber)
+    ) {
+      continue;
+    }
+
+    const amountRaw = cell(amountIdx, hasInvoiceCol ? 3 : 2).replace(/,/g, '');
     const amount = Number.parseFloat(amountRaw);
 
     receipts.push({
       invoiceNumber,
-      receiptNumber: cell(receiptIdx, 1),
-      date: cell(dateIdx, 2),
+      receiptNumber,
+      date: cell(dateIdx, hasInvoiceCol ? 2 : 1),
       amount: Number.isFinite(amount) ? amount : 0,
-      campus: cell(campusIdx, 4),
+      campus: cell(campusIdx, hasInvoiceCol ? 4 : 3),
+      ...(duplicateReceiptNo ? { duplicateReceiptNo } : {}),
     });
   }
 

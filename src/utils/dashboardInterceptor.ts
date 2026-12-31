@@ -8,6 +8,7 @@ import {
 } from '../parsers/dashboard';
 import { parseEvents } from '../parsers/events';
 import { useDataStore } from '../store/dataStore';
+import { isVtopHost } from './campus';
 
 // ── Intercept Signal Registry ─────────────────────────────────────────────────
 // Resolvers keyed by cache key. Allows waitForIntercepted() to await VTOP's own
@@ -25,8 +26,7 @@ export function waitForIntercepted(
     (typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
     (typeof navigator !== 'undefined' && !navigator.onLine) ||
     (typeof location !== 'undefined' &&
-      !location.hostname.includes('vit.ac.in') &&
-      !location.hostname.includes('vitap.ac.in') &&
+      !isVtopHost(location.hostname) &&
       !location.protocol.includes('chrome-extension') &&
       !location.protocol.includes('moz-extension'));
 

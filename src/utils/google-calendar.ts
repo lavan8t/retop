@@ -11,7 +11,7 @@ import {
   CalendarEvent,
   CalendarMonthPreview,
 } from '../types/vtop';
-import { CAMPUS_SLOTS, CAMPUS_SLOT_TIMINGS } from './timetable-slots';
+import { getCampusSlots, getCampusSlotTimings } from './timetable-slots';
 import { getCourseSlotOccurrences } from './ical-export';
 import { ExamGroup } from '../parsers/exam-schedule';
 
@@ -303,13 +303,14 @@ export const buildCalendarDrafts = ({
 }: BuildDraftsOptions): CalendarDraft[] => {
   const drafts: CalendarDraft[] = [];
 
+  const slotsMap = getCampusSlots();
+  const slotTimings = getCampusSlotTimings();
   for (const course of courses) {
     const code = clean(course.code);
     for (const occ of getCourseSlotOccurrences(course)) {
       const slotLabel =
-        CAMPUS_SLOTS[occ.dayName]?.[occ.isLab ? 'Lab' : 'Theory']?.[occ.colIdx];
-      const timings =
-        CAMPUS_SLOT_TIMINGS[occ.isLab ? 'Lab' : 'Theory']?.[occ.colIdx];
+        slotsMap[occ.dayName]?.[occ.isLab ? 'Lab' : 'Theory']?.[occ.colIdx];
+      const timings = slotTimings[occ.isLab ? 'Lab' : 'Theory']?.[occ.colIdx];
       if (!slotLabel || slotLabel === '-' || !timings) continue;
       const when = nextOccurrence(occ.dayName, timings.start, timings.end, now);
       if (!when) continue;

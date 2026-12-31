@@ -30,8 +30,32 @@ const HISTORY_DAYS = 30;
 
 const today = () => toIsoDate(new Date());
 
-/** VTOP expects dd/mm/yyyy; the native date input holds yyyy-mm-dd. */
-const toVtopDate = (iso: string) => {
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/** VIT-AP expects dd/mm/yyyy; Bhopal uses bootstrap datepicker's dd-M-yyyy. */
+const toVtopDate = (iso: string, campus = currentCampus()) => {
+  const [year, month, day] = iso.split('-');
+  if (campus === 'bhopal') {
+    const mon = MONTHS[Math.max(0, parseInt(month, 10) - 1)] || month;
+    return `${day}-${mon}-${year}`;
+  }
+  return `${day}/${month}/${year}`;
+};
+
+const toDisplayDate = (iso: string) => {
   const [year, month, day] = iso.split('-');
   return `${day}/${month}/${year}`;
 };
@@ -69,7 +93,8 @@ const StateTile = ({
 );
 
 export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
-  const isAp = currentCampus() === 'vitap';
+  const campus = currentCampus();
+  const isSupported = campus === 'vitap' || campus === 'bhopal';
   const authId =
     network.authorizedID ||
     (typeof localStorage !== 'undefined'
@@ -97,7 +122,7 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
   /** Single-day search: past dates are cache-first, today always goes to VTOP. */
   const load = useCallback(
     async (force = false) => {
-      if (!isAp || !date) return;
+      if (!isSupported || !date) return;
       setState('loading');
       setError('');
       setMode('search');
@@ -107,18 +132,18 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
           const cached = await readBiometricCache(authId, date);
           if (cached) {
             setPunches(cached);
-            markCached(toVtopDate(date));
+            markCached(toDisplayDate(date));
             setState('done');
             return;
           }
         }
         const parsed = parseBiometricHistory(
-          await network.getBiometricHistory(toVtopDate(date)),
+          await network.getBiometricHistory(toVtopDate(date, campus)),
         );
         setPunches(parsed);
         if (past) {
           await writeBiometricCache(authId, date, parsed);
-          markCached(toVtopDate(date));
+          markCached(toDisplayDate(date));
         }
         setState('done');
       } catch (e: any) {
@@ -127,12 +152,12 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
         setState('error');
       }
     },
-    [isAp, date, network, authId, markCached],
+    [isSupported, campus, date, network, authId, markCached],
   );
 
   /** Sequential single-day fetches; VTOP only accepts one fromDate per request. */
   const loadPastHistory = useCallback(async () => {
-    if (!isAp) return;
+    if (!isSupported) return;
     cancelRef.current = false;
     const dates = recentPastDates(HISTORY_DAYS);
     setMode('history');
@@ -148,12 +173,14 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
     let fetched = 0;
     for (const iso of dates) {
       if (cancelRef.current) break;
-      const day = toVtopDate(iso);
+      const day = toDisplayDate(iso);
       try {
         const cached = await readBiometricCache(authId, iso);
         const parsed = cached
           ? cached
-          : parseBiometricHistory(await network.getBiometricHistory(day));
+          : parseBiometricHistory(
+              await network.getBiometricHistory(toVtopDate(iso, campus)),
+            );
         if (!cached) await writeBiometricCache(authId, iso, parsed);
         collected.push(...parsed);
         markCached(day);
@@ -165,7 +192,7 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
       setHistory([...collected]);
     }
     setHistoryState('done');
-  }, [isAp, authId, network, markCached]);
+  }, [isSupported, campus, authId, network, markCached]);
 
   const cancelHistory = useCallback(() => {
     cancelRef.current = true;
@@ -181,7 +208,7 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
       setError('');
       try {
         const parsed = parseBiometricHistory(
-          await network.getBiometricHistory(day),
+          await network.getBiometricHistory(toVtopDate(iso, campus)),
         );
         await writeBiometricCache(authId, iso, parsed);
         markCached(day);
@@ -199,7 +226,7 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
         setRefreshingDate(null);
       }
     },
-    [network, authId, mode, refreshingDate, markCached],
+    [network, campus, authId, mode, refreshingDate, markCached],
   );
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -234,7 +261,7 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
     }
     if (state === 'loading') return 'Loading punches…';
     if (state === 'done')
-      return `${punches.length} punch${punches.length === 1 ? '' : 'es'} on ${toVtopDate(date)}`;
+      return `${punches.length} punch${punches.length === 1 ? '' : 'es'} on ${toDisplayDate(date)}`;
     return '';
   })();
 
@@ -242,11 +269,11 @@ export const BiometricPage: React.FC<BiometricPageProps> = ({ network }) => {
     <div className="h-full flex flex-col bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface) overflow-hidden text-left">
       <div className="flex-1 overflow-y-auto custom-scrollbar px-4 md:px-8 lg:px-10 xl:px-12 pb-32 pt-4">
         <div className="mx-auto w-full max-w-3xl flex flex-col gap-4">
-          {!isAp ? (
+          {!isSupported ? (
             <EmptyState
               icon={() => <MtrlIcon name="face" className="text-[40px]" />}
-              msg="Only available on VIT-AP"
-              subMsg="The Biometric Log is an AP-campus feature and cannot be used on this campus."
+              msg="Only available on VIT-AP and VIT Bhopal"
+              subMsg="The Biometric Log is not available on this campus."
             />
           ) : (
             <>

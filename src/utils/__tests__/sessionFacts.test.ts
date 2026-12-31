@@ -159,6 +159,16 @@ describe('session facts', () => {
     expect(
       extractRegNoFromHtml(`<input id="authorizedIDX" value="${uuid}">`),
     ).toBeNull();
+    expect(
+      extractRegNoFromHtml(
+        `<input id="authorizedIDX" value="${uuid}"><span class="navbar-text">24BDS0155 - STUDENT NAME</span>`,
+      ),
+    ).toBe('24BDS0155');
+    expect(
+      extractRegNoFromHtml(
+        `<script>var x = { name: "authorizedID", value: "24BDS0155" };</script>`,
+      ),
+    ).toBe('24BDS0155');
 
     document.body.innerHTML = `
       <input name="_csrf" value="fresh-token-2">

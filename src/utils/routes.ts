@@ -58,9 +58,11 @@ export const getDestinationView = (
   // 3. Curriculum
   if (
     lowerTitle === 'curriculum' ||
+    lowerTitle === 'my curriculum' ||
     lowerTitle === 'programme curriculum' ||
     lowerTitle === 'curriculum & syllabus' ||
-    lowerUrl.includes('curriculumsyllabus')
+    lowerUrl.includes('curriculumsyllabus') ||
+    lowerUrl.includes('academics/common/curriculum')
   ) {
     return 'curriculum';
   }
@@ -155,7 +157,7 @@ export const getDestinationView = (
     return 'lateHour';
   }
 
-  // 13. Biometric Log (VIT-AP only)
+  // 13. Biometric Log (VIT-AP & VIT Bhopal)
   if (lowerTitle.includes('biometric') || lowerUrl.includes('biometric')) {
     return 'biometric';
   }
@@ -218,11 +220,11 @@ export interface NavDestination {
   icon: string;
 }
 
-/** Pages backed by an endpoint that only exists on a specific campus. */
+/** Pages backed by an endpoint that only exists on specific campuses. */
 export const isViewAvailableOnCampus = (
   view: ViewType,
   campus: string,
-): boolean => view !== 'biometric' || campus === 'vitap';
+): boolean => view !== 'biometric' || campus === 'vitap' || campus === 'bhopal';
 
 export const NAV_DESTINATIONS: readonly NavDestination[] = [
   { view: 'dashboard', label: 'Home', icon: 'home' },

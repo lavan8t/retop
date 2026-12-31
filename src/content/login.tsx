@@ -119,15 +119,13 @@ const BrandHeader: React.FC = () => {
   );
 };
 
-/** Bottom-left escape hatch: opens the extension's own offline app window. */
+/** Bottom-left escape hatch: opens cached offline data in the current tab. */
 const OfflineLink: React.FC = () => {
   const openOffline = () => {
     const fallback = () => {
       try {
-        window.open(getExtUrl('offline.html'), '_blank', 'noopener');
-      } catch {
-        window.open('https://getretop.web.app/', '_blank', 'noopener');
-      }
+        window.location.assign(getExtUrl('offline.html'));
+      } catch {}
     };
 
     let answered = false;
@@ -145,7 +143,7 @@ const OfflineLink: React.FC = () => {
       done(false);
     }
 
-    // If the background never answers, still open the app window.
+    // If the background never answers, still open offline data in place.
     setTimeout(() => done(false), 1500);
   };
 
@@ -153,11 +151,11 @@ const OfflineLink: React.FC = () => {
     <button
       type="button"
       onClick={openOffline}
-      title="Open the offline retop app"
+      title="View cached VTOP data offline"
       className="fixed bottom-5 left-6 z-[99999] pointer-events-auto text-xs font-bold text-(--accent-base) hover:text-(--accent-hover) hover:underline underline-offset-4 transition-colors bg-transparent border-0 p-0 cursor-pointer"
       style={GSF}
     >
-      No internet?
+      View offline data
     </button>
   );
 };

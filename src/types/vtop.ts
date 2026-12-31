@@ -531,6 +531,8 @@ export interface PaymentReceipt {
   date: string;
   amount: number;
   campus: string;
+  /** Set on campuses (e.g. Bhopal) that fetch receipts via dupReceiptNewP2P. */
+  duplicateReceiptNo?: string;
 }
 
 export interface PaymentReceiptsData {

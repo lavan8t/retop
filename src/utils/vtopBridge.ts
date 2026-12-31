@@ -48,7 +48,7 @@ export function isNativeAndroidBridgeAvailable(): boolean {
  */
 export function isLiveVtopContext(): boolean {
   try {
-    return /(^|\.)(vtop(cc)?\.vit\.ac\.in|vtop\.vitap\.ac\.in)$/.test(
+    return /(^|\.)(vtop(cc)?\.vit\.ac\.in|vtop\.vitap\.ac\.in|vtop\.vitbhopal\.ac\.in)$/.test(
       window.location.hostname,
     );
   } catch {

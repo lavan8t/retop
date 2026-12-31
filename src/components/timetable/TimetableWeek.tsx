@@ -1,6 +1,11 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { TimetableCourse, CourseSummary } from '../../types/vtop';
-import { getGridPositions, DAYS } from '../../utils/timetable-slots';
+import {
+  getGridPositions,
+  getCampusSlotTimings,
+  DAYS,
+} from '../../utils/timetable-slots';
+import { currentCampus } from '../../utils/campus';
 import { Pill } from '../ui/Pill';
 import { MtrlButtonGroup, MtrlIcon } from '../mtrl';
 import {
@@ -25,12 +30,15 @@ export const TimetableWeek = React.memo(
 
     onSelectCourse?: (code: string) => void;
   }) => {
+    const campus = currentCampus();
+    const slotTimings = getCampusSlotTimings(campus);
+
     const activeDays = useMemo(() => {
       const hasSaturday = courses.some((c) =>
-        getGridPositions(c.slot).some((p) => p.day === 5),
+        getGridPositions(c.slot, campus).some((p) => p.day === 5),
       );
       return hasSaturday ? DAYS.slice(0, 6) : DAYS.slice(0, 5);
-    }, [courses]);
+    }, [courses, campus]);
 
     const [now, setNow] = useState(new Date());
     // Clamp into the rendered buttons: Saturdays only exist when a course
@@ -70,48 +78,57 @@ export const TimetableWeek = React.memo(
       activeDays.forEach((_, i) => (map[i] = {}));
 
       courses.forEach((course) => {
-        const positions = getGridPositions(course.slot);
+        const positions = getGridPositions(course.slot, campus);
         positions.forEach((pos) => {
-          let startHour = -1;
-          if (pos.col <= 4) startHour = 8 + pos.col;
-          else if (pos.col === 5) startHour = 12;
-          else if (pos.col === 6) startHour = 13;
-          else if (pos.col >= 7) startHour = 14 + (pos.col - 7);
-
-          if (startHour !== -1 && map[pos.day]) {
-            map[pos.day][startHour] = course;
+          if (map[pos.day]) {
+            map[pos.day][pos.col] = course;
           }
         });
       });
       return map;
-    }, [courses, activeDays]);
+    }, [courses, activeDays, campus]);
+
+    const formatSlotRange = (
+      startCol: number,
+      endCol: number,
+      course: TimetableCourse,
+    ) => {
+      const mode =
+        course.type.includes('Lab') && slotTimings.Lab[startCol]?.start !== '-'
+          ? 'Lab'
+          : 'Theory';
+      const start = slotTimings[mode][startCol]?.start || '';
+      const end = slotTimings[mode][endCol]?.end || '';
+      return { start, end };
+    };
 
     const mergeEvents = (
-      events: { hour: number; course: TimetableCourse }[],
+      events: { col: number; course: TimetableCourse }[],
     ) => {
       const merged: {
-        startHour: number;
-        endHour: number;
+        startCol: number;
+        endCol: number;
         course: TimetableCourse;
       }[] = [];
       events.forEach((evt) => {
         if (merged.length === 0) {
           merged.push({
-            startHour: evt.hour,
-            endHour: evt.hour + 1,
+            startCol: evt.col,
+            endCol: evt.col,
             course: evt.course,
           });
         } else {
           const last = merged[merged.length - 1];
           if (
             last.course.code === evt.course.code &&
-            last.course.type === evt.course.type
+            last.course.type === evt.course.type &&
+            evt.col === last.endCol + 1
           ) {
-            last.endHour = evt.hour + 1;
+            last.endCol = evt.col;
           } else {
             merged.push({
-              startHour: evt.hour,
-              endHour: evt.hour + 1,
+              startCol: evt.col,
+              endCol: evt.col,
               course: evt.course,
             });
           }
@@ -122,11 +139,11 @@ export const TimetableWeek = React.memo(
 
     const mobileActiveEvents = useMemo(() => {
       const rawEvents = Object.entries(schedule[selectedDay] || {})
-        .map(([hourStr, course]) => ({
-          hour: parseInt(hourStr),
+        .map(([colStr, course]) => ({
+          col: parseInt(colStr),
           course,
         }))
-        .sort((a, b) => a.hour - b.hour);
+        .sort((a, b) => a.col - b.col);
       return mergeEvents(rawEvents);
     }, [schedule, selectedDay]);
 
@@ -169,8 +186,13 @@ export const TimetableWeek = React.memo(
               ) : (
                 <div key="timeline" className="space-y-3">
                   {mobileActiveEvents.map(
-                    ({ startHour, endHour, course }, idx) => {
+                    ({ startCol, endCol, course }, idx) => {
                       const isLab = course.type.includes('Lab');
+                      const { start, end } = formatSlotRange(
+                        startCol,
+                        endCol,
+                        course,
+                      );
                       const lastCharMatch = course.code.match(/[a-zA-Z]+$/);
                       const courseBadge = lastCharMatch
                         ? lastCharMatch[0].slice(-1).toUpperCase()
@@ -181,7 +203,7 @@ export const TimetableWeek = React.memo(
                       return (
                         <button
                           data-tile="true"
-                          key={`${selectedDay}-${startHour}`}
+                          key={`${selectedDay}-${startCol}`}
                           onClick={(e) => {
                             const rect =
                               e.currentTarget.getBoundingClientRect();
@@ -195,21 +217,15 @@ export const TimetableWeek = React.memo(
                           {/* Timing Column */}
                           <div className="w-22 shrink-0 flex flex-col items-center justify-center bg-(--bg-main) px-2 py-3 rounded-2xl">
                             <span className="font-black font-mono text-xs text-(--text-main) text-center whitespace-nowrap">
-                              {formatTimeStr(
-                                `${startHour < 10 ? '0' + startHour : startHour}:00`,
-                                use24HourTime,
-                              )}
+                              {formatTimeStr(start, use24HourTime)}
                             </span>
-                            {endHour - startHour > 1 && (
+                            {end && end !== '-' && (
                               <>
                                 <span className="text-[10px] text-(--text-muted) font-bold my-0.5">
                                   to
                                 </span>
                                 <span className="font-black font-mono text-xs text-(--text-muted) text-center whitespace-nowrap">
-                                  {formatTimeStr(
-                                    `${endHour < 10 ? '0' + endHour : endHour}:00`,
-                                    use24HourTime,
-                                  )}
+                                  {formatTimeStr(end, use24HourTime)}
                                 </span>
                               </>
                             )}
@@ -253,11 +269,11 @@ export const TimetableWeek = React.memo(
           {activeDays.map((day, i) => {
             const dayEvents = mergeEvents(
               Object.entries(schedule[i] || {})
-                .map(([hourStr, course]) => ({
-                  hour: parseInt(hourStr),
+                .map(([colStr, course]) => ({
+                  col: parseInt(colStr),
                   course,
                 }))
-                .sort((a, b) => a.hour - b.hour),
+                .sort((a, b) => a.col - b.col),
             );
 
             return (
@@ -285,11 +301,16 @@ export const TimetableWeek = React.memo(
                       </span>
                     </div>
                   ) : (
-                    dayEvents.map(({ startHour, endHour, course }) => {
+                    dayEvents.map(({ startCol, endCol, course }) => {
                       const isLab = course.type.includes('Lab');
+                      const { start } = formatSlotRange(
+                        startCol,
+                        endCol,
+                        course,
+                      );
                       return (
                         <button
-                          key={`${day}-${startHour}`}
+                          key={`${day}-${startCol}`}
                           data-tile="true"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -311,10 +332,7 @@ export const TimetableWeek = React.memo(
                               {getCourseAcronym(course.title)}
                             </span>
                             <span className="text-[11px] font-medium text-(--mtrl-sys-color-on-surface-variant) shrink-0">
-                              {formatTimeStr(
-                                `${startHour < 10 ? '0' + startHour : startHour}:00`,
-                                use24HourTime,
-                              )}
+                              {formatTimeStr(start, use24HourTime)}
                             </span>
                           </div>
 

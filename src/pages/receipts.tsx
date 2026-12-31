@@ -84,6 +84,8 @@ export const ReceiptsPage: React.FC<ReceiptsPageProps> = ({ network }) => {
         receipt.invoiceNumber,
         data.applno,
         data.regno,
+        false,
+        receipt.duplicateReceiptNo,
       );
       const imageUrl = parseReceiptImageDataUrl(html);
       if (!imageUrl) {

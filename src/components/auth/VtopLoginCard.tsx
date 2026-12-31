@@ -13,11 +13,12 @@ import {
   CachedUser,
   SyncProgress,
 } from '../../utils/syncOrchestrator';
+import { removeStorageKeys } from '../../utils/storageAdapter';
 import {
-  getStorageData,
-  setStorageData,
-  removeStorageKeys,
-} from '../../utils/storageAdapter';
+  clearSavedCredentials,
+  loadSavedCredentials,
+  saveCredentials,
+} from '../../utils/savedCredentials';
 import {
   normalizeCaptcha,
   normalizeUsername,
@@ -31,7 +32,7 @@ import {
   REGULAR_CAPTCHA_EXHAUSTED_MESSAGE,
 } from '../../utils/regularCaptchaRetry';
 
-const REMEMBERED_USER_KEY = 'retop_remembered_username';
+const LEGACY_REMEMBERED_USER_KEY = 'retop_remembered_username';
 
 export interface VtopLoginCardProps {
   initialCampus?: VtopCampus;
@@ -76,7 +77,7 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
   const [captchaWiggle, setCaptchaWiggle] = useState(false);
   const [isTitleHovered, setIsTitleHovered] = useState(false);
   const [isSolvingCaptcha, setIsSolvingCaptcha] = useState(false);
-  const [rememberUsername, setRememberUsername] = useState(false);
+  const [savePassword, setSavePassword] = useState(false);
   const [otpContext, setOtpContext] = useState<
     LoginResult['otpContext'] | null
   >(null);
@@ -163,13 +164,18 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
     setErrorFields((prev) => prev.filter((f) => f !== field));
   };
 
-  const completeLogin = async (result: LoginResult, loginUser: string) => {
+  const completeLogin = async (
+    result: LoginResult,
+    loginUser: string,
+    loginPassword: string,
+  ) => {
     clearErrors();
     try {
-      if (rememberUsername) {
-        await setStorageData({ [REMEMBERED_USER_KEY]: loginUser });
+      await removeStorageKeys([LEGACY_REMEMBERED_USER_KEY]);
+      if (savePassword) {
+        await saveCredentials(campus, loginUser, loginPassword);
       } else {
-        await removeStorageKeys([REMEMBERED_USER_KEY]);
+        await clearSavedCredentials(campus);
       }
     } catch {}
 
@@ -298,22 +304,25 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
     fetchInitialCaptcha(campus);
   }, [campus]);
 
-  // Restore a username the user asked us to remember.
+  // Restore saved credentials for this campus from extension-isolated storage.
   useEffect(() => {
     let cancelled = false;
-    getStorageData([REMEMBERED_USER_KEY])
-      .then((data) => {
-        const saved = data[REMEMBERED_USER_KEY];
-        if (!cancelled && typeof saved === 'string' && saved) {
-          setUsername(saved);
-          setRememberUsername(true);
+    loadSavedCredentials(campus)
+      .then((saved) => {
+        if (cancelled) return;
+        if (saved) {
+          setUsername(saved.username);
+          setPassword(saved.password);
+          setSavePassword(true);
+        } else {
+          setSavePassword(false);
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [campus]);
 
   // Auto-solve the CAPTCHA, as the old enhanceLegacyLogin poll did. Re-runs on
   // every new image — VTOP rotates the CAPTCHA after each attempt — so a failed
@@ -432,7 +441,7 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
           return;
         }
 
-        await completeLogin(result, trimmedUser);
+        await completeLogin(result, trimmedUser, trimmedPass);
       } catch (err: any) {
         console.error('[VtopLoginCard] Login error:', err);
         showError(
@@ -470,7 +479,7 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
       }
       setOtpContext(null);
       setOtpCode('');
-      await completeLogin(result, otpContext.username);
+      await completeLogin(result, otpContext.username, password);
     } catch (err: any) {
       showError(err?.message || 'Verification failed.', ['general']);
       setIsSubmitting(false);
@@ -525,11 +534,16 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
             />
             <label>Verification code</label>
           </div>
-          {errorMessage && (
-            <p className="text-xs text-(--mtrl-sys-color-error)">
-              {errorMessage}
-            </p>
-          )}
+          <div className="min-h-8 flex items-start" aria-live="polite">
+            {errorMessage && (
+              <p
+                role="alert"
+                className="text-xs leading-4 text-(--mtrl-sys-color-error)"
+              >
+                {errorMessage}
+              </p>
+            )}
+          </div>
           <button
             type="submit"
             disabled={isSubmitting || otpCode.length !== 6}
@@ -616,22 +630,26 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
           </div>
           {fieldErrorText('password')}
 
-          {/* Remember username */}
+          {/* Save password */}
           <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
             <MtrlCheckbox
-              checked={rememberUsername}
+              checked={savePassword}
               disabled={isSubmitting}
               onChange={(checked) => {
-                setRememberUsername(checked);
-                if (!checked)
-                  removeStorageKeys([REMEMBERED_USER_KEY]).catch(() => {});
+                setSavePassword(checked);
+                if (!checked) {
+                  clearSavedCredentials(campus).catch(() => {});
+                  removeStorageKeys([LEGACY_REMEMBERED_USER_KEY]).catch(
+                    () => {},
+                  );
+                }
               }}
             />
             <span
               className="text-xs text-(--text-muted)"
               style={{ fontVariationSettings: '"wght" 400, "wdth" 100' }}
             >
-              Remember username
+              Save password
             </span>
           </label>
 
@@ -699,7 +717,22 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
               </label>
             </div>
           </div>
-          {fieldErrorText('captcha')}
+          {/* Fixed-height status/error slot so appearing/changing messages never shift the form. */}
+          <div
+            className="min-h-10 flex items-start"
+            style={{ marginTop: '-0.25rem' }}
+            aria-live="polite"
+          >
+            {errorMessage && firstErrorField === 'captcha' && (
+              <p
+                role="alert"
+                className="text-xs leading-4 text-left m-0"
+                style={{ color: 'var(--color-error, #ef4444)' }}
+              >
+                {errorMessage}
+              </p>
+            )}
+          </div>
 
           {/* Sync Progress Indicator */}
           {syncProgress && (

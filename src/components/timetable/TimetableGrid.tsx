@@ -3,9 +3,11 @@ import { TimetableCourse, CourseSummary } from '../../types/vtop';
 import {
   getGridPositions,
   DAYS,
-  CAMPUS_SLOT_TIMINGS,
-  CAMPUS_SLOTS,
+  getCampusSlotTimings,
+  getCampusSlots,
+  getCampusLunchCol,
 } from '../../utils/timetable-slots';
+import { currentCampus } from '../../utils/campus';
 import {
   getCourseAcronym,
   formatTimeStr,
@@ -51,14 +53,23 @@ export const TimetableGrid = React.memo(
       return () => window.removeEventListener('click', handleDocumentClick);
     }, []);
 
+    const campus = currentCampus();
+    const slotTimings = getCampusSlotTimings(campus);
+    const campusSlots = getCampusSlots(campus);
+    const lunchCol = getCampusLunchCol(campus);
+    const colCount = slotTimings.Theory.length;
+    const isBhopal = campus === 'bhopal';
+    const beforeLunchCols = lunchCol;
+    const afterLunchCols = colCount - lunchCol - 1;
+
     // Logic for the 6 Days (Mon - Sat)
     const activeDays = useMemo(() => {
       const hasSaturday = courses.some((c) =>
-        getGridPositions(c.slot).some((p) => p.day === 5),
+        getGridPositions(c.slot, campus).some((p) => p.day === 5),
       );
       const indices = hasSaturday ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
       return indices.map((i) => DAYS[i]);
-    }, [courses]);
+    }, [courses, campus]);
 
     const gridCells: React.ReactNode[] = [];
 
@@ -77,8 +88,8 @@ export const TimetableGrid = React.memo(
     );
 
     // Headers
-    Array.from({ length: 14 }).forEach((_, i) => {
-      if (i === 6) {
+    Array.from({ length: colCount }).forEach((_, i) => {
+      if (i === lunchCol) {
         gridCells.push(
           <div
             key={`h-${i}`}
@@ -90,8 +101,8 @@ export const TimetableGrid = React.memo(
         return;
       }
 
-      const th = CAMPUS_SLOT_TIMINGS.Theory[i];
-      const lb = CAMPUS_SLOT_TIMINGS.Lab[i];
+      const th = slotTimings.Theory[i];
+      const lb = slotTimings.Lab[i];
       const isSame = th.start === lb.start && th.end === lb.end;
       const thStr =
         th.start !== '-'
@@ -105,7 +116,7 @@ export const TimetableGrid = React.memo(
       let hasTheory = false;
       let hasLab = false;
       courses.forEach((c) => {
-        if (getGridPositions(c.slot).some((p) => p.col === i)) {
+        if (getGridPositions(c.slot, campus).some((p) => p.col === i)) {
           if (c.type.includes('Lab')) hasLab = true;
           else hasTheory = true;
         }
@@ -117,7 +128,7 @@ export const TimetableGrid = React.memo(
           className="sticky top-0 z-20 flex flex-col items-center justify-center gap-0.5 bg-(--bg-main) px-2 w-full h-full py-1"
         >
           <div className="absolute top-full left-0 right-0 h-4 md:h-6 bg-linear-to-b from-(--bg-main) to-transparent pointer-events-none" />
-          {isSame && thStr && (hasTheory || hasLab) ? (
+          {(isSame || isBhopal) && thStr && (hasTheory || hasLab) ? (
             <span className="text-[10px] md:text-xs font-bold text-(--text-muted) whitespace-nowrap">
               {thStr}
             </span>
@@ -160,8 +171,8 @@ export const TimetableGrid = React.memo(
         </div>,
       );
 
-      for (let colIdx = 0; colIdx < 14; colIdx++) {
-        if (colIdx === 6) {
+      for (let colIdx = 0; colIdx < colCount; colIdx++) {
+        if (colIdx === lunchCol) {
           if (dIdx === 0) {
             const rowsToSpan = activeDays.length;
             gridCells.push(
@@ -188,7 +199,7 @@ export const TimetableGrid = React.memo(
         }
 
         const activeCourses = courses.filter((c) =>
-          getGridPositions(c.slot).some(
+          getGridPositions(c.slot, campus).some(
             (p) => p.day === dIdx && p.col === colIdx,
           ),
         );
@@ -206,9 +217,9 @@ export const TimetableGrid = React.memo(
 
           let colSpan = 1;
           // Look ahead to merge identical adjacent blocks (especially for labs)
-          while (colIdx + colSpan < 14 && colIdx + colSpan !== 6) {
+          while (colIdx + colSpan < colCount && colIdx + colSpan !== lunchCol) {
             const nextCourses = courses.filter((c) =>
-              getGridPositions(c.slot).some(
+              getGridPositions(c.slot, campus).some(
                 (p) => p.day === dIdx && p.col === colIdx + colSpan,
               ),
             );
@@ -299,12 +310,12 @@ export const TimetableGrid = React.memo(
             >
               <div className="w-full h-full rounded-2xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors duration-fast delay-75 flex items-center justify-center">
                 <span className="text-[10px] md:text-xs font-bold text-(--text-muted) opacity-0 group-hover/grid:opacity-50 group-hover/empty:opacity-100 transition-opacity duration-fast text-center flex flex-col pointer-events-none">
-                  <span>{CAMPUS_SLOTS[day as string]?.Theory[colIdx]}</span>
-                  {CAMPUS_SLOTS[day as string]?.Lab[colIdx] !== '-' &&
-                    CAMPUS_SLOTS[day as string]?.Lab[colIdx] !==
-                      CAMPUS_SLOTS[day as string]?.Theory[colIdx] && (
+                  <span>{campusSlots[day as string]?.Theory[colIdx]}</span>
+                  {campusSlots[day as string]?.Lab[colIdx] !== '-' &&
+                    campusSlots[day as string]?.Lab[colIdx] !==
+                      campusSlots[day as string]?.Theory[colIdx] && (
                       <span className="text-[8px] mt-0.5">
-                        {CAMPUS_SLOTS[day as string]?.Lab[colIdx]}
+                        {campusSlots[day as string]?.Lab[colIdx]}
                       </span>
                     )}
                 </span>
@@ -326,8 +337,13 @@ export const TimetableGrid = React.memo(
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             <div
-              className="grid min-w-400 md:min-w-475 xl:min-w-550 h-full grid-cols-[40px_repeat(6,minmax(0,1fr))_32px_repeat(7,minmax(0,1fr))] md:grid-cols-[50px_repeat(6,minmax(0,1fr))_40px_repeat(7,minmax(0,1fr))]"
+              className={
+                isBhopal
+                  ? 'grid min-w-240 md:min-w-280 xl:min-w-320 h-full'
+                  : 'grid min-w-400 md:min-w-475 xl:min-w-550 h-full'
+              }
               style={{
+                gridTemplateColumns: `50px repeat(${beforeLunchCols}, minmax(0, 1fr)) 40px repeat(${afterLunchCols}, minmax(0, 1fr))`,
                 gridTemplateRows: `40px repeat(${activeDays.length}, minmax(120px, 1fr))`,
               }}
             >

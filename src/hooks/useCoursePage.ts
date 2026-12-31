@@ -7,7 +7,7 @@ import { parseGrades } from '../parsers/grades';
 import {
   getGridPositions,
   getCorrectDayName,
-  CAMPUS_SLOT_TIMINGS,
+  getCampusSlotTimings,
 } from '../utils/timetable-slots';
 import {
   CoursePageData,
@@ -23,7 +23,7 @@ import {
 import { readSessionFactsFromDocument } from '../utils/sessionFacts';
 import { isSameSemester } from '../utils/semesterIdentity';
 import { buildCourseMaterialGroups } from '../utils/courseMaterials';
-import { currentCampus } from '../utils/campus';
+import { usesCoursePageCascade } from '../utils/campus';
 import {
   parseApCourseDetail,
   parseApCourseOptions,
@@ -47,7 +47,7 @@ export const useCoursePageData = (
   searchTerm: string,
   materialSort: 'date' | 'module',
 ) => {
-  const isAp = currentCampus() === 'vitap';
+  const isAp = usesCoursePageCascade();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<CoursePageData | null>(null);
   const [courseMarks, setCourseMarks] = useState<any>(null);
@@ -114,9 +114,10 @@ export const useCoursePageData = (
       // switch cannot add options and risks replacing the good list.
       if (cpOptions.length > 0) return;
       try {
-        const parsed = parseCoursePage(await network.getCoursePage());
+        const raw = await network.getCoursePage();
+        const parsed = typeof raw === 'string' ? parseCoursePage(raw) : raw;
         if (!isMounted) return;
-        if (parsed.options.length > 0) setCpOptions(parsed.options);
+        if (parsed?.options?.length > 0) setCpOptions(parsed.options);
       } catch (err) {
         console.warn('Failed to load course options from network:', err);
       }
@@ -145,17 +146,22 @@ export const useCoursePageData = (
     if (!opt) return;
 
     let isMounted = true;
-    const fetchDetails = async () => {
+    const fetchDetails = async (forceRefresh = false) => {
       setLoading(true);
       try {
         if (isAp) {
           const slots = parseApSlotOptions(
-            await network.getApSlots(opt.classId, selectedSem),
+            await network.getApSlots(opt.classId, selectedSem, forceRefresh),
           );
           if (slots.length === 0) return;
           const slotId = slots[0].id;
           const facultyOpts = parseApFacultyOptions(
-            await network.getApFaculty(opt.classId, slotId, selectedSem),
+            await network.getApFaculty(
+              opt.classId,
+              slotId,
+              selectedSem,
+              forceRefresh,
+            ),
           );
           if (facultyOpts.length === 0) return;
           const html = await network.getApCourseDetail(
@@ -163,6 +169,7 @@ export const useCoursePageData = (
             slotId,
             facultyOpts[0].id,
             selectedSem,
+            forceRefresh,
           );
           if (!isMounted) return;
           const parsedDetails = parseApCourseDetail(html);
@@ -173,17 +180,26 @@ export const useCoursePageData = (
           });
           return;
         }
-        const html = await network.fetchFragment(
-          'academics/CoursePageConsolidated/getCourseDetail',
-          {
-            semester: opt.semester,
-            CourseId: opt.classId,
-            CoursType: opt.type,
-          },
-        );
+        const raw =
+          typeof network.getCourseDetails === 'function'
+            ? await network.getCourseDetails(
+                opt.semester,
+                opt.classId,
+                opt.type,
+                forceRefresh,
+              )
+            : await network.fetchFragment(
+                'academics/CoursePageConsolidated/getCourseDetail',
+                {
+                  semester: opt.semester,
+                  CourseId: opt.classId,
+                  CoursType: opt.type,
+                },
+              );
         if (!isMounted) return;
 
-        const parsedDetails = parseCoursePage(html);
+        const parsedDetails =
+          typeof raw === 'string' ? parseCoursePage(raw) : raw;
         setData({
           ...parsedDetails,
           options: cpOptions,
@@ -196,10 +212,10 @@ export const useCoursePageData = (
       }
     };
 
-    fetchDetails();
+    fetchDetails(false);
 
     const handleRefresh = () => {
-      fetchDetails();
+      fetchDetails(true);
     };
     const event = refreshEventFor('coursePage');
     window.addEventListener(event, handleRefresh);
@@ -322,9 +338,13 @@ export const useCoursePageData = (
               .filter((p) => p.day === dayIdx)
               .map((p) => p.col);
             if (cols.length > 0) {
-              const type = ttCourse.type === 'Lab' ? 'Lab' : 'Theory';
-              const timings =
-                CAMPUS_SLOT_TIMINGS[type as keyof typeof CAMPUS_SLOT_TIMINGS];
+              const slotTimings = getCampusSlotTimings();
+              const type =
+                ttCourse.type === 'Lab' &&
+                slotTimings.Lab[cols[0]]?.start !== '-'
+                  ? 'Lab'
+                  : 'Theory';
+              const timings = slotTimings[type as keyof typeof slotTimings];
               const slots = cols.map((c) => timings[c]).filter(Boolean);
               if (slots.length > 0) {
                 upcoming.push({ date: d, slots });

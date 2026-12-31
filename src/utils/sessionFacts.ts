@@ -90,6 +90,9 @@ export function extractRegNoFromHtml(html: string): string | null {
     /<input[^>]*name=["']authorizedID["'][^>]*value=["']([^"']+)["']/i,
     /<input[^>]*value=["']([^"']+)["'][^>]*id=["']authorizedIDX["']/i,
     /id=["']authorizedID["'][^>]*value=["']([^"']+)["']/i,
+    /authorizedID["']?\s*,\s*value:\s*["']([^"']+)["']/i,
+    /navbar-text[^>]*>[^<]*?([A-Za-z0-9]{4,15})\s*\((?:STUDENT|FACULTY|PARENT|EMPLOYEE|ALUMNI)\)/i,
+    /navbar-text[^>]*>\s*(\d{2}[A-Z]{2,5}\d{4,5})\s*-/i,
     /(\d{2}[A-Z]{2,5}\d{4,5})\s*\((?:STUDENT|FACULTY|PARENT|EMPLOYEE|ALUMNI)\)/i,
     /\/users\/image\/\?id=([A-Za-z0-9]+)/i,
   ];

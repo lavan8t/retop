@@ -21,7 +21,7 @@ import {
   scopedCacheKey,
   setCachedData,
 } from '../../utils/cache';
-import { currentCampus } from '../../utils/campus';
+import { currentCampus, isVtopHost } from '../../utils/campus';
 import { readLastCoursePageSemester } from '../../utils/coursePageSemester';
 import { isSameSemester } from '../../utils/semesterIdentity';
 import { detailedToCourseSummary } from '../../utils/attendanceHome';
@@ -294,8 +294,7 @@ export const createDashboardSlice: StateCreator<
         ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
           (typeof navigator !== 'undefined' && !navigator.onLine) ||
           (typeof location !== 'undefined' &&
-            !location.hostname.includes('vit.ac.in') &&
-            !location.hostname.includes('vitap.ac.in') &&
+            !isVtopHost(location.hostname) &&
             !location.protocol.includes('chrome-extension') &&
             !location.protocol.includes('moz-extension')));
 

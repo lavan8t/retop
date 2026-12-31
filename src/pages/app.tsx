@@ -36,7 +36,7 @@ import {
   getDestinationView,
   getSavedView,
 } from '../utils/routes';
-import { currentCampus } from '../utils/campus';
+import { currentCampus, isVtopHost } from '../utils/campus';
 
 import { TopBar } from '../components/layout/TopBar';
 import {
@@ -176,8 +176,7 @@ export const DashboardApp = () => {
       window.location.hostname.includes('web.app') ||
       window.location.hostname.includes('localhost') ||
       window.location.hostname === '127.0.0.1' ||
-      (!window.location.hostname.includes('vit.ac.in') &&
-        !window.location.hostname.includes('vitap.ac.in')));
+      !isVtopHost(window.location.hostname));
 
   useEffect(() => {
     if (isStandalone) {
@@ -476,15 +475,7 @@ export const DashboardApp = () => {
     };
 
     const handleOpenSettings = () => {
-      if ((window as any).__RETOP_OFFLINE__) {
-        navigateToView('settings');
-      } else if (
-        typeof chrome !== 'undefined' &&
-        chrome.runtime &&
-        !!chrome.runtime.getURL
-      ) {
-        window.open('https://getretop.web.app/', '_blank');
-      }
+      navigateToView('settings');
     };
 
     window.addEventListener('popstate', handlePopState);

@@ -7,8 +7,8 @@ import type {
 import { normalizeCourseCode } from '../../utils/courseCodeMatching';
 import { extractDayOrder } from '../../utils/semesterContinuity';
 import {
-  CAMPUS_SLOTS,
-  CAMPUS_SLOT_TIMINGS,
+  getCampusSlots,
+  getCampusSlotTimings,
   getClassesForDate,
 } from '../../utils/timetable-slots';
 import { isLabCourse, parseRecordDate } from './attendanceView';
@@ -264,13 +264,19 @@ function slotStringForTime(
   timeRange: string,
   isLab: boolean,
 ): string {
-  const dayConfig = CAMPUS_SLOTS[dayName];
+  const dayConfig = getCampusSlots()[dayName];
   if (!dayConfig) return ttCourse.slot || '';
   const start = timeRange.split('-')[0]?.trim();
-  const mode = isLab ? 'Lab' : 'Theory';
-  const timings = CAMPUS_SLOT_TIMINGS[mode];
-  const slots = dayConfig[mode];
+  const slotTimings = getCampusSlotTimings();
+  const preferredMode = isLab ? 'Lab' : 'Theory';
   const ttTokens = splitAttendanceSlotTokens(ttCourse.slot);
+  const mode: 'Theory' | 'Lab' = dayConfig[preferredMode].some((s) =>
+    ttTokens.has((s || '').toUpperCase()),
+  )
+    ? preferredMode
+    : 'Theory';
+  const timings = slotTimings[mode];
+  const slots = dayConfig[mode];
   const matchingIdx = timings.findIndex(
     (t, idx) =>
       t.start === start && ttTokens.has((slots[idx] || '').toUpperCase()),

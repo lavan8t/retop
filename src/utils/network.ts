@@ -45,12 +45,13 @@ import { parseLateHourRows } from '../parsers/late-hour';
 import { parseLeaveRows } from '../parsers/leave';
 import { parseStudentReceipts } from '../parsers/receipts';
 import { parseSwfEvents } from '../parsers/events-swf';
+import { parseCoursePage } from '../parsers/course-page';
 import {
   executeVtopRequest,
   isNativeAndroidBridgeAvailable,
 } from './vtopBridge';
 import { getVtopBaseUrl, VtopCampus } from './vtopClient';
-import { currentCampus } from './campus';
+import { currentCampus, isVtopHost, usesCoursePageCascade } from './campus';
 import {
   createSessionFacts,
   extractCsrfFromHtml,
@@ -75,8 +76,7 @@ const isOfflineNetworkEnv = (): boolean =>
   ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
     (typeof navigator !== 'undefined' && !navigator.onLine) ||
     (typeof location !== 'undefined' &&
-      !location.hostname.includes('vit.ac.in') &&
-      !location.hostname.includes('vitap.ac.in') &&
+      !isVtopHost(location.hostname) &&
       !location.protocol.includes('chrome-extension') &&
       !location.protocol.includes('moz-extension')));
 
@@ -89,8 +89,7 @@ const isOfflineRequestEnv = (): boolean =>
   !isNativeAndroidBridgeAvailable() &&
   ((typeof window !== 'undefined' && (window as any).__RETOP_OFFLINE__) ||
     (typeof location !== 'undefined' &&
-      !location.hostname.includes('vit.ac.in') &&
-      !location.hostname.includes('vitap.ac.in') &&
+      !isVtopHost(location.hostname) &&
       !location.protocol.includes('chrome-extension') &&
       !location.protocol.includes('moz-extension')));
 
@@ -135,8 +134,11 @@ export const getParserForKey = (
   if (key === 'leave_status' || key === 'leave_history') return parseLeaveRows;
   if (key === 'student_receipts') return parseStudentReceipts;
   if (key === 'swf_events') return parseSwfEvents;
+  if (key === 'course_page_consolidated') return parseCoursePage;
   if (key === 'da_semester_list' || key === 'da_semesters')
     return parseDASemesters;
+
+  if (key.startsWith('course_details_')) return parseCoursePage;
 
   if (key.startsWith('attendance_detailed_')) return parseStudentAttendance;
   if (key.startsWith('attendance_records_')) return parseAttendanceDetail;
@@ -269,9 +271,7 @@ export class VTOPNetwork {
           );
           if (msg === SESSION_EXPIRED_MESSAGE) {
             const { hostname, pathname } = window.location;
-            const onVtop =
-              hostname.includes('vit.ac.in') ||
-              hostname.includes('vitap.ac.in');
+            const onVtop = isVtopHost(hostname);
             const onAuthRoute =
               /\/vtop\/(login|vtopLogin|open\/page|prelogin)/.test(pathname);
             if (onVtop && !onAuthRoute) {
@@ -586,10 +586,42 @@ export class VTOPNetwork {
     const forCache = (value: any): any =>
       isProfileKey ? stripProfilePhotosForCache(value) : value;
 
-    const shouldSkipEmptyCache = (value: unknown) =>
-      (key.startsWith('marks_data_') || key.startsWith('da_courses_')) &&
-      Array.isArray(value) &&
-      value.length === 0;
+    const shouldSkipEmptyCache = (value: unknown) => {
+      if (
+        (key.startsWith('marks_data_') || key.startsWith('da_courses_')) &&
+        Array.isArray(value) &&
+        value.length === 0
+      ) {
+        return true;
+      }
+      if (
+        key === 'course_page_consolidated' &&
+        value &&
+        typeof value === 'object'
+      ) {
+        const opts = (value as { options?: unknown[] }).options;
+        return Array.isArray(opts) && opts.length === 0;
+      }
+      if (
+        key.startsWith('course_details_') &&
+        value &&
+        typeof value === 'object'
+      ) {
+        const d = value as {
+          materials?: unknown[];
+          syllabus?: unknown[];
+          books?: unknown[];
+          outcomes?: unknown[];
+        };
+        return (
+          (!d.materials || d.materials.length === 0) &&
+          (!d.syllabus || d.syllabus.length === 0) &&
+          (!d.books || d.books.length === 0) &&
+          (!d.outcomes || d.outcomes.length === 0)
+        );
+      }
+      return false;
+    };
 
     const doFetchAndCache = async () => {
       try {
@@ -1051,26 +1083,31 @@ export class VTOPNetwork {
   ): Promise<string> {
     const cacheKey = `grades_data_${semesterSubId}`;
 
-    return this.fetchWithCache(cacheKey, async () => {
-      const url = 'examinations/examGradeView/doStudentGradeView';
-      const body = new URLSearchParams();
-      body.append('_csrf', this.csrf);
-      body.append('authorizedID', this.authorizedID);
-      body.append('semesterSubId', semesterSubId);
-      body.append('x', new Date().toUTCString());
+    return this.fetchWithCache(
+      cacheKey,
+      async () => {
+        const url = 'examinations/examGradeView/doStudentGradeView';
+        const body = new URLSearchParams();
+        body.append('_csrf', this.csrf);
+        body.append('authorizedID', this.authorizedID);
+        body.append('semesterSubId', semesterSubId);
+        body.append('x', new Date().toUTCString());
 
-      const response = await this.rateLimitedFetch(`/vtop/${url}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: body,
-      });
+        const response = await this.rateLimitedFetch(`/vtop/${url}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: body,
+        });
 
-      if (!response.ok) throw new Error(`Status ${response.status}`);
-      return await response.text();
-    });
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+        return await response.text();
+      },
+      forceRefresh,
+      isPastSemester ? Infinity : undefined,
+    );
   }
 
   async getStudentGradeHistory(): Promise<string> {
@@ -1127,62 +1164,72 @@ export class VTOPNetwork {
     });
   }
 
-  async getCoursePage(): Promise<string> {
+  async getCoursePage(forceRefresh = false): Promise<any> {
     const cacheKey = 'course_page_consolidated';
 
-    return this.fetchWithCache(cacheKey, async () => {
-      const body = new URLSearchParams();
-      body.append('_csrf', this.csrf);
-      body.append('authorizedID', this.authorizedID);
-      body.append('verifyMenu', 'true');
-      body.append('nocache', '@(new Date().getTime())');
+    return this.fetchWithCache(
+      cacheKey,
+      async () => {
+        const body = new URLSearchParams();
+        body.append('_csrf', this.csrf);
+        body.append('authorizedID', this.authorizedID);
+        body.append('verifyMenu', 'true');
+        body.append('nocache', '@(new Date().getTime())');
 
-      const response = await this.rateLimitedFetch(
-        '/vtop/academics/common/CoursePageConsolidated',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-            'X-Requested-With': 'XMLHttpRequest',
+        const response = await this.rateLimitedFetch(
+          '/vtop/academics/common/CoursePageConsolidated',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type':
+                'application/x-www-form-urlencoded; charset=UTF-8',
+              'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: body,
           },
-          body: body,
-        },
-      );
+        );
 
-      if (!response.ok) throw new Error(`Status ${response.status}`);
-      return await response.text();
-    });
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+        return await response.text();
+      },
+      forceRefresh,
+    );
   }
 
   async getCourseDetails(
     semester: string,
     courseId: string,
     courseType: string,
-  ): Promise<string> {
+    forceRefresh = false,
+  ): Promise<any> {
     const cacheKey = `course_details_${semester}_${courseId}_${courseType}`;
 
-    return this.fetchWithCache(cacheKey, async () => {
-      const url = 'academics/CoursePageConsolidated/getCourseDetail';
-      const body = new URLSearchParams();
-      body.append('_csrf', this.csrf);
-      body.append('authorizedID', this.authorizedID);
-      body.append('semester', semester);
-      body.append('CourseId', courseId);
-      body.append('CoursType', courseType);
-      body.append('x', new Date().toUTCString());
+    return this.fetchWithCache(
+      cacheKey,
+      async () => {
+        const url = 'academics/CoursePageConsolidated/getCourseDetail';
+        const body = new URLSearchParams();
+        body.append('_csrf', this.csrf);
+        body.append('authorizedID', this.authorizedID);
+        body.append('semester', semester);
+        body.append('CourseId', courseId);
+        body.append('CoursType', courseType);
+        body.append('x', new Date().toUTCString());
 
-      const response = await this.rateLimitedFetch(`/vtop/${url}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: body,
-      });
+        const response = await this.rateLimitedFetch(`/vtop/${url}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: body,
+        });
 
-      if (!response.ok) throw new Error(`Status ${response.status}`);
-      return await response.text();
-    });
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+        return await response.text();
+      },
+      forceRefresh,
+    );
   }
 
   downloadCourseMaterial(fileId: string) {
@@ -1330,9 +1377,7 @@ export class VTOPNetwork {
 
   async uploadDA(action: string, formData: FormData): Promise<boolean> {
     const origin =
-      typeof window !== 'undefined' &&
-      (window.location.origin.includes('vit.ac.in') ||
-        window.location.origin.includes('vitap.ac.in'))
+      typeof window !== 'undefined' && isVtopHost(window.location.hostname)
         ? window.location.origin
         : getVtopBaseUrl(currentCampus());
     const path = action.startsWith('http')
@@ -1381,9 +1426,7 @@ export class VTOPNetwork {
     defaultFilename = 'download.pdf',
   ) {
     const origin =
-      typeof window !== 'undefined' &&
-      (window.location.origin.includes('vit.ac.in') ||
-        window.location.origin.includes('vitap.ac.in'))
+      typeof window !== 'undefined' && isVtopHost(window.location.hostname)
         ? window.location.origin
         : getVtopBaseUrl(currentCampus());
     const url = `${origin}/vtop/${endpoint}`;
@@ -1682,56 +1725,88 @@ export class VTOPNetwork {
     );
   }
 
-  // ── Biometric Log (VIT-AP only) ──────────────────────────────────────
+  // ── Biometric Log (VIT-AP & VIT Bhopal) ──────────────────────────────
 
   /** Flat endpoint; fetchVtopApi supplies _csrf / authorizedID / x. */
   async getBiometricHistory(date: string): Promise<string> {
-    if (currentCampus() !== 'vitap') return '';
+    const campus = currentCampus();
+    if (campus === 'bhopal') {
+      return this.fetchVtopApi('getStudViewBioList', { fromDate: date });
+    }
+    if (campus !== 'vitap') return '';
     return this.fetchVtopApi('getStudBioHistory', { fromDate: date });
   }
 
-  // ── Course Page cascade (VIT-AP only) ────────────────────────────────
+  // ── Course Page cascade (VIT-AP & VIT Bhopal) ────────────────────────
 
   /** Flat cascade endpoints; fetchVtopApi supplies _csrf / authorizedID / x. */
-  async getApCoursePageShell(): Promise<string> {
-    if (currentCampus() !== 'vitap') return '';
-    return this.fetchVtopApi('academics/common/StudentCoursePage', {
-      verifyMenu: 'true',
-      nocache: String(Date.now()),
-    });
+  async getApCoursePageShell(forceRefresh = false): Promise<string> {
+    if (!usesCoursePageCascade()) return '';
+    return this.fetchWithCache(
+      'ap_course_page_shell',
+      () =>
+        this.fetchVtopApi('academics/common/StudentCoursePage', {
+          verifyMenu: 'true',
+          nocache: String(Date.now()),
+        }),
+      forceRefresh,
+    );
   }
 
-  async getApCourseOptions(semSubId: string): Promise<string> {
-    if (currentCampus() !== 'vitap') return '';
-    return this.fetchVtopApi('getCourseForCoursePage', {
-      paramReturnId: 'getCourseForCoursePage',
-      semSubId,
-    });
+  async getApCourseOptions(
+    semSubId: string,
+    forceRefresh = false,
+  ): Promise<string> {
+    if (!usesCoursePageCascade()) return '';
+    return this.fetchWithCache(
+      `ap_course_options_${semSubId}`,
+      () =>
+        this.fetchVtopApi('getCourseForCoursePage', {
+          paramReturnId: 'getCourseForCoursePage',
+          semSubId,
+        }),
+      forceRefresh,
+    );
   }
 
-  async getApSlots(classId: string, semSubId: string): Promise<string> {
-    if (currentCampus() !== 'vitap') return '';
-    return this.fetchVtopApi('getSlotIdForCoursePage', {
-      classId,
-      praType: 'source',
-      paramReturnId: 'getSlotIdForCoursePage',
-      semSubId,
-    });
+  async getApSlots(
+    classId: string,
+    semSubId: string,
+    forceRefresh = false,
+  ): Promise<string> {
+    if (!usesCoursePageCascade()) return '';
+    return this.fetchWithCache(
+      `ap_course_slots_${semSubId}_${classId}`,
+      () =>
+        this.fetchVtopApi('getSlotIdForCoursePage', {
+          classId,
+          praType: 'source',
+          paramReturnId: 'getSlotIdForCoursePage',
+          semSubId,
+        }),
+      forceRefresh,
+    );
   }
 
   async getApFaculty(
     classId: string,
     slotId: string,
     semSubId: string,
+    forceRefresh = false,
   ): Promise<string> {
-    if (currentCampus() !== 'vitap') return '';
-    return this.fetchVtopApi('getFacultyForCoursePage', {
-      classId,
-      slotId,
-      praType: 'source',
-      paramReturnId: 'getFacultyForCoursePage',
-      semSubId,
-    });
+    if (!usesCoursePageCascade()) return '';
+    return this.fetchWithCache(
+      `ap_course_faculty_${semSubId}_${classId}_${slotId}`,
+      () =>
+        this.fetchVtopApi('getFacultyForCoursePage', {
+          classId,
+          slotId,
+          praType: 'source',
+          paramReturnId: 'getFacultyForCoursePage',
+          semSubId,
+        }),
+      forceRefresh,
+    );
   }
 
   async getApCourseDetail(
@@ -1739,18 +1814,25 @@ export class VTOPNetwork {
     slotId: string,
     faculty: string,
     semSubId: string,
+    forceRefresh = false,
   ): Promise<string> {
-    if (currentCampus() !== 'vitap') return '';
+    if (!usesCoursePageCascade()) return '';
     // StudentCoursePage's onchange posts to this endpoint; the older
     // processViewStudentCourseDetail name 404s on AP and yields empty details.
-    return this.fetchVtopApi('getCourseDetailsForCoursePage', {
-      classId,
-      slotId,
-      faculty,
-      praType: 'source',
-      paramReturnId: 'getCourseDetailsForCoursePage',
-      semSubId,
-    });
+    const safeFaculty = faculty.trim().replace(/\s+/g, '_');
+    return this.fetchWithCache(
+      `ap_course_detail_${semSubId}_${classId}_${slotId}_${safeFaculty}`,
+      () =>
+        this.fetchVtopApi('getCourseDetailsForCoursePage', {
+          classId,
+          slotId,
+          faculty,
+          praType: 'source',
+          paramReturnId: 'getCourseDetailsForCoursePage',
+          semSubId,
+        }),
+      forceRefresh,
+    );
   }
 
   // ── Hostel Leave Request ──────────────────────────────────────────────
@@ -1867,19 +1949,38 @@ export class VTOPNetwork {
     );
   }
 
-  /** Fetches the receipt image HTML for a given invoice number and application number. */
+  /** Fetches the receipt image HTML for a given invoice number and application number (cached). */
   async getFinanceReceiptHtml(
     invoiceNumber: string,
     applno: string,
     regno?: string,
+    forceRefresh = false,
+    duplicateReceiptNo?: string,
   ): Promise<string> {
     const live = readSessionFactsFromDocument();
     const registerNumber = regno || live.regNo || this.authorizedID;
-    return this.fetchVtopApi('finance/getFinanceReceipt', {
-      invoiceNumber,
-      applno,
-      registerNumber,
-    });
+    if (duplicateReceiptNo) {
+      return this.fetchWithCache(
+        `finance_receipt_dup_${duplicateReceiptNo}_${applno}`,
+        () =>
+          this.fetchVtopApi('finance/dupReceiptNewP2P', {
+            receitNo: duplicateReceiptNo,
+            applno,
+            registerNumber,
+          }),
+        forceRefresh,
+      );
+    }
+    return this.fetchWithCache(
+      `finance_receipt_${invoiceNumber}_${applno}`,
+      () =>
+        this.fetchVtopApi('finance/getFinanceReceipt', {
+          invoiceNumber,
+          applno,
+          registerNumber,
+        }),
+      forceRefresh,
+    );
   }
 
   // ── Faculty Info / Search ─────────────────────────────────────────────

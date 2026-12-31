@@ -18,11 +18,12 @@ import {
   type VtopSession,
 } from './sessionFacts';
 
-export type VtopCampus = 'vellore' | 'chennai' | 'vitap';
+export type VtopCampus = 'vellore' | 'chennai' | 'vitap' | 'bhopal';
 
 export function getVtopBaseUrl(campus: VtopCampus = 'vellore'): string {
   if (campus === 'chennai') return 'https://vtopcc.vit.ac.in';
   if (campus === 'vitap') return 'https://vtop.vitap.ac.in';
+  if (campus === 'bhopal') return 'https://vtop.vitbhopal.ac.in';
   return 'https://vtop.vit.ac.in';
 }
 
@@ -838,19 +839,43 @@ export class VtopClient {
       return { success: false, message: 'Account is disabled or locked.' };
     }
 
-    // Success detection. A landed authenticated document is the only reliable
-    // signal: VTOP renders authorizedIDX on the dashboard, while both the login
-    // form and the error page render role-selection or captcha markup.
+    // Success detection. Bare substring checks for "authorizedID" false-positive
+    // on login/error/script stubs, so require a non-empty authorizedID(X) value
+    // or a parsed registration number, and reject login/expired HTML.
+    const hasLoginForm =
+      /name=["']username["']/i.test(responseText) &&
+      /name=["']password["']/i.test(responseText);
+    const hasAuthInputValue =
+      /<input[^>]*(?:id|name)=["']authorizedIDX?["'][^>]*value=["'][^"']+["']/i.test(
+        responseText,
+      ) ||
+      /<input[^>]*value=["'][^"']+["'][^>]*(?:id|name)=["']authorizedIDX?["']/i.test(
+        responseText,
+      );
+    const parsedRegNo =
+      extractRegNoFromHtml(responseText) ||
+      responseText.match(/(\d{2}[A-Z]{2,5}\d{4,5})\s*\(STUDENT\)/i)?.[1] ||
+      '';
     const landedAuthenticated =
-      responseText.includes('authorizedIDX') ||
-      responseText.includes('authorizedID');
+      !hasLoginForm &&
+      !isSessionExpiredHtml(responseText) &&
+      (hasAuthInputValue || Boolean(parsedRegNo));
+
+    if (!live && isSessionExpiredHtml(responseText)) {
+      return {
+        success: false,
+        message: 'Session expired. Please refresh and try again.',
+      };
+    }
 
     const isSuccess = live
       ? landedAuthenticated
       : response.status === 302 ||
         landedAuthenticated ||
-        responseText.includes('dashboard') ||
-        responseText.includes('Welcome');
+        (!hasLoginForm &&
+          !isSessionExpiredHtml(responseText) &&
+          (responseText.includes('dashboard') ||
+            responseText.includes('Welcome')));
 
     if (isSuccess) {
       const landingUrl =
@@ -858,26 +883,14 @@ export class VtopClient {
           ? response.url
           : undefined;
 
-      // Registration number only: authorizedID/authorizedIDX inputs first, then
-      // the student-badge pattern. The sign-in username is never a substitute.
-      let regNo = extractRegNoFromHtml(responseText) || '';
-      if (!regNo) {
-        const regMatch3 = responseText.match(
-          /(\d{2}[A-Z]{2,5}\d{4,5})\s*\(STUDENT\)/i,
-        );
-        if (regMatch3) regNo = regMatch3[1].trim();
-      }
+      // Registration number only: never substitute the sign-in username.
+      const regNo = parsedRegNo;
 
       if (!regNo) {
-        // The sign-in identifier is `username`, which is NOT necessarily the
-        // registration number. Every authenticated endpoint sends `authorizedID`
-        // and every cache key is scoped by the reg no, so substituting the
-        // username here silently corrupts both. Without a reg no the session is
-        // unusable — fail loudly instead of carrying the wrong identifier on.
         return {
           success: false,
           message:
-            'Signed in, but VTOP returned no registration number. Open vtop.vit.ac.in to finish signing in.',
+            'Login could not be completed. Please refresh and try again.',
         };
       }
 

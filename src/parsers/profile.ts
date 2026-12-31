@@ -18,7 +18,7 @@ import {
   cleanHostelField,
   parseHostelDetailsString,
 } from '../utils/hostelFormat';
-import { campusFromHost } from '../utils/campus';
+import { campusFromHost, isVtopHost } from '../utils/campus';
 import { getVtopBaseUrl } from '../utils/vtopClient';
 
 export const PROFILE_SCHEMA_VERSION = 1;
@@ -236,9 +236,7 @@ export function normalizeVtopImageUrl(url: string): string {
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
   const cleanPath = url.replace(/^\/?(vtop\/)?/, '');
   const origin =
-    typeof window !== 'undefined' &&
-    (window.location.origin.includes('vit.ac.in') ||
-      window.location.origin.includes('vitap.ac.in'))
+    typeof window !== 'undefined' && isVtopHost(window.location.hostname)
       ? window.location.origin
       : getVtopBaseUrl(
           typeof window !== 'undefined'

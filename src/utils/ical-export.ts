@@ -4,7 +4,7 @@ import {
   CalendarMonthPreview,
 } from '../types/vtop';
 import { parseVtopDate } from './formatting';
-import { CAMPUS_SLOTS, CAMPUS_SLOT_TIMINGS, DAYS } from './timetable-slots';
+import { getCampusSlots, getCampusSlotTimings, DAYS } from './timetable-slots';
 import { ExamGroup } from '../parsers/exam-schedule';
 
 /**
@@ -148,9 +148,10 @@ export const getCourseSlotOccurrences = (
 ): SlotOccurrence[] => {
   const occurrences: SlotOccurrence[] = [];
   const individualSlots = course.slot.split('+').map((s) => s.trim());
+  const slotsMap = getCampusSlots();
 
   for (const dayName of DAYS) {
-    const dayConfig = CAMPUS_SLOTS[dayName];
+    const dayConfig = slotsMap[dayName];
     if (!dayConfig) continue;
 
     // Check theory slots
@@ -261,11 +262,12 @@ const getMergedOccurrences = (course: TimetableCourse): MergedOccurrence[] => {
     const todayOccurrences = occurrences.filter((o) => o.dayName === dayName);
     if (todayOccurrences.length === 0) continue;
 
+    const slotTimings = getCampusSlotTimings();
     const times = todayOccurrences
       .map((occ) => {
         const timings = occ.isLab
-          ? CAMPUS_SLOT_TIMINGS.Lab[occ.colIdx]
-          : CAMPUS_SLOT_TIMINGS.Theory[occ.colIdx];
+          ? slotTimings.Lab[occ.colIdx]
+          : slotTimings.Theory[occ.colIdx];
         if (!timings) return null;
         const start = parseTime(timings.start);
         const end = parseTime(timings.end);

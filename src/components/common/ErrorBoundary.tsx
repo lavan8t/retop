@@ -2,6 +2,7 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { MtrlIcon } from '../mtrl';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { clearAllStorage } from '../../utils/storageAdapter';
+import { isVtopHost } from '../../utils/campus';
 import { isLoginTakeover, teardownRetop } from '../../utils/teardown';
 
 interface ErrorBoundaryProps {
@@ -51,8 +52,7 @@ export class ErrorBoundary extends Component<
         window.location.hostname.includes('web.app') ||
         window.location.hostname.includes('localhost') ||
         window.location.hostname === '127.0.0.1' ||
-        (!window.location.hostname.includes('vit.ac.in') &&
-          !window.location.hostname.includes('vitap.ac.in')));
+        !isVtopHost(window.location.hostname));
 
     if (
       this.props.variant === 'fullscreen' &&
@@ -119,8 +119,7 @@ export class ErrorBoundary extends Component<
         window.location.hostname.includes('web.app') ||
         window.location.hostname.includes('localhost') ||
         window.location.hostname === '127.0.0.1' ||
-        (!window.location.hostname.includes('vit.ac.in') &&
-          !window.location.hostname.includes('vitap.ac.in')));
+        !isVtopHost(window.location.hostname));
 
     if (variant === 'fullscreen' && !isStandalone && !isLoginTakeover()) {
       return null;

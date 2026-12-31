@@ -26,6 +26,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { fixBase64Image } from './parsers/profile';
 import { createSessionFacts } from './utils/sessionFacts';
 import { campusLabel, currentCampus } from './utils/campus';
+import { parseSafeVtopFromUrl } from './utils/offlineNavigation';
 import { getVtopBaseUrl, VtopCampus } from './utils/vtopClient';
 import { get as idbGet } from 'idb-keyval';
 import {
@@ -412,8 +413,27 @@ const OfflineApp = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const campus: VtopCampus = (activeUser as any)?.campus || currentCampus();
-  const vtopLoginUrl = `${getVtopBaseUrl(campus)}/vtop/open/page`;
+  const searchParams =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : null;
+  const queryCampus = searchParams?.get('campus');
+  const initialCampus: VtopCampus =
+    queryCampus === 'chennai' ||
+    queryCampus === 'vitap' ||
+    queryCampus === 'bhopal' ||
+    queryCampus === 'vellore'
+      ? queryCampus
+      : currentCampus();
+  const fromVtopUrl = parseSafeVtopFromUrl(searchParams?.get('from') ?? null);
+  const isExtensionSurface =
+    typeof window !== 'undefined' &&
+    (window.location.protocol === 'chrome-extension:' ||
+      window.location.protocol === 'moz-extension:');
+
+  const campus: VtopCampus = (activeUser as any)?.campus || initialCampus;
+  const vtopLoginUrl =
+    fromVtopUrl || `${getVtopBaseUrl(campus)}/vtop/open/page`;
 
   const handleResetCacheAndRedirect = async () => {
     try {
@@ -633,6 +653,16 @@ const OfflineApp = () => {
       if (isUnlocked) {
         setActiveUser(targetUser);
         finishLoading(() => launchDashboard(targetUser));
+      } else if (isExtensionSurface) {
+        const pinRecord = await getUserPinRecord(targetUser.regNo);
+        if (!pinRecord) {
+          // On the extension's own offline surface, open cached data directly
+          // unless the user explicitly configured a PIN.
+          setActiveUser(targetUser);
+          finishLoading(() => launchDashboard(targetUser));
+          return;
+        }
+        finishLoading(() => selectUser(targetUser));
       } else {
         finishLoading(() => selectUser(targetUser));
       }
@@ -860,18 +890,16 @@ const OfflineApp = () => {
                   className="text-sm text-(--mtrl-sys-color-on-surface-variant) leading-relaxed"
                   style={GSF}
                 >
-                  This page is offline-only. Sign in on VTOP once and the
-                  extension mirrors your timetable, attendance, marks and
-                  profile here.
+                  Sign in on VTOP once while online and retop caches your
+                  timetable, attendance, marks and profile right in this
+                  browser.
                 </p>
                 <MtrlButton
                   variant="filled"
                   size="m"
                   text="Go to VTOP and Sign In"
                   className="w-full"
-                  onClick={() =>
-                    window.open(vtopLoginUrl, '_blank', 'noopener,noreferrer')
-                  }
+                  onClick={() => window.location.assign(vtopLoginUrl)}
                 />
               </div>
 

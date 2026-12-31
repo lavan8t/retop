@@ -2,13 +2,14 @@
   "manifest_version": 3,
   "name": "retop",
   "description": "uni portal done better.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "permissions": [
     "unlimitedStorage",
     "downloads",
     "storage",
     "identity",
-    "scripting"
+    "scripting",
+    "webNavigation"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self';"
@@ -18,6 +19,7 @@
     "https://vtop.vit.ac.in/*",
     "https://vtopcc.vit.ac.in/*",
     "https://vtop.vitap.ac.in/*",
+    "https://vtop.vitbhopal.ac.in/*",
     "https://getretop.web.app/*",
     "https://www.googleapis.com/*"
   ],
@@ -26,7 +28,8 @@
       "matches": [
         "https://vtop.vit.ac.in/*",
         "https://vtopcc.vit.ac.in/*",
-        "https://vtop.vitap.ac.in/*"
+        "https://vtop.vitap.ac.in/*",
+        "https://vtop.vitbhopal.ac.in/*"
       ],
       "js": ["content.js"],
       "run_at": "document_start"
@@ -35,7 +38,8 @@
       "matches": [
         "https://vtop.vit.ac.in/*",
         "https://vtopcc.vit.ac.in/*",
-        "https://vtop.vitap.ac.in/*"
+        "https://vtop.vitap.ac.in/*",
+        "https://vtop.vitbhopal.ac.in/*"
       ],
       "js": ["injected.js"],
       "world": "MAIN",
@@ -74,6 +78,7 @@
         "https://vtop.vit.ac.in/*",
         "https://vtopcc.vit.ac.in/*",
         "https://vtop.vitap.ac.in/*",
+        "https://vtop.vitbhopal.ac.in/*",
         "https://getretop.web.app/*"
       ]
     }

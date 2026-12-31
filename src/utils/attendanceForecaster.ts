@@ -6,7 +6,7 @@ import {
 } from '../types/vtop';
 import { normalizeCourseCode } from './courseCodeMatching';
 import { parseVtopDate } from './formatting';
-import { CAMPUS_SLOTS, DAYS } from './timetable-slots';
+import { getCampusSlots, DAYS } from './timetable-slots';
 
 export interface AttendanceForecast {
   futureScheduledClasses: number;
@@ -150,10 +150,11 @@ export const calculateAttendanceForecast = (
   let weeklyClassesCount = 0;
   const courseDays = new Set<string>();
 
+  const slotsMap = getCampusSlots();
   if (course && course.slot) {
     const individualSlots = course.slot.split('+').map((s) => s.trim());
     DAYS.forEach((dayName) => {
-      const dayConfig = CAMPUS_SLOTS[dayName];
+      const dayConfig = slotsMap[dayName];
       if (!dayConfig) return;
       const matchingTheory = dayConfig.Theory.filter((s) =>
         individualSlots.includes(s),
@@ -184,7 +185,7 @@ export const calculateAttendanceForecast = (
           const jsDay = event.dateObj.getDay();
           const dayName = jsDay === 0 ? 'Sunday' : DAYS[jsDay - 1];
           if (courseDays.has(dayName)) {
-            const dayConfig = CAMPUS_SLOTS[dayName];
+            const dayConfig = slotsMap[dayName];
             if (dayConfig) {
               const matchingTheory = dayConfig.Theory.filter((s) =>
                 individualSlots.includes(s),

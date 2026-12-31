@@ -1,6 +1,8 @@
 import { TimetableCourse } from '../types/vtop';
 import { parseVtopDate } from './formatting';
 import { isSameDayExam, ExamGroup } from '../parsers/exam-schedule';
+import { currentCampus } from './campus';
+import type { VtopCampus } from './vtopClient';
 import {
   ContinuityEvent,
   extractDayOrder,
@@ -307,6 +309,81 @@ export const CAMPUS_SLOTS: Record<string, { Theory: string[]; Lab: string[] }> =
     },
   };
 
+export const BHOPAL_SLOT_TIMINGS: Record<
+  'Theory' | 'Lab',
+  { start: string; end: string }[]
+> = {
+  // Bhopal uses a single 90-minute grid (no separate lab row).
+  Theory: [
+    { start: '08:30', end: '10:00' },
+    { start: '10:05', end: '11:35' },
+    { start: '11:40', end: '13:10' },
+    { start: '13:10', end: '13:15' }, // 3: Lunch
+    { start: '13:15', end: '14:45' },
+    { start: '14:50', end: '16:20' },
+    { start: '16:25', end: '17:55' },
+    { start: '18:00', end: '19:30' },
+  ],
+  Lab: [
+    { start: '-', end: '-' },
+    { start: '-', end: '-' },
+    { start: '-', end: '-' },
+    { start: '13:10', end: '13:15' }, // 3: Lunch
+    { start: '-', end: '-' },
+    { start: '-', end: '-' },
+    { start: '-', end: '-' },
+    { start: '-', end: '-' },
+  ],
+};
+
+const EMPTY_BHOPAL_LAB_ROW = ['-', '-', '-', '-', '-', '-', '-', '-'];
+
+export const BHOPAL_SLOTS: Record<string, { Theory: string[]; Lab: string[] }> =
+  {
+    Monday: {
+      Theory: ['A11', 'B11', 'C11', '-', 'A21', 'A14', 'B21', 'C21'],
+      Lab: EMPTY_BHOPAL_LAB_ROW,
+    },
+    Tuesday: {
+      Theory: ['D11', 'E11', 'F11', '-', 'D21', 'E14', 'E21', 'F21'],
+      Lab: EMPTY_BHOPAL_LAB_ROW,
+    },
+    Wednesday: {
+      Theory: ['A12', 'B12', 'C12', '-', 'A22', 'B14', 'B22', 'A24'],
+      Lab: EMPTY_BHOPAL_LAB_ROW,
+    },
+    Thursday: {
+      Theory: ['D12', 'E12', 'F12', '-', 'D22', 'F14', 'E22', 'F22'],
+      Lab: EMPTY_BHOPAL_LAB_ROW,
+    },
+    Friday: {
+      Theory: ['A13', 'B13', 'C13', '-', 'A23', 'C14', 'B23', 'B24'],
+      Lab: EMPTY_BHOPAL_LAB_ROW,
+    },
+    Saturday: {
+      Theory: ['D13', 'E13', 'F13', '-', 'D23', 'D14', 'D24', 'E23'],
+      Lab: EMPTY_BHOPAL_LAB_ROW,
+    },
+    Sunday: {
+      Theory: EMPTY_BHOPAL_LAB_ROW,
+      Lab: EMPTY_BHOPAL_LAB_ROW,
+    },
+  };
+
+export const getCampusSlotTimings = (
+  campus: VtopCampus = currentCampus(),
+): Record<'Theory' | 'Lab', { start: string; end: string }[]> =>
+  campus === 'bhopal' ? BHOPAL_SLOT_TIMINGS : CAMPUS_SLOT_TIMINGS;
+
+export const getCampusSlots = (
+  campus: VtopCampus = currentCampus(),
+): Record<string, { Theory: string[]; Lab: string[] }> =>
+  campus === 'bhopal' ? BHOPAL_SLOTS : CAMPUS_SLOTS;
+
+export const getCampusLunchCol = (
+  campus: VtopCampus = currentCampus(),
+): number => (campus === 'bhopal' ? 3 : 6);
+
 export const DAYS = [
   'Monday',
   'Tuesday',
@@ -319,20 +396,22 @@ export const DAYS = [
 
 export const getGridPositions = (
   slotString: string,
+  campus: VtopCampus = currentCampus(),
 ): { day: number; col: number }[] => {
   const positions: { day: number; col: number }[] = [];
   const individualSlots = slotString.split('+').map((s) => s.trim());
+  const slotsMap = getCampusSlots(campus);
 
   DAYS.forEach((dayName, dayIdx) => {
-    const dayConfig = CAMPUS_SLOTS[dayName];
+    const dayConfig = slotsMap[dayName];
 
     dayConfig.Theory.forEach((slot, colIdx) => {
-      if (individualSlots.includes(slot))
+      if (slot !== '-' && individualSlots.includes(slot))
         positions.push({ day: dayIdx, col: colIdx });
     });
 
     dayConfig.Lab.forEach((slot, colIdx) => {
-      if (individualSlots.includes(slot))
+      if (slot !== '-' && individualSlots.includes(slot))
         positions.push({ day: dayIdx, col: colIdx });
     });
   });
@@ -356,6 +435,7 @@ export interface UpcomingClass {
 
 export const getUpcomingClasses = (
   courses: TimetableCourse[],
+  campus: VtopCampus = currentCampus(),
 ): UpcomingClass[] => {
   const now = new Date(2026, 10, 29, 9, 30, 0);
   const dayName = [
@@ -368,32 +448,32 @@ export const getUpcomingClasses = (
     'Saturday',
   ][now.getDay()];
   const currentHour = now.getHours();
+  const slotsMap = getCampusSlots(campus);
+  const timings = getCampusSlotTimings(campus);
 
-  if (!CAMPUS_SLOTS[dayName]) return [];
+  if (!slotsMap[dayName]) return [];
 
-  const dayConfig = CAMPUS_SLOTS[dayName];
+  const dayConfig = slotsMap[dayName];
   const upcoming: UpcomingClass[] = [];
-
-  const getHour = (col: number) => {
-    if (col < 5) return 8 + col;
-    if (col === 5) return 12;
-    if (col === 6) return 13;
-    if (col > 6) return 14 + (col - 7);
-    return 19;
-  };
 
   courses.forEach((course) => {
     const slots = course.slot.split('+').map((s) => s.trim());
     slots.forEach((slot) => {
       let col = dayConfig.Theory.indexOf(slot);
-      if (col === -1) col = dayConfig.Lab.indexOf(slot);
+      let mode: 'Theory' | 'Lab' = 'Theory';
+      if (col === -1) {
+        col = dayConfig.Lab.indexOf(slot);
+        mode = 'Lab';
+      }
 
       if (col !== -1) {
-        const hour = getHour(col);
+        const start = timings[mode][col]?.start;
+        if (!start || start === '-') return;
+        const hour = parseInt(start.split(':')[0], 10);
         if (hour >= currentHour) {
           upcoming.push({
             course,
-            time: `${hour}:00`,
+            time: start,
             status: hour === currentHour ? 'Now' : 'Next',
           });
         }
@@ -401,9 +481,7 @@ export const getUpcomingClasses = (
     });
   });
 
-  return upcoming
-    .sort((a, b) => parseInt(a.time) - parseInt(b.time))
-    .slice(0, 5);
+  return upcoming.sort((a, b) => a.time.localeCompare(b.time)).slice(0, 5);
 };
 
 export interface ClassesForDateOptions {
@@ -412,6 +490,7 @@ export interface ClassesForDateOptions {
   nextCalendarEvents?: ContinuityEvent[];
   currentCalendarEvents?: ContinuityEvent[];
   examGroups?: ExamGroup[];
+  campus?: VtopCampus;
 }
 
 const startOfDay = (d: Date): Date =>
@@ -492,8 +571,11 @@ export const getClassesForDate = (
         ][jsDay - 1];
   const dName = override || naturalName;
 
-  if (!CAMPUS_SLOTS[dName as keyof typeof CAMPUS_SLOTS]) return [];
-  const dayConfig = CAMPUS_SLOTS[dName as keyof typeof CAMPUS_SLOTS];
+  const campus = options.campus ?? currentCampus();
+  const slotsMap = getCampusSlots(campus);
+  const timings = getCampusSlotTimings(campus);
+  if (!slotsMap[dName as keyof typeof slotsMap]) return [];
+  const dayConfig = slotsMap[dName as keyof typeof slotsMap];
 
   const tempClasses: {
     course: any;
@@ -512,7 +594,7 @@ export const getClassesForDate = (
         type = 'Lab';
       }
 
-      if (col !== -1 && CAMPUS_SLOT_TIMINGS[type][col]) {
+      if (col !== -1 && timings[type][col]) {
         tempClasses.push({ course, startCol: col, endCol: col, type });
       }
     });
@@ -541,7 +623,7 @@ export const getClassesForDate = (
   const dayClasses: UpcomingClass[] = mergedClasses.map((m) => {
     return {
       course: m.course,
-      time: `${CAMPUS_SLOT_TIMINGS[m.type][m.startCol].start} - ${CAMPUS_SLOT_TIMINGS[m.type][m.endCol].end}`,
+      time: `${timings[m.type][m.startCol].start} - ${timings[m.type][m.endCol].end}`,
       status: 'Next',
       isLab: m.type === 'Lab',
     };

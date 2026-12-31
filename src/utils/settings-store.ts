@@ -87,7 +87,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   timeFormat: '12h',
   animationScale: '1x',
   calendarClassColor: 'blue',
-  calendarEventColor: 'purple',
+  calendarEventColor: 'blue',
   timetableMode: 'weekly',
   fontScale: 100,
 
@@ -327,19 +327,39 @@ export const applyTheme = (settings: AppSettings) => {
   const warning = makeTonal('#f59e0b');
   const info = makeTonal('#0ea5e9');
 
+  // Keep the default blue accent cohesive across secondary/tertiary roles
+  // instead of Material Vibrant's lavender/purple hue rotation.
+  const isDefaultBlue = !isMonochrome && settings.accentColor === 'blue';
+  const makeBlueRole = (chroma: number, containerChroma: number) => ({
+    base: argbToHex(Hct.from(hct.hue, chroma, isDark ? 80 : 40).toInt()),
+    onBase: argbToHex(Hct.from(hct.hue, chroma, isDark ? 20 : 100).toInt()),
+    container: argbToHex(
+      Hct.from(hct.hue, containerChroma, isDark ? 30 : 90).toInt(),
+    ),
+    onContainer: argbToHex(
+      Hct.from(hct.hue, containerChroma, isDark ? 90 : 10).toInt(),
+    ),
+  });
+  const blueSecondary = isDefaultBlue ? makeBlueRole(24, 30) : null;
+  const blueTertiary = isDefaultBlue ? makeBlueRole(36, 40) : null;
+
   const sysColors: Record<string, string> = {
     primary: argbToHex(scheme.primary),
     'on-primary': argbToHex(scheme.onPrimary),
     'primary-container': argbToHex(scheme.primaryContainer),
     'on-primary-container': argbToHex(scheme.onPrimaryContainer),
-    secondary: argbToHex(scheme.secondary),
-    'on-secondary': argbToHex(scheme.onSecondary),
-    'secondary-container': argbToHex(scheme.secondaryContainer),
-    'on-secondary-container': argbToHex(scheme.onSecondaryContainer),
-    tertiary: argbToHex(scheme.tertiary),
-    'on-tertiary': argbToHex(scheme.onTertiary),
-    'tertiary-container': argbToHex(scheme.tertiaryContainer),
-    'on-tertiary-container': argbToHex(scheme.onTertiaryContainer),
+    secondary: blueSecondary?.base ?? argbToHex(scheme.secondary),
+    'on-secondary': blueSecondary?.onBase ?? argbToHex(scheme.onSecondary),
+    'secondary-container':
+      blueSecondary?.container ?? argbToHex(scheme.secondaryContainer),
+    'on-secondary-container':
+      blueSecondary?.onContainer ?? argbToHex(scheme.onSecondaryContainer),
+    tertiary: blueTertiary?.base ?? argbToHex(scheme.tertiary),
+    'on-tertiary': blueTertiary?.onBase ?? argbToHex(scheme.onTertiary),
+    'tertiary-container':
+      blueTertiary?.container ?? argbToHex(scheme.tertiaryContainer),
+    'on-tertiary-container':
+      blueTertiary?.onContainer ?? argbToHex(scheme.onTertiaryContainer),
     error: argbToHex(scheme.error),
     'on-error': argbToHex(scheme.onError),
     'error-container': argbToHex(scheme.errorContainer),
@@ -476,6 +496,25 @@ const indexedDBSettingsStorage: StateStorage = {
           typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal);
         return decodeStorage(strVal);
       }
+      // Fallback to chrome.storage.local so offline.html shares settings chosen on VTOP.
+      if (
+        typeof chrome !== 'undefined' &&
+        chrome.runtime?.id &&
+        chrome.storage?.local?.get
+      ) {
+        const stored = await new Promise<Record<string, any>>((resolve) => {
+          chrome.storage.local.get([name], (items) => {
+            if (chrome.runtime?.lastError) resolve({});
+            else resolve(items || {});
+          });
+        });
+        const extVal = stored[name];
+        if (extVal !== undefined && extVal !== null) {
+          const strVal =
+            typeof extVal === 'string' ? extVal : JSON.stringify(extVal);
+          return decodeStorage(strVal);
+        }
+      }
       return null;
     } catch {
       return null;
@@ -485,6 +524,17 @@ const indexedDBSettingsStorage: StateStorage = {
     try {
       const encoded = encodeStorage(value);
       await idbSet(name, encoded);
+      if (
+        typeof chrome !== 'undefined' &&
+        chrome.runtime?.id &&
+        chrome.storage?.local?.set
+      ) {
+        try {
+          chrome.storage.local.set({ [name]: encoded }, () => {
+            void chrome.runtime?.lastError;
+          });
+        } catch {}
+      }
       if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
         try {
           const bc = new BroadcastChannel('retop_settings_channel');

@@ -361,6 +361,21 @@ if (existsSync(publicAssetsDir)) {
     copyFileSync(resolve(publicAssetsDir, file), resolve(distAssetsDir, file));
   }
   console.log('  - assets/');
+  // Optimize oversized vitLogo.svg in dist/ when svgo is installed.
+  const vitLogoDist = resolve(distAssetsDir, 'vitLogo.svg');
+  if (existsSync(vitLogoDist)) {
+    const before = readFileSync(vitLogoDist).byteLength;
+    const svgoProc = Bun.spawnSync(
+      ['svgo', '--multipass', '-p', '2', '-i', vitLogoDist, '-o', vitLogoDist],
+      { cwd: ROOT, stdout: 'ignore', stderr: 'ignore' },
+    );
+    if (svgoProc.exitCode === 0) {
+      const after = readFileSync(vitLogoDist).byteLength;
+      console.log(
+        `  optimize vitLogo.svg: ${Math.round(before / 1024)} KB -> ${Math.round(after / 1024)} KB`,
+      );
+    }
+  }
 }
 
 // Copy PWA manifest (sw.js is generated later from its template)

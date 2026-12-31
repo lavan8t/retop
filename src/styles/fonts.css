@@ -27,8 +27,8 @@
 /* Primary Latin + UI text */
 @font-face {
   font-family: 'Google Sans Flex';
-  font-weight: 1 1000;
-  font-stretch: 25% 151%;
+  font-weight: 400 900;
+  font-stretch: 70% 151%;
   font-display: swap;
   src: url('./fonts/gsf.subset.woff2') format('woff2');
   unicode-range:
@@ -82,7 +82,9 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('./fonts/times_new_roman_regular.otf') format('opentype');
+  src:
+    url('./fonts/times_new_roman_regular.woff2') format('woff2'),
+    url('./fonts/times_new_roman_regular.otf') format('opentype');
 }
 @font-face {
   font-family: 'IDCardTimes';

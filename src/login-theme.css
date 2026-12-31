@@ -1,8 +1,8 @@
 /* Primary Latin + UI text */
 @font-face {
   font-family: 'Google Sans Flex';
-  font-weight: 1 1000;
-  font-stretch: 25% 151%;
+  font-weight: 400 900;
+  font-stretch: 70% 151%;
   font-display: swap;
   src: url('./fonts/gsf.subset.woff2') format('woff2');
   unicode-range:

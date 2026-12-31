@@ -209,7 +209,25 @@ def subset_material_symbols(src: Path, dst: Path) -> None:
     )
 
 
-def subset_times_bold(src: Path, dst: Path) -> None:
+def subset_gsf(src: Path, dst: Path) -> None:
+    """Narrow Google Sans Flex to the variation ranges actually used in CSS."""
+    font = TTFont(src)
+    # Keep wght 400-900, wdth 70-151 (HomeRows uses 70, expanded uses 125, login uses 151),
+    # GRAD 0-100, and slnt -10-0; pin unused opsz axis to default 18.
+    font = instancer.instantiateVariableFont(
+        font,
+        {"wght": (400, 900), "wdth": (70, 151), "GRAD": (0, 100), "slnt": (-10, 0), "opsz": 18},
+        inplace=False,
+    )
+    font.flavor = "woff2"
+    font.save(dst)
+    print(
+        f"  subset {dst.name}: "
+        f"{src.stat().st_size // 1024} KB -> {dst.stat().st_size // 1024} KB"
+    )
+
+
+def subset_times_face(src: Path, dst: Path) -> None:
     font = TTFont(src)
     options = subset.Options()
     options.layout_features = ["kern", "liga"]
@@ -234,14 +252,26 @@ def main() -> None:
     if ms_src.exists():
         subset_material_symbols(ms_src, ms_dst)
 
-    tnr_src = PUBLIC_FONTS / "times_new_roman_bold.ttf"
-    tnr_dst = DIST_FONTS / "times_new_roman_bold.woff2"
-    if tnr_src.exists():
-        subset_times_bold(tnr_src, tnr_dst)
-        # Drop the unsubsetted copy if build.ts copied it earlier.
+    gsf_src = PUBLIC_FONTS / "gsf.subset.woff2"
+    gsf_dst = DIST_FONTS / "gsf.subset.woff2"
+    if gsf_src.exists():
+        subset_gsf(gsf_src, gsf_dst)
+
+    tnr_bold_src = PUBLIC_FONTS / "times_new_roman_bold.ttf"
+    tnr_bold_dst = DIST_FONTS / "times_new_roman_bold.woff2"
+    if tnr_bold_src.exists():
+        subset_times_face(tnr_bold_src, tnr_bold_dst)
         old_ttf = DIST_FONTS / "times_new_roman_bold.ttf"
         if old_ttf.exists():
             os.remove(old_ttf)
+
+    tnr_reg_src = PUBLIC_FONTS / "times_new_roman_regular.otf"
+    tnr_reg_dst = DIST_FONTS / "times_new_roman_regular.woff2"
+    if tnr_reg_src.exists():
+        subset_times_face(tnr_reg_src, tnr_reg_dst)
+        old_otf = DIST_FONTS / "times_new_roman_regular.otf"
+        if old_otf.exists():
+            os.remove(old_otf)
 
 
 if __name__ == "__main__":

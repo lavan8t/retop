@@ -14,6 +14,72 @@ export type SnackbarData = {
   type?: 'default' | 'error' | 'success';
 };
 
+export type LeaveDraft = {
+  activeTab: 'requests' | 'apply';
+  leaveCode: string;
+  visitingPlace: string;
+  fromDate: string;
+  fromTime: string;
+  toDate: string;
+  toTime: string;
+  reason: string;
+  contactNumber: string;
+};
+
+export type LateHourOption = { value: string; label: string };
+
+export type LateHourDraft = {
+  activeTab: 'requests' | 'apply';
+  school: string;
+  faculty: string;
+  venueType: string;
+  block: string;
+  venue: string;
+  eventType: string;
+  details: string;
+  fromDate: string;
+  toDate: string;
+  fromTime: string;
+  toTime: string;
+  facultyOpts: LateHourOption[];
+  blockOpts: LateHourOption[];
+  venueOpts: LateHourOption[];
+  fromTimeOpts: LateHourOption[];
+  toTimeOpts: LateHourOption[];
+};
+
+export const EMPTY_LEAVE_DRAFT: LeaveDraft = {
+  activeTab: 'requests',
+  leaveCode: '',
+  visitingPlace: '',
+  fromDate: '',
+  fromTime: '',
+  toDate: '',
+  toTime: '',
+  reason: '',
+  contactNumber: '',
+};
+
+export const EMPTY_LATE_HOUR_DRAFT: LateHourDraft = {
+  activeTab: 'requests',
+  school: '',
+  faculty: '',
+  venueType: '',
+  block: '',
+  venue: '',
+  eventType: '',
+  details: '',
+  fromDate: '',
+  toDate: '',
+  fromTime: '',
+  toTime: '',
+  facultyOpts: [],
+  blockOpts: [],
+  venueOpts: [],
+  fromTimeOpts: [],
+  toTimeOpts: [],
+};
+
 type AppState = {
   isModernUI: boolean;
   isPeeking: boolean;
@@ -38,14 +104,19 @@ type AppState = {
   cpSelectedCourseId: string;
   setCpSelectedCourseId: (val: string) => void;
 
-  marksSemesters: { id: string; label: string }[];
-  setMarksSemesters: (val: { id: string; label: string }[]) => void;
+  marksSemesters: { id: string; label: string; isLatest?: boolean }[];
+  setMarksSemesters: (
+    val: { id: string; label: string; isLatest?: boolean }[],
+  ) => void;
   marksSelectedSem: string;
   setMarksSelectedSem: (val: string) => void;
   marksSearchQuery: string;
   setMarksSearchQuery: (val: string) => void;
-  isMarksModernView: boolean;
-  setIsMarksModernView: (val: boolean) => void;
+
+  pageSearchQueries: Partial<Record<ViewType, string>>;
+  setPageSearchQuery: (view: ViewType, val: string) => void;
+  pageSearchSubmitSeq: Partial<Record<ViewType, number>>;
+  submitPageSearch: (view: ViewType) => void;
 
   gradesSemesters: { id: string; label: string }[];
   setGradesSemesters: (val: { id: string; label: string }[]) => void;
@@ -66,6 +137,14 @@ type AppState = {
 
   curriculumHideCompleted: boolean;
   setCurriculumHideCompleted: (val: boolean) => void;
+
+  leaveDraft: LeaveDraft;
+  setLeaveDraft: (patch: Partial<LeaveDraft>) => void;
+  clearLeaveDraft: () => void;
+
+  lateHourDraft: LateHourDraft;
+  setLateHourDraft: (patch: Partial<LateHourDraft>) => void;
+  clearLateHourDraft: () => void;
 };
 
 export const useAppStore = create<AppState>((set) => ({
@@ -121,8 +200,20 @@ export const useAppStore = create<AppState>((set) => ({
   setMarksSelectedSem: (val) => set({ marksSelectedSem: val }),
   marksSearchQuery: '',
   setMarksSearchQuery: (val) => set({ marksSearchQuery: val }),
-  isMarksModernView: true,
-  setIsMarksModernView: (val) => set({ isMarksModernView: val }),
+
+  pageSearchQueries: {},
+  setPageSearchQuery: (view, val) =>
+    set((state) => ({
+      pageSearchQueries: { ...state.pageSearchQueries, [view]: val },
+    })),
+  pageSearchSubmitSeq: {},
+  submitPageSearch: (view) =>
+    set((state) => ({
+      pageSearchSubmitSeq: {
+        ...state.pageSearchSubmitSeq,
+        [view]: (state.pageSearchSubmitSeq[view] || 0) + 1,
+      },
+    })),
 
   gradesSemesters: [],
   setGradesSemesters: (val) => set({ gradesSemesters: val }),
@@ -141,4 +232,15 @@ export const useAppStore = create<AppState>((set) => ({
     localStorage.setItem('curriculum_hide_completed', String(val));
     set({ curriculumHideCompleted: val });
   },
+
+  leaveDraft: { ...EMPTY_LEAVE_DRAFT },
+  setLeaveDraft: (patch) =>
+    set((state) => ({ leaveDraft: { ...state.leaveDraft, ...patch } })),
+  clearLeaveDraft: () => set({ leaveDraft: { ...EMPTY_LEAVE_DRAFT } }),
+
+  lateHourDraft: { ...EMPTY_LATE_HOUR_DRAFT },
+  setLateHourDraft: (patch) =>
+    set((state) => ({ lateHourDraft: { ...state.lateHourDraft, ...patch } })),
+  clearLateHourDraft: () =>
+    set({ lateHourDraft: { ...EMPTY_LATE_HOUR_DRAFT } }),
 }));

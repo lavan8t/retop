@@ -46,3 +46,31 @@ export const getPageTitle = (view: string, dynamicTitle?: string): string => {
       return '';
   }
 };
+
+export interface PageSearchConfig {
+  placeholder: string;
+  submitOnly?: boolean;
+}
+
+/** Views whose page-level search/filter input lives inside the top bar. */
+export const PAGE_SEARCH_CONFIG: Record<string, PageSearchConfig> = {
+  faculty: {
+    placeholder: 'Search faculty by name or ID...',
+    submitOnly: true,
+  },
+  curriculum: {
+    placeholder: 'Search categories & courses...',
+  },
+  receipts: {
+    placeholder: 'Filter invoice, receipt no, date...',
+  },
+  events: {
+    placeholder: 'Search events, clubs, venues...',
+  },
+  coursePage: {
+    placeholder: 'Search materials, modules, faculty...',
+  },
+  marks: {
+    placeholder: 'Search courses or assessments...',
+  },
+};

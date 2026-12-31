@@ -1,92 +1,28 @@
-import React, { useEffect, useState, useId, useRef } from 'react';
-import {
-  Search,
-  Language,
-  Download,
-  MenuBook,
-  Layers,
-  Description,
-  Close,
-  SwapVert,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import React, { useEffect, useMemo, useState } from 'react';
 import { VTOPNetwork } from '../utils/network';
-import { parseCoursePage } from '../parsers/course-page';
 import {
-  CoursePageData,
-  CoursePageOption,
-  Semester,
-  MenuCategory,
   CourseMaterial,
+  CoursePageOption,
+  MenuCategory,
+  Semester,
+  SyllabusModule,
 } from '../types/vtop';
 import { useCoursePageData } from '../hooks/useCoursePage';
 import { useCourseCurriculum } from '../hooks/useCourseCurriculum';
 import { isSameSemester } from '../utils/semesterIdentity';
-import { parseStudentMarks } from '../parsers/marks';
-import { parseGrades } from '../parsers/grades';
-import {
-  getGridPositions,
-  getCorrectDayName,
-  CAMPUS_SLOT_TIMINGS,
-} from '../utils/timetable-slots';
+import { isDownloadableMaterial } from '../utils/courseDownloads';
 import { M3eIconAction } from '../components/attendance/M3eIconAction';
+import { Badge, CourseTypeBadge } from '../components/ui/Badge';
 import {
-  M3eBadge,
-  M3eButton,
-  M3eButtonGroup,
-  M3eCard,
-  M3eCheckbox,
-  M3eChip,
-  M3eFormField,
-  M3eIconButton,
-  M3eList,
-  M3eListItem,
-  M3eOption,
-  M3eSelect,
-  M3eTooltip,
-} from '../components/attendance/m3eTags';
+  MtrlButton,
+  MtrlButtonGroup,
+  MtrlCheckbox,
+  MtrlIcon,
+  MtrlIconButton,
+  MtrlSelect,
+} from '../components/mtrl';
 
-const CARD_STYLE = {
-  '--m3e-card-padding': '0px',
-  '--m3e-card-shape': '20px',
-  '--m3e-filled-card-container-color': 'var(--md-sys-color-surface-container)',
-} as React.CSSProperties;
-
-const LIST_STYLE = {
-  '--m3e-list-item-padding-block': '0.5rem',
-  '--m3e-list-item-padding-inline': '0.75rem',
-  '--m3e-list-item-between-space': '0.25rem',
-  '--m3e-list-item-label-text-color': 'var(--md-sys-color-on-surface)',
-  '--m3e-list-item-supporting-text-color':
-    'var(--md-sys-color-on-surface-variant)',
-  '--m3e-list-item-trailing-color': 'var(--md-sys-color-primary)',
-} as React.CSSProperties;
-
-const CHIP_STYLE = {
-  '--m3e-chip-container-height': '24px',
-  '--m3e-chip-container-shape': '9999px',
-  '--m3e-chip-label-text-font-size': '11px',
-  '--m3e-chip-label-text-font-weight': '700',
-} as React.CSSProperties;
-
-const ACCENT_CHIP_STYLE = {
-  ...CHIP_STYLE,
-  '--m3e-elevated-chip-container-color': 'var(--md-sys-color-primary)',
-  '--m3e-chip-label-text-color': 'var(--md-sys-color-on-primary)',
-} as React.CSSProperties;
-
-const BADGE_STYLE = {
-  '--m3e-badge-container-color': 'var(--md-sys-color-primary)',
-  '--m3e-badge-color': 'var(--md-sys-color-on-primary)',
-  '--m3e-badge-large-font-weight': '700',
-} as React.CSSProperties;
-
-const FIELD_STYLE = {
-  '--m3e-outlined-form-field-container-shape': '9999px',
-  '--m3e-form-field-container-color': 'var(--md-sys-color-surface-container)',
-  '--m3e-form-field-outline-color': 'var(--md-sys-color-outline)',
-  '--m3e-form-field-color': 'var(--md-sys-color-on-surface)',
-  '--m3e-form-field-width': '100%',
-} as React.CSSProperties;
+type CourseTab = 'materials' | 'books';
 
 const StatCard = ({
   label,
@@ -99,24 +35,99 @@ const StatCard = ({
   title?: string;
   className?: string;
 }) => (
-  <M3eCard variant="filled" style={CARD_STYLE} className="w-full text-left">
-    <div slot="content" className="flex flex-col gap-1 p-3">
-      <span className="text-xs font-bold uppercase tracking-widest text-(--md-sys-color-on-surface-variant)">
+  <div className="mtrl-card mtrl-card--filled rounded-[18px] w-full text-left">
+    <div className="flex flex-col gap-0.5 px-3.5 py-2.5">
+      <span className="text-[11px] font-semibold text-(--mtrl-sys-color-on-surface-variant)">
         {label}
       </span>
       <span
-        className={`text-sm md:text-base font-bold truncate text-(--md-sys-color-on-surface) ${className}`}
+        className={`text-sm md:text-[15px] font-bold truncate text-(--mtrl-sys-color-on-surface) ${className}`}
         title={title}
       >
         {value}
       </span>
     </div>
-  </M3eCard>
+  </div>
 );
 
-interface UpcomingClassDetail {
-  date: Date;
-  slots: { start: string; end: string }[];
+function extractCleanTopics(rawTopics?: string): string[] {
+  if (!rawTopics || !rawTopics.trim()) return [];
+  const rawLines = rawTopics.includes('\n')
+    ? rawTopics.split(/\n+/)
+    : rawTopics.split(/(?=\b\d+\s*[-–.)]\s*)/);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of rawLines) {
+    let cleaned = raw.trim();
+    let changed = true;
+    while (changed) {
+      const next = cleaned
+        .replace(/^\s*\d+\s*[-–.:)]\s*/, '')
+        .replace(/^\s*[-\u2022*]\s*/, '')
+        .trim();
+      changed = next !== cleaned;
+      cleaned = next;
+    }
+    const key = cleaned.toLowerCase();
+    if (cleaned && !seen.has(key)) {
+      seen.add(key);
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+function buildModuleTitleMap(
+  syllabus: SyllabusModule[] = [],
+): Map<number, string> {
+  const map = new Map<number, string>();
+  syllabus.forEach((mod, idx) => {
+    const numMatch = (mod.number || '').match(/\d+/);
+    const num = numMatch ? Number.parseInt(numMatch[0], 10) : idx + 1;
+    const cleaned = (mod.title || '')
+      .trim()
+      .replace(/^module\s*\d*\s*[:\-.]?\s*/i, '')
+      .trim();
+    if (num > 0 && cleaned && !map.has(num)) {
+      map.set(num, cleaned);
+    }
+  });
+  return map;
+}
+
+function topicStorageKey(courseKey: string): string {
+  return `retop_cp_done_${courseKey}`;
+}
+
+function loadCompletedTopics(courseKey: string): Set<string> {
+  if (!courseKey) return new Set();
+  try {
+    const raw = localStorage.getItem(topicStorageKey(courseKey));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveCompletedTopics(courseKey: string, ids: Set<string>) {
+  if (!courseKey) return;
+  try {
+    localStorage.setItem(topicStorageKey(courseKey), JSON.stringify([...ids]));
+  } catch {}
+}
+
+function makeTopicId(courseKey: string, modNum: number, topic: string): string {
+  let hash = 0;
+  for (let i = 0; i < topic.length; i++) {
+    hash = (hash * 31 + topic.charCodeAt(i)) | 0;
+  }
+  return `${courseKey}_m${modNum}_${hash}`;
+}
+
+function shouldShowCategoryPill(category?: string): boolean {
+  const c = (category || '').trim().toLowerCase();
+  return Boolean(c) && c !== 'document' && c !== 'web link';
 }
 
 interface CoursePageProps {
@@ -142,34 +153,15 @@ export const CoursePage = ({
   setSelectedOptionId,
   searchTerm,
 }: CoursePageProps) => {
-  const [materialSort, setMaterialSort] = useState<'date' | 'module'>('date');
-  const [localSearchTerm, setLocalSearchTerm] = useState('');
+  const [materialSort, setMaterialSort] = useState<'date' | 'module'>('module');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [moduleWise, setModuleWise] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
-  const uid = useId();
-  const searchInputId = `${uid}-search`;
-  const clearSearchId = `${uid}-clear-search`;
-
-  const courseSelectRef = useRef<any>(null);
-  const setSelectedOptionIdRef = useRef(setSelectedOptionId);
-  setSelectedOptionIdRef.current = setSelectedOptionId;
-
-  // M3E upgrades tags in the main world while React runs in the isolated world,
-  // so a native change event can bypass React's synthetic onChange entirely.
-  useEffect(() => {
-    const host = courseSelectRef.current;
-    if (!host) return;
-    const handleNativeChange = (e: Event) => {
-      const raw = (e.target as any)?.value ?? (host as any).value;
-      const next = String(Array.isArray(raw) ? raw[0] : raw);
-      if (next) setSelectedOptionIdRef.current(next);
-    };
-    host.addEventListener('change', handleNativeChange, true);
-    return () => host.removeEventListener('change', handleNativeChange, true);
-  }, [selectedOptionId]);
-
-  const activeSearchTerm = localSearchTerm || searchTerm;
+  const [activeTab, setActiveTab] = useState<CourseTab>('materials');
+  const [expandedFacultyKeys, setExpandedFacultyKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const activeSearchTerm = searchTerm;
 
   const {
     loading,
@@ -202,91 +194,191 @@ export const CoursePage = ({
     currentOption?.code || '',
   );
 
+  const courseKey = currentOption?.code || currentOption?.classId || '';
+  const [completedTopics, setCompletedTopics] = useState<Set<string>>(() =>
+    loadCompletedTopics(courseKey),
+  );
+
+  useEffect(() => {
+    setCompletedTopics(loadCompletedTopics(courseKey));
+    setSelectedIds(new Set());
+    setDownloadStatus('');
+    setActiveTab('materials');
+  }, [courseKey, selectedOptionId]);
+
+  // Expand the assigned faculty (or first group if none match) when groups load.
+  useEffect(() => {
+    if (materialGroups.length === 0) return;
+    const assigned = materialGroups
+      .filter((g) => g.isAssigned)
+      .map((g) => g.key);
+    setExpandedFacultyKeys(
+      new Set(assigned.length > 0 ? assigned : [materialGroups[0].key]),
+    );
+  }, [currentOption?.classId, materialGroups.length]);
+
+  const moduleTitles = useMemo(
+    () => buildModuleTitleMap(data?.syllabus),
+    [data?.syllabus],
+  );
+
+  const syllabusModules = useMemo(
+    () =>
+      (data?.syllabus || []).map((mod, idx) => {
+        const numMatch = (mod.number || '').match(/\d+/);
+        const modNum = numMatch ? Number.parseInt(numMatch[0], 10) : idx + 1;
+        const topics = extractCleanTopics(mod.topics).map((text) => ({
+          id: makeTopicId(courseKey, modNum, text),
+          text,
+        }));
+        return { ...mod, modNum, topics };
+      }),
+    [data?.syllabus, courseKey],
+  );
+
+  const allTopicIds = useMemo(
+    () => syllabusModules.flatMap((m) => m.topics.map((t) => t.id)),
+    [syllabusModules],
+  );
+  const completedCount = useMemo(
+    () => allTopicIds.filter((id) => completedTopics.has(id)).length,
+    [allTopicIds, completedTopics],
+  );
+  const allTopicsDone =
+    allTopicIds.length > 0 && completedCount === allTopicIds.length;
+
+  const hasBooksTab = (data?.books?.length || 0) > 0;
+
+  const tabOptions = useMemo(() => {
+    const opts: { value: CourseTab; label: string; text: string }[] = [
+      { value: 'materials', label: 'Materials', text: 'Materials' },
+    ];
+    if (hasBooksTab) {
+      opts.push({ value: 'books', label: 'Books', text: 'Books' });
+    }
+    return opts;
+  }, [hasBooksTab]);
+
+  useEffect(() => {
+    if (!tabOptions.some((t) => t.value === activeTab)) {
+      setActiveTab('materials');
+    }
+  }, [tabOptions, activeTab]);
+
+  const toggleTopic = (topicId: string, nextChecked: boolean) => {
+    setCompletedTopics((prev) => {
+      const next = new Set(prev);
+      if (nextChecked) next.add(topicId);
+      else next.delete(topicId);
+      saveCompletedTopics(courseKey, next);
+      return next;
+    });
+  };
+
+  const toggleAllTopics = () => {
+    setCompletedTopics(() => {
+      const next = allTopicsDone ? new Set<string>() : new Set(allTopicIds);
+      saveCompletedTopics(courseKey, next);
+      return next;
+    });
+  };
+
+  const toggleFaculty = (key: string) => {
+    setExpandedFacultyKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   const runDownloads = async (
     selections: { material: CourseMaterial; faculty: string }[],
   ) => {
-    setDownloadStatus('Downloading...');
+    if (selections.length === 0) return;
+    setDownloadStatus('Downloading…');
     const result = await downloadMaterials(selections, moduleWise);
     setDownloadStatus(
       `${result.downloaded} downloaded${result.skipped ? `, ${result.skipped} skipped` : ''}`,
     );
   };
 
+  const openMaterial = (
+    mat: CourseMaterial,
+    facultyName: string,
+    isWebLink: boolean,
+  ) => {
+    if (isWebLink && /^https?:\/\//i.test(mat.downloadId || '')) {
+      window.open(mat.downloadId, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const courseName =
+      [currentOption?.code, currentOption?.title].filter(Boolean).join(' - ') ||
+      'Course';
+    handleDownload(mat, facultyName, courseName, moduleWise);
+  };
+
+  const courseOptions = cpOptions
+    .filter((o) => isSameSemester(o.semester, selectedSem))
+    .map((opt) => ({
+      id: String(opt.classId),
+      text: `${opt.code}, ${opt.title}`,
+    }));
+
+  const allSelected =
+    downloadableSelections.length > 0 &&
+    downloadableSelections.every((s) => selectedIds.has(s.material.id));
+
   return (
-    <div className="absolute inset-0 w-full h-full transition-colors bg-transparent text-(--md-sys-color-on-surface)">
+    <div className="absolute inset-0 w-full h-full transition-colors bg-(--mtrl-sys-color-surface) text-(--mtrl-sys-color-on-surface)">
       <div className="h-full flex flex-col min-h-0">
         {!selectedOptionId ? (
           <div className="h-full flex flex-col items-center justify-center">
-            <span className="font-bold uppercase text-xs text-(--md-sys-color-on-surface-variant)">
+            <span className="font-semibold text-sm text-(--mtrl-sys-color-on-surface-variant)">
               No courses found for this semester
             </span>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-10 gap-8 flex-1 min-h-0 overflow-hidden pl-4 md:pl-8 lg:pl-12 pr-4 md:pr-8 lg:pr-12">
+          <div className="grid grid-cols-1 lg:grid-cols-10 gap-8 flex-1 min-h-0 overflow-hidden px-6 lg:px-10 pt-4">
             {/* === STATIC LEFT PANEL === */}
-            <div className="lg:col-span-4 xl:col-span-4 h-full flex flex-col overflow-y-auto custom-scrollbar pb-24 pr-4">
-              {/* Aggregated Info */}
+            <div className="lg:col-span-4 h-full flex flex-col overflow-y-auto custom-scrollbar pb-16 pr-2 gap-5">
               {currentOption && (
-                <div className="flex flex-col gap-6 mb-16">
-                  <div className="flex flex-col gap-2">
-                    <h2 className="text-3xl md:text-4xl font-black font-expanded leading-none text-(--md-sys-color-on-surface) wrap-break-word">
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-3">
+                    <h2 className="text-3xl font-black font-expanded leading-tight text-(--mtrl-sys-color-on-surface) wrap-break-word">
                       {currentOption.title}
                     </h2>
-                    <M3eFormField style={FIELD_STYLE} className="max-w-md">
-                      <label slot="label" htmlFor="course-selector">
-                        Choose course
-                      </label>
-                      <M3eSelect
-                        ref={courseSelectRef}
-                        id="course-selector"
-                        aria-label="Courses"
-                        style={
-                          {
-                            '--m3e-select-container-shape': '9999px',
-                          } as React.CSSProperties
-                        }
+                    <div className="max-w-md w-full">
+                      <MtrlSelect
+                        variant="outlined"
+                        density="compact"
+                        label="Choose course"
                         value={selectedOptionId}
-                        onChange={(e: any) =>
-                          setSelectedOptionId(String(e.target.value))
-                        }
-                      >
-                        {cpOptions
-                          .filter((o) =>
-                            isSameSemester(o.semester, selectedSem),
-                          )
-                          .map((opt) => (
-                            <M3eOption
-                              key={opt.classId}
-                              value={String(opt.classId)}
-                            >
-                              {opt.code}, {opt.title}
-                            </M3eOption>
-                          ))}
-                      </M3eSelect>
-                    </M3eFormField>
+                        options={courseOptions}
+                        onChange={(val) => setSelectedOptionId(val)}
+                      />
+                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 mt-2">
-                      <M3eChip variant="elevated" style={ACCENT_CHIP_STYLE}>
-                        {currentOption.code}
-                      </M3eChip>
-                      <M3eChip variant="elevated" style={CHIP_STYLE}>
-                        {currentOption.type}
-                      </M3eChip>
-                      <M3eChip variant="elevated" style={CHIP_STYLE}>
-                        {currentOption.credits} Credits
-                      </M3eChip>
-                      <M3eChip variant="elevated" style={CHIP_STYLE}>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone="on-surface">{currentOption.code}</Badge>
+                      <CourseTypeBadge
+                        type={currentOption.type}
+                        tone="on-surface"
+                      />
+                      <Badge tone="on-surface">
+                        {currentOption.credits} credits
+                      </Badge>
+                      <Badge tone="on-surface">
                         Class {currentOption.classId}
-                      </M3eChip>
+                      </Badge>
                     </div>
                   </div>
 
                   {(courseTimetable ||
                     courseAttendance ||
                     courseAssignments.length > 0 ||
-                    courseMarks ||
                     courseGrade) && (
-                    <div className="grid grid-cols-2 gap-4 mt-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       {courseTimetable && (
                         <>
                           <StatCard
@@ -306,16 +398,22 @@ export const CoursePage = ({
                           label="Attendance"
                           className={
                             parseFloat(courseAttendance.attendance) < 75
-                              ? 'text-(--md-sys-color-error)'
-                              : ''
+                              ? 'text-(--att-danger)'
+                              : 'text-(--att-safe)'
                           }
                           value={
                             <>
-                              {courseAttendance.attendance}%{' '}
-                              <span className="font-bold opacity-50">
-                                ({courseAttendance.attended}/
-                                {courseAttendance.total})
-                              </span>
+                              {courseAttendance.attendance}%
+                              {courseAttendance.attended != null &&
+                                courseAttendance.total != null && (
+                                  <>
+                                    {' '}
+                                    <span className="font-semibold opacity-70 text-(--mtrl-sys-color-on-surface-variant)">
+                                      ({courseAttendance.attended}/
+                                      {courseAttendance.total})
+                                    </span>
+                                  </>
+                                )}
                             </>
                           }
                         />
@@ -332,17 +430,16 @@ export const CoursePage = ({
                                     'submitted',
                                 ).length
                               }{' '}
-                              <span className="font-bold opacity-50">
-                                Pending
+                              <span className="font-semibold opacity-70">
+                                pending
                               </span>
                             </>
                           }
                         />
                       )}
-
                       {courseGrade && (
                         <StatCard
-                          label="Final Grade"
+                          label="Final grade"
                           value={courseGrade.grade}
                         />
                       )}
@@ -352,451 +449,648 @@ export const CoursePage = ({
                   {courseMarks &&
                     courseMarks.assessments &&
                     courseMarks.assessments.length > 0 && (
-                      <M3eCard
-                        variant="filled"
-                        style={CARD_STYLE}
-                        className="w-full mt-2 text-left"
-                      >
-                        <div slot="header" className="px-4 pt-3">
-                          <span className="text-xs font-bold uppercase tracking-widest text-(--md-sys-color-on-surface-variant)">
+                      <div className="mtrl-card mtrl-card--filled rounded-[18px] w-full text-left overflow-hidden">
+                        <div className="px-4 pt-3 pb-1.5">
+                          <span className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
                             Assessments
                           </span>
                         </div>
-                        <div slot="content" className="px-2 pb-3 pt-1">
-                          <M3eList variant="segmented" style={LIST_STYLE}>
-                            {courseMarks.assessments.map(
-                              (a: any, idx: number) => (
-                                <M3eListItem key={idx}>
-                                  <span className="text-sm font-bold text-(--md-sys-color-on-surface)">
+                        <div className="px-2 pb-2 flex flex-col gap-[2px]">
+                          {courseMarks.assessments.map(
+                            (a: any, idx: number) => {
+                              const isFirst = idx === 0;
+                              const isLast =
+                                idx === courseMarks.assessments.length - 1;
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`flex items-center justify-between gap-3 px-3 py-2 bg-(--mtrl-sys-color-surface-container-high) ${
+                                    isFirst
+                                      ? 'rounded-t-[14px]'
+                                      : 'rounded-t-[4px]'
+                                  } ${
+                                    isLast
+                                      ? 'rounded-b-[14px]'
+                                      : 'rounded-b-[4px]'
+                                  }`}
+                                >
+                                  <span className="text-[13px] font-semibold text-(--mtrl-sys-color-on-surface)">
                                     {a.title}
                                   </span>
-                                  <span
-                                    slot="trailing"
-                                    className="shrink-0 text-right"
-                                  >
-                                    <span className="text-sm font-black text-(--md-sys-color-primary)">
+                                  <span className="shrink-0 text-right">
+                                    <span className="text-[13px] font-bold text-(--mtrl-sys-color-primary)">
                                       {a.scoredMark}{' '}
-                                      <span className="opacity-60 text-(--md-sys-color-on-surface-variant)">
+                                      <span className="opacity-65 text-(--mtrl-sys-color-on-surface-variant)">
                                         / {a.maxMark}
                                       </span>
                                     </span>
                                     {a.weightage &&
                                       a.weightage !== '-' &&
                                       a.weightage !== '0' && (
-                                        <span className="block text-[10px] font-bold uppercase text-(--md-sys-color-on-surface-variant)">
-                                          {a.scoredPercentage} / {a.weightage}{' '}
-                                          WGT
+                                        <span className="block text-[10px] font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                                          {a.scoredPercentage} / {a.weightage}
                                         </span>
                                       )}
                                   </span>
-                                </M3eListItem>
-                              ),
-                            )}
-                          </M3eList>
+                                </div>
+                              );
+                            },
+                          )}
                         </div>
-                      </M3eCard>
+                      </div>
                     )}
 
                   {upcomingClasses !== null && upcomingClasses.length > 0 && (
-                    <M3eCard
-                      variant="filled"
-                      style={CARD_STYLE}
-                      className="w-full mt-2 text-left"
-                    >
-                      <div
-                        slot="header"
-                        className="flex items-center justify-between gap-3 px-4 pt-3"
-                      >
-                        <span className="text-xs font-bold uppercase tracking-widest text-(--md-sys-color-on-surface-variant)">
-                          Upcoming Classes
+                    <div className="mtrl-card mtrl-card--filled rounded-[18px] w-full text-left overflow-hidden">
+                      <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1.5">
+                        <span className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                          Upcoming classes
                         </span>
-                        <M3eBadge size="large" style={BADGE_STYLE}>
+                        <Badge tone="primary">
                           {upcomingClasses.reduce(
                             (acc, curr) => acc + curr.slots.length,
                             0,
                           )}{' '}
-                          Total Slots Left
-                        </M3eBadge>
+                          slots left
+                        </Badge>
                       </div>
-                      <div slot="content" className="px-2 pb-3 pt-1">
-                        <M3eList
-                          variant="segmented"
-                          style={LIST_STYLE}
-                          className="max-h-48 overflow-y-auto custom-scrollbar"
-                        >
-                          {upcomingClasses.slice(0, 15).map((uc, i) => (
-                            <M3eListItem key={i}>
-                              <span className="text-sm font-bold text-(--md-sys-color-on-surface)">
-                                {uc.date.toLocaleDateString('en-US', {
-                                  weekday: 'short',
-                                  month: 'short',
-                                  day: 'numeric',
-                                })}
-                              </span>
-                              <span
-                                slot="trailing"
-                                className="flex shrink-0 flex-col items-end gap-1"
-                              >
-                                {uc.slots.map((s, idx) => (
-                                  <span
-                                    key={idx}
-                                    className="text-xs font-bold text-(--md-sys-color-primary)"
-                                  >
-                                    {s.start} - {s.end}
-                                  </span>
-                                ))}
-                              </span>
-                            </M3eListItem>
-                          ))}
-                        </M3eList>
-                        {upcomingClasses.length > 15 && (
-                          <span className="block p-2 text-center text-xs font-bold uppercase text-(--md-sys-color-on-surface-variant)">
-                            + {upcomingClasses.length - 15} more classes
+                      <div className="px-2 pb-2 flex flex-col gap-[2px] max-h-48 overflow-y-auto custom-scrollbar">
+                        {upcomingClasses.slice(0, 15).map((uc, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-(--mtrl-sys-color-surface-container-high)"
+                          >
+                            <span className="text-[13px] font-semibold text-(--mtrl-sys-color-on-surface)">
+                              {uc.date.toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                            <span className="flex shrink-0 flex-col items-end gap-0.5">
+                              {uc.slots.map((s, idx) => (
+                                <span
+                                  key={idx}
+                                  className="text-xs font-semibold text-(--mtrl-sys-color-primary)"
+                                >
+                                  {s.start} - {s.end}
+                                </span>
+                              ))}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {(syllabusModules.length > 0 ||
+                    (data?.outcomes?.length || 0) > 0) && (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap px-1">
+                        <span className="text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                          Syllabus
+                        </span>
+                        {allTopicIds.length > 0 && (
+                          <span className="text-[11px] font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                            {completedCount} / {allTopicIds.length} done
                           </span>
                         )}
                       </div>
-                    </M3eCard>
-                  )}
-                </div>
-              )}
-
-              {/* Curriculum entry for this course, with its syllabus PDF */}
-              {curriculumCourses.length > 0 && (
-                <div className="flex flex-col mb-16">
-                  <h3 className="font-black font-expanded mb-6 uppercase tracking-widest text-sm text-left text-(--md-sys-color-on-surface-variant)">
-                    Curriculum
-                  </h3>
-                  <M3eList variant="segmented" style={LIST_STYLE}>
-                    {curriculumCourses.map((course, i) => (
-                      <M3eListItem key={`${course.code}-${i}`}>
-                        <span className="flex min-w-0 flex-col">
-                          <span className="text-xs font-black uppercase text-(--md-sys-color-primary)">
-                            {course.code}
-                          </span>
-                          <span className="text-sm font-bold wrap-break-word text-(--md-sys-color-on-surface)">
-                            {course.title}
-                          </span>
-                          <span className="text-[10px] font-bold uppercase text-(--md-sys-color-on-surface-variant)">
-                            {course.type} · {course.credits} credits
-                          </span>
-                        </span>
-                        <span slot="trailing" className="shrink-0">
-                          <M3eIconAction
-                            icon={<Download className="w-5 h-5" />}
-                            label={`Download syllabus for ${course.code}`}
-                            onClick={() =>
-                              network.downloadSyllabus(course.code)
-                            }
+                      {allTopicIds.length > 0 && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <MtrlButton
+                            variant="outlined"
+                            size="xs"
+                            icon="checklist"
+                            text={allTopicsDone ? 'Clear all' : 'Select all'}
+                            onClick={toggleAllTopics}
                           />
-                        </span>
-                      </M3eListItem>
-                    ))}
-                  </M3eList>
-                </div>
-              )}
+                          {currentOption?.code && (
+                            <MtrlButton
+                              variant="tonal"
+                              size="xs"
+                              icon="download"
+                              text="Syllabus PDF"
+                              onClick={() =>
+                                network.downloadSyllabus(currentOption.code)
+                              }
+                            />
+                          )}
+                        </div>
+                      )}
 
-              {/* Outcomes */}
-              {data?.outcomes && data.outcomes.length > 0 && (
-                <div className="flex flex-col mb-16">
-                  <h3 className="font-black font-expanded mb-6 uppercase tracking-widest text-sm text-left text-(--md-sys-color-on-surface-variant)">
-                    Course Outcomes
-                  </h3>
-                  <M3eList style={LIST_STYLE}>
-                    {data.outcomes.map((oc, i) => (
-                      <M3eListItem key={i}>
-                        <span className="font-black text-xl select-none font-expanded text-(--md-sys-color-primary)">
-                          #{oc.number || i + 1}
-                        </span>
-                        <span className="text-sm md:text-base font-medium leading-relaxed text-(--md-sys-color-on-surface)">
-                          {oc.description}
-                        </span>
-                      </M3eListItem>
-                    ))}
-                  </M3eList>
-                </div>
-              )}
-
-              {/* Syllabus */}
-              {data?.syllabus && data.syllabus.length > 0 && (
-                <div className="flex flex-col mb-16">
-                  <h3 className="font-black font-expanded mb-6 uppercase tracking-widest text-sm text-left text-(--md-sys-color-on-surface-variant)">
-                    Modules / Syllabus
-                  </h3>
-                  <div className="flex flex-col gap-8">
-                    {data.syllabus.map((mod, i) => {
-                      const rawTopics = mod.topics || '';
-                      const renderTopics = rawTopics
-                        .split(/\n+|(?=\d+\s*[-–])/)
-                        .map((l) => l.replace(/^\d+\s*[-–]\s*/, '').trim())
-                        .filter(Boolean);
-
-                      return (
-                        <div key={i} className="flex flex-col gap-5">
-                          <div className="flex items-center gap-4">
-                            <span className="font-black text-4xl text-(--md-sys-color-primary)">
-                              {mod.number.replace(/\D/g, '') || i + 1}
+                      {syllabusModules.map((mod, idx) => (
+                        <div
+                          key={`${mod.number}-${idx}`}
+                          className="flex flex-col gap-1.5"
+                        >
+                          <div className="flex items-center gap-2 flex-wrap px-1">
+                            <span className="text-lg font-black text-(--mtrl-sys-color-primary) leading-none">
+                              {mod.modNum}
                             </span>
-                            <h4 className="font-bold text-base md:text-lg uppercase text-(--md-sys-color-on-surface)">
+                            <h3 className="text-[13px] font-bold text-(--mtrl-sys-color-on-surface)">
                               {mod.title}
-                            </h4>
+                            </h3>
                             {mod.blooms && (
-                              <M3eChip variant="outlined" style={CHIP_STYLE}>
-                                {mod.blooms}
-                              </M3eChip>
+                              <Badge tone="on-surface">{mod.blooms}</Badge>
                             )}
                           </div>
-                          <M3eList variant="segmented" style={LIST_STYLE}>
-                            {renderTopics.map((topic, j) => (
-                              <M3eListItem key={j}>
-                                <span className="text-sm md:text-base font-medium leading-relaxed text-(--md-sys-color-on-surface)">
-                                  {topic}
-                                </span>
-                              </M3eListItem>
-                            ))}
-                          </M3eList>
+                          {mod.topics.length > 0 && (
+                            <div className="flex flex-col gap-[2px]">
+                              {mod.topics.map((topic, tIdx) => {
+                                const isChecked = completedTopics.has(topic.id);
+                                return (
+                                  <label
+                                    key={topic.id}
+                                    className={`flex items-center gap-2 px-2.5 py-1.5 cursor-pointer transition-colors ${
+                                      isChecked
+                                        ? 'bg-(--mtrl-sys-color-primary-container)/35 text-(--mtrl-sys-color-primary)'
+                                        : 'bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-high)'
+                                    } ${
+                                      tIdx === 0
+                                        ? 'rounded-t-[14px]'
+                                        : 'rounded-t-[4px]'
+                                    } ${
+                                      tIdx === mod.topics.length - 1
+                                        ? 'rounded-b-[14px]'
+                                        : 'rounded-b-[4px]'
+                                    }`}
+                                  >
+                                    <span className="shrink-0 flex items-center">
+                                      <MtrlCheckbox
+                                        checked={isChecked}
+                                        onChange={(checked) =>
+                                          toggleTopic(topic.id, checked)
+                                        }
+                                      />
+                                    </span>
+                                    <span className="text-[13px] font-medium leading-snug">
+                                      {topic.text}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                      ))}
 
-              {/* Books */}
-              {data?.books && data.books.length > 0 && (
-                <div className="flex flex-col mb-16">
-                  <h3 className="font-black font-expanded mb-6 uppercase tracking-widest text-sm text-left text-(--md-sys-color-on-surface-variant)">
-                    Suggested Books
-                  </h3>
-                  <M3eList style={LIST_STYLE}>
-                    {data.books.map((book, i) => (
-                      <M3eListItem key={i}>
-                        <MenuBook
-                          slot="leading"
-                          className="w-5 h-5 shrink-0 text-(--md-sys-color-primary)"
-                        />
-                        <span className="font-bold text-sm md:text-base leading-relaxed text-(--md-sys-color-on-surface)">
-                          {book}
-                        </span>
-                      </M3eListItem>
-                    ))}
-                  </M3eList>
+                      {data?.outcomes && data.outcomes.length > 0 && (
+                        <div className="flex flex-col gap-1.5 pt-1">
+                          <span className="px-1 text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                            Course outcomes
+                          </span>
+                          <div className="flex flex-col gap-[2px]">
+                            {data.outcomes.map((oc, i) => (
+                              <div
+                                key={i}
+                                className={`flex items-start gap-2.5 px-3 py-2 bg-(--mtrl-sys-color-surface-container) ${
+                                  i === 0
+                                    ? 'rounded-t-[14px]'
+                                    : 'rounded-t-[4px]'
+                                } ${
+                                  i === data.outcomes!.length - 1
+                                    ? 'rounded-b-[14px]'
+                                    : 'rounded-b-[4px]'
+                                }`}
+                              >
+                                <Badge tone="primary" className="mt-0.5">
+                                  {oc.number || `CO${i + 1}`}
+                                </Badge>
+                                <span className="text-[13px] leading-snug text-(--mtrl-sys-color-on-surface)">
+                                  {oc.description}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {curriculumCourses.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <span className="px-1 text-xs font-semibold text-(--mtrl-sys-color-on-surface-variant)">
+                        Curriculum syllabus
+                      </span>
+                      <div className="flex flex-col gap-[2px]">
+                        {curriculumCourses.map((course, i) => (
+                          <div
+                            key={`${course.code}-${i}`}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-(--mtrl-sys-color-surface-container)"
+                          >
+                            <span className="flex min-w-0 flex-col">
+                              <span className="text-[11px] font-bold text-(--mtrl-sys-color-primary)">
+                                {course.code}
+                              </span>
+                              <span className="text-sm font-medium wrap-break-word text-(--mtrl-sys-color-on-surface)">
+                                {course.title}
+                              </span>
+                              <span className="text-[11px] text-(--mtrl-sys-color-on-surface-variant)">
+                                {course.type} · {course.credits} credits
+                              </span>
+                            </span>
+                            <M3eIconAction
+                              icon="download"
+                              label={`Download syllabus for ${course.code}`}
+                              onClick={() =>
+                                network.downloadSyllabus(course.code)
+                              }
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* === SCROLLABLE RIGHT PANEL === */}
-            <div className="lg:col-span-6 xl:col-span-6 h-full flex flex-col overflow-y-auto custom-scrollbar pb-24 pr-2 space-y-6">
-              {/* Material 3 Search Bar & Sort Button at top of Right Panel */}
-              <div className="sticky -top-1 z-20 pt-4 pb-3 bg-(--md-sys-color-surface) flex items-center gap-3">
-                <M3eFormField style={FIELD_STYLE} className="min-w-0 flex-1">
-                  <Search
-                    slot="prefix"
-                    aria-hidden="true"
-                    className="w-5 h-5 text-(--md-sys-color-on-surface-variant)"
+            {/* === SCROLLABLE RIGHT PANEL (TABBED) === */}
+            <div className="lg:col-span-6 h-full flex flex-col overflow-y-auto custom-scrollbar pb-16 pr-2 gap-4">
+              {tabOptions.length > 1 && (
+                <div className="shrink-0">
+                  <MtrlButtonGroup
+                    ariaLabel="Course page sections"
+                    size="s"
+                    variant="tonal"
+                    options={tabOptions}
+                    value={activeTab}
+                    onChange={setActiveTab}
                   />
-                  <label slot="label" htmlFor={searchInputId}>
-                    Search course materials
-                  </label>
-                  <input
-                    id={searchInputId}
-                    type="text"
-                    value={localSearchTerm}
-                    onChange={(e) => setLocalSearchTerm(e.target.value)}
-                    placeholder="Search materials, topics, modules..."
-                    className="font-mono text-sm"
-                  />
-                  {localSearchTerm && (
-                    <M3eIconButton
-                      id={clearSearchId}
-                      slot="suffix"
-                      variant="standard"
-                      aria-label="Clear search"
-                      onClick={() => setLocalSearchTerm('')}
-                    >
-                      <Close className="w-4 h-4" />
-                    </M3eIconButton>
-                  )}
-                </M3eFormField>
-                {localSearchTerm && (
-                  <M3eTooltip for={clearSearchId}>Clear search</M3eTooltip>
-                )}
-                <M3eButton
-                  variant="outlined"
-                  size="small"
-                  className="shrink-0"
-                  onClick={() =>
-                    setMaterialSort((s) => (s === 'date' ? 'module' : 'date'))
-                  }
-                >
-                  <SwapVert
-                    slot="icon"
-                    aria-hidden="true"
-                    className="w-4 h-4"
-                  />
-                  {materialSort === 'date' ? 'Date' : 'Module'}
-                </M3eButton>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap text-xs font-mono font-bold uppercase text-(--md-sys-color-on-surface-variant)">
-                <M3eButtonGroup size="small" aria-label="Material downloads">
-                  <M3eButton
-                    variant="outlined"
-                    onClick={() =>
-                      setSelectedIds(
-                        new Set(
-                          downloadableSelections.map((s) => s.material.id),
-                        ),
-                      )
-                    }
-                  >
-                    Select all
-                  </M3eButton>
-                  <M3eButton
-                    variant="filled"
-                    onClick={() => runDownloads(downloadableSelections)}
-                  >
-                    Download all
-                  </M3eButton>
-                  <M3eButton
-                    variant="outlined"
-                    disabled={selectedIds.size === 0}
-                    onClick={() =>
-                      runDownloads(
-                        downloadableSelections.filter((s) =>
-                          selectedIds.has(s.material.id),
-                        ),
-                      )
-                    }
-                  >
-                    Download selected ({selectedIds.size})
-                  </M3eButton>
-                </M3eButtonGroup>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <M3eCheckbox
-                    checked={moduleWise}
-                    onChange={(e: any) => setModuleWise(e.target.checked)}
-                  />
-                  Module-wise
-                </label>
-                {downloadStatus && <span>{downloadStatus}</span>}
-              </div>
-
-              {loading && !data ? (
-                <div className="flex-1 flex flex-col items-center justify-center py-24 group">
-                  <Layers className="w-16 h-16 text-(--md-sys-color-primary) animate-bounce mb-4" />
-                  <span className="text-lg text-(--md-sys-color-on-surface-variant) font-bold font-expanded uppercase transition-all duration-fast group-hover:font-squish animate-pulse">
-                    Fetching Course Materials...
-                  </span>
                 </div>
-              ) : (
-                /* Stagger Animated Materials List */
-                <div
-                  key={localSearchTerm + materialSort + currentOption?.classId}
-                  className="flex flex-col gap-10"
-                >
-                  {materialGroups.map((group) => (
-                    <div key={group.key} className="flex flex-col">
-                      <div className="mb-4 flex flex-col gap-2 border-b border-(--md-sys-color-outline-variant) pb-4">
-                        <div className="flex justify-between items-start gap-4 flex-wrap">
-                          <div className="flex items-center gap-3">
-                            <h3 className="text-xl md:text-2xl font-black font-expanded uppercase text-(--md-sys-color-on-surface)">
-                              {group.faculty.name}
-                            </h3>
-                            {group.isAssigned && (
-                              <M3eBadge size="large" style={BADGE_STYLE}>
-                                Assigned Faculty
-                              </M3eBadge>
-                            )}
-                          </div>
-                        </div>
-                        {group.faculty.subs.length > 0 && (
-                          <div className="mt-1 flex flex-wrap gap-2">
-                            {group.faculty.subs.map((s, idx) => (
-                              <M3eChip
-                                key={idx}
-                                variant="outlined"
-                                style={CHIP_STYLE}
-                              >
-                                {s}
-                              </M3eChip>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+              )}
 
-                      <M3eList variant="segmented" style={LIST_STYLE}>
-                        {group.materials.map(({ material: mat, isWebLink }) => {
-                          const Icon = isWebLink ? Language : Description;
-
-                          return (
-                            <M3eListItem
-                              key={mat.id}
-                              onClick={() => {
-                                const courseName =
-                                  [currentOption?.code, currentOption?.title]
-                                    .filter(Boolean)
-                                    .join(' - ') || 'Course';
-                                handleDownload(
-                                  mat,
-                                  group.faculty.name,
-                                  courseName,
-                                  moduleWise,
-                                );
-                              }}
-                            >
-                              <span
-                                slot="leading"
-                                className="flex items-center gap-3"
-                              >
-                                <M3eCheckbox
-                                  checked={selectedIds.has(mat.id)}
-                                  onClick={(e: any) => e.stopPropagation()}
-                                  onChange={() =>
-                                    setSelectedIds((prev) => {
-                                      const next = new Set(prev);
-                                      if (next.has(mat.id)) next.delete(mat.id);
-                                      else next.add(mat.id);
-                                      return next;
-                                    })
-                                  }
-                                  aria-label={`Select ${mat.title}`}
-                                />
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-(--md-sys-color-surface-container) text-(--md-sys-color-primary)">
-                                  <Icon className="w-5 h-5" />
-                                </span>
-                              </span>
-                              <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="flex items-center gap-2">
-                                  {mat.module !== undefined &&
-                                    mat.module !== '' && (
-                                      <M3eChip
-                                        variant="outlined"
-                                        style={CHIP_STYLE}
-                                      >
-                                        MOD {mat.module}
-                                      </M3eChip>
-                                    )}
-                                  <span className="truncate text-sm font-bold md:text-base text-(--md-sys-color-on-surface)">
-                                    {mat.title}
-                                  </span>
-                                </span>
-                                <span className="mt-0.5 text-[10px] font-mono font-bold uppercase text-(--md-sys-color-on-surface-variant)">
-                                  {mat.uploadDate} • {mat.category}
-                                </span>
-                              </span>
-                            </M3eListItem>
-                          );
-                        })}
-                      </M3eList>
+              {activeTab === 'materials' && (
+                <>
+                  {/* Bulk Actions & Sort Bar (search moved to top bar) */}
+                  <div className="flex items-center gap-2 flex-wrap text-xs font-medium text-(--mtrl-sys-color-on-surface-variant)">
+                    <MtrlButton
+                      variant="outlined"
+                      size="xs"
+                      text={allSelected ? 'Clear selection' : 'Select all'}
+                      disabled={downloadableSelections.length === 0}
+                      onClick={() =>
+                        setSelectedIds(
+                          allSelected
+                            ? new Set()
+                            : new Set(
+                                downloadableSelections.map(
+                                  (s) => s.material.id,
+                                ),
+                              ),
+                        )
+                      }
+                    />
+                    <MtrlButton
+                      variant="filled"
+                      size="xs"
+                      icon="download"
+                      text="Download all"
+                      disabled={downloadableSelections.length === 0}
+                      onClick={() => runDownloads(downloadableSelections)}
+                    />
+                    <MtrlButton
+                      variant="tonal"
+                      size="xs"
+                      text={
+                        selectedIds.size > 0
+                          ? `Download selected (${selectedIds.size})`
+                          : 'Download selected'
+                      }
+                      disabled={selectedIds.size === 0}
+                      onClick={() =>
+                        runDownloads(
+                          downloadableSelections.filter((s) =>
+                            selectedIds.has(s.material.id),
+                          ),
+                        )
+                      }
+                    />
+                    <label className="inline-flex items-center gap-1 cursor-pointer select-none ml-1 text-(--mtrl-sys-color-on-surface)">
+                      <MtrlCheckbox
+                        checked={moduleWise}
+                        onChange={(checked) => setModuleWise(checked)}
+                      />
+                      <span>Module-wise</span>
+                    </label>
+                    {downloadStatus && (
+                      <span className="text-(--mtrl-sys-color-primary) font-semibold">
+                        {downloadStatus}
+                      </span>
+                    )}
+                    <div className="ml-auto shrink-0">
+                      <MtrlButton
+                        variant="outlined"
+                        size="xs"
+                        icon="swap_vert"
+                        text={materialSort === 'date' ? 'Date' : 'Module'}
+                        onClick={() =>
+                          setMaterialSort((s) =>
+                            s === 'date' ? 'module' : 'date',
+                          )
+                        }
+                      />
                     </div>
-                  ))}
-                  {filteredMaterials.length === 0 && data && (
-                    <div className="py-12 flex justify-center text-(--md-sys-color-on-surface-variant)">
-                      <span className="font-bold uppercase text-xs">
-                        No matching files
+                  </div>
+
+                  {loading && !data ? (
+                    <div className="flex flex-col gap-2 animate-pulse py-4">
+                      {[...Array(5)].map((_, i) => (
+                        <div
+                          key={i}
+                          className="h-14 rounded-2xl bg-(--mtrl-sys-color-surface-container)"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-4">
+                      {materialGroups.map((group) => {
+                        const isExpanded =
+                          Boolean(activeSearchTerm.trim()) ||
+                          expandedFacultyKeys.has(group.key);
+                        const facDownloadables = group.materials
+                          .filter(
+                            ({ material, isWebLink }) =>
+                              !isWebLink &&
+                              isDownloadableMaterial(material.category),
+                          )
+                          .map(({ material }) => ({
+                            material,
+                            faculty: group.key,
+                          }));
+                        const countLabel =
+                          group.materials.length === 1
+                            ? '1 material'
+                            : `${group.materials.length} materials`;
+
+                        // Partition into module sections when sorting by module.
+                        const sections: {
+                          moduleNum: number | null;
+                          title?: string;
+                          items: typeof group.materials;
+                        }[] = [];
+                        if (materialSort === 'module') {
+                          const byMod = new Map<
+                            number,
+                            typeof group.materials
+                          >();
+                          const ungrouped: typeof group.materials = [];
+                          for (const item of group.materials) {
+                            const mMatch = (item.material.module || '').match(
+                              /\d+/,
+                            );
+                            const mNum = mMatch
+                              ? Number.parseInt(mMatch[0], 10)
+                              : 0;
+                            if (mNum > 0) {
+                              const arr = byMod.get(mNum) || [];
+                              arr.push(item);
+                              byMod.set(mNum, arr);
+                            } else {
+                              ungrouped.push(item);
+                            }
+                          }
+                          [...byMod.keys()]
+                            .sort((a, b) => a - b)
+                            .forEach((mNum) => {
+                              sections.push({
+                                moduleNum: mNum,
+                                title: moduleTitles.get(mNum),
+                                items: byMod.get(mNum) || [],
+                              });
+                            });
+                          if (ungrouped.length > 0) {
+                            sections.push({
+                              moduleNum: null,
+                              items: ungrouped,
+                            });
+                          }
+                        } else {
+                          sections.push({
+                            moduleNum: null,
+                            items: group.materials,
+                          });
+                        }
+
+                        return (
+                          <div
+                            key={group.key}
+                            className="flex flex-col gap-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-3 rounded-xl px-2 py-1.5 hover:bg-(--mtrl-sys-color-surface-container)/70 transition-colors">
+                              <button
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleFaculty(group.key)}
+                                className="flex-1 min-w-0 text-left flex flex-col gap-0.5 bg-transparent border-0 cursor-pointer outline-none"
+                              >
+                                <span className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-[15px] font-bold text-(--mtrl-sys-color-on-surface) truncate">
+                                    {group.faculty.name}
+                                  </span>
+                                  {group.isAssigned && (
+                                    <Badge tone="primary">Assigned</Badge>
+                                  )}
+                                </span>
+                                <span className="text-[11px] text-(--mtrl-sys-color-on-surface-variant) flex items-center gap-1.5 flex-wrap">
+                                  <span>{countLabel}</span>
+                                  {group.faculty.subs
+                                    .slice(0, 2)
+                                    .map((s, i) => (
+                                      <span key={i}>· {s}</span>
+                                    ))}
+                                </span>
+                              </button>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {facDownloadables.length > 0 && (
+                                  <MtrlIconButton
+                                    icon="download"
+                                    variant="tonal"
+                                    size="xs"
+                                    ariaLabel={`Download all materials for ${group.faculty.name}`}
+                                    title={`Download all (${facDownloadables.length})`}
+                                    onClick={() =>
+                                      runDownloads(facDownloadables)
+                                    }
+                                  />
+                                )}
+                                <MtrlIconButton
+                                  icon="expand_more"
+                                  variant="standard"
+                                  size="xs"
+                                  ariaLabel={
+                                    isExpanded
+                                      ? `Collapse ${group.faculty.name}`
+                                      : `Expand ${group.faculty.name}`
+                                  }
+                                  className={`transition-transform duration-200 ${
+                                    isExpanded ? 'rotate-180' : 'rotate-0'
+                                  }`}
+                                  onClick={() => toggleFaculty(group.key)}
+                                />
+                              </div>
+                            </div>
+
+                            <div
+                              aria-hidden={!isExpanded}
+                              className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                                isExpanded
+                                  ? 'grid-rows-[1fr] opacity-100'
+                                  : 'grid-rows-[0fr] opacity-0'
+                              }`}
+                            >
+                              <div className="overflow-hidden flex flex-col gap-3">
+                                {sections.map((section, sIdx) => (
+                                  <div
+                                    key={section.moduleNum ?? `u-${sIdx}`}
+                                    className="flex flex-col gap-[2px]"
+                                  >
+                                    {section.moduleNum !== null && (
+                                      <div className="flex items-baseline gap-2.5 px-2 pt-1.5 pb-1">
+                                        <span className="text-xl font-black text-(--mtrl-sys-color-primary) leading-none">
+                                          {section.moduleNum}
+                                        </span>
+                                        {section.title && (
+                                          <span className="text-sm font-bold text-(--mtrl-sys-color-on-surface) leading-snug">
+                                            {section.title}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                    {section.items.map(
+                                      ({ material: mat, isWebLink }, idx) => {
+                                        const isFirst = idx === 0;
+                                        const isLast =
+                                          idx === section.items.length - 1;
+                                        const isSelected = selectedIds.has(
+                                          mat.id,
+                                        );
+                                        return (
+                                          <div
+                                            key={mat.id}
+                                            className={`flex items-center gap-2.5 px-3 py-2.5 transition-colors ${
+                                              isSelected
+                                                ? 'bg-(--mtrl-sys-color-secondary-container) text-(--mtrl-sys-color-on-secondary-container)'
+                                                : 'bg-(--mtrl-sys-color-surface-container) hover:bg-(--mtrl-sys-color-surface-container-high)'
+                                            } ${
+                                              isFirst
+                                                ? 'rounded-t-[18px]'
+                                                : 'rounded-t-[4px]'
+                                            } ${
+                                              isLast
+                                                ? 'rounded-b-[18px]'
+                                                : 'rounded-b-[4px]'
+                                            }`}
+                                          >
+                                            <span className="shrink-0 flex items-center">
+                                              <MtrlCheckbox
+                                                checked={isSelected}
+                                                onChange={(checked) =>
+                                                  setSelectedIds((prev) => {
+                                                    const next = new Set(prev);
+                                                    if (checked)
+                                                      next.add(mat.id);
+                                                    else next.delete(mat.id);
+                                                    return next;
+                                                  })
+                                                }
+                                              />
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                openMaterial(
+                                                  mat,
+                                                  group.key,
+                                                  isWebLink,
+                                                )
+                                              }
+                                              className="flex-1 min-w-0 text-left flex flex-col gap-0.5 bg-transparent border-0 cursor-pointer outline-none"
+                                            >
+                                              <span className="flex items-center gap-1.5 min-w-0">
+                                                {shouldShowCategoryPill(
+                                                  mat.category,
+                                                ) && (
+                                                  <Badge>{mat.category}</Badge>
+                                                )}
+                                                <span className="truncate text-sm font-medium text-(--mtrl-sys-color-on-surface)">
+                                                  {mat.title}
+                                                </span>
+                                              </span>
+                                              <span className="text-[11px] text-(--mtrl-sys-color-on-surface-variant)">
+                                                {mat.uploadDate}
+                                                {mat.module &&
+                                                materialSort === 'date'
+                                                  ? ` · Mod ${mat.module}`
+                                                  : ''}
+                                              </span>
+                                            </button>
+                                            <MtrlIconButton
+                                              icon={
+                                                isWebLink ? 'link' : 'download'
+                                              }
+                                              variant="standard"
+                                              size="xs"
+                                              ariaLabel={
+                                                isWebLink
+                                                  ? `Open ${mat.title}`
+                                                  : `Download ${mat.title}`
+                                              }
+                                              onClick={() =>
+                                                openMaterial(
+                                                  mat,
+                                                  group.key,
+                                                  isWebLink,
+                                                )
+                                              }
+                                            />
+                                          </div>
+                                        );
+                                      },
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {filteredMaterials.length === 0 && data && (
+                        <div className="py-12 flex justify-center text-(--mtrl-sys-color-on-surface-variant)">
+                          <span className="font-medium text-sm">
+                            No matching materials
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {activeTab === 'books' && (
+                <div className="flex flex-col gap-[2px]">
+                  {(data?.books || []).map((book, i, arr) => (
+                    <div
+                      key={i}
+                      className={`flex items-start gap-3 px-4 py-3 bg-(--mtrl-sys-color-surface-container) ${
+                        i === 0 ? 'rounded-t-[18px]' : 'rounded-t-[4px]'
+                      } ${
+                        i === arr.length - 1
+                          ? 'rounded-b-[18px]'
+                          : 'rounded-b-[4px]'
+                      }`}
+                    >
+                      <MtrlIcon
+                        name="menu_book"
+                        className="text-[20px] shrink-0 text-(--mtrl-sys-color-primary) mt-0.5"
+                      />
+                      <span className="text-sm font-medium leading-relaxed text-(--mtrl-sys-color-on-surface)">
+                        {book}
                       </span>
                     </div>
-                  )}
+                  ))}
                 </div>
               )}
             </div>

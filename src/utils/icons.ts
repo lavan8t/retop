@@ -1,67 +1,70 @@
-import {
-  Description,
-  MenuBook,
-  HistoryEdu,
-  Wallet,
-  Celebration,
-  Globe,
-  Build,
-  Domain,
-  Chat,
-  LocalLibrary,
-  Work,
-  Science,
-  DirectionsBus,
-  Layers,
-  CalendarMonth,
-  School,
-  Person,
-  Settings as SettingsIcon,
-  AppRegistration,
-  GridView,
-  FrontHand,
-  Face,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import React from 'react';
+import { MtrlIcon } from '../components/mtrl';
+
+const iconCache = new Map<string, React.FC<{ className?: string }>>();
+
+const mtrlIconComponent = (name: string): React.FC<{ className?: string }> => {
+  const cached = iconCache.get(name);
+  if (cached) return cached;
+  const Comp: React.FC<{ className?: string }> = ({ className = '' }) =>
+    React.createElement(MtrlIcon, {
+      name,
+      className: `${className} text-[16px] leading-none`,
+    });
+  Comp.displayName = `MtrlCatIcon(${name})`;
+  iconCache.set(name, Comp);
+  return Comp;
+};
 
 export const getCategoryIcon = (title: string, url: string = '') => {
   const t = title.toLowerCase();
   const u = url.toLowerCase();
 
-  // Made for retop Category
-  if (t.includes('made for retop') || t.includes('retop')) return GridView;
+  if (t.includes('made for retop') || t.includes('retop'))
+    return mtrlIconComponent('grid_view');
 
-  // Core Links
   if (t.includes('time table') || u.includes('studenttimetable'))
-    return CalendarMonth;
+    return mtrlIconComponent('schedule');
+  if (t.includes('calendar') || u.includes('calendarpreview'))
+    return mtrlIconComponent('calendar_month');
   if (
     t.includes('course page') ||
     u.includes('coursepage') ||
     t.includes('course')
   )
-    return Layers;
-  if (t.includes('curriculum')) return MenuBook;
-  if (t.includes('mark') || t.includes('grade')) return School;
+    return mtrlIconComponent('book_4');
+  if (t.includes('curriculum')) return mtrlIconComponent('school');
+  if (t.includes('assignment') || u.includes('studentda'))
+    return mtrlIconComponent('assignment');
+  if (t.includes('mark')) return mtrlIconComponent('grading');
+  if (t.includes('grade')) return mtrlIconComponent('bar_chart_4_bars');
+  if (t.includes('exam schedule') || u.includes('examschedule'))
+    return mtrlIconComponent('history_edu');
+  if (t.includes('late hour')) return mtrlIconComponent('dark_mode');
+  if (t.includes('leave')) return mtrlIconComponent('directions_walk');
+  if (t.includes('receipt')) return mtrlIconComponent('receipt_long');
+  if (t.includes('faculty')) return mtrlIconComponent('co_present');
   if (t.includes('profile') || u.includes('studentprofileallview'))
-    return Person;
-  if (t.includes('setting') || u.includes('setting')) return SettingsIcon;
-  if (t.includes('attendance')) return FrontHand;
-  if (t.includes('biometric')) return Face;
+    return mtrlIconComponent('person');
+  if (t.includes('setting') || u.includes('setting'))
+    return mtrlIconComponent('settings');
+  if (t.includes('attendance')) return mtrlIconComponent('person_raised_hand');
+  if (t.includes('biometric')) return mtrlIconComponent('fingerprint');
 
-  // Categories
-  if (t.includes('academic')) return MenuBook;
-  if (t.includes('admission')) return AppRegistration;
-  if (t.includes('examination')) return HistoryEdu;
-  if (t.includes('finance')) return Wallet;
-  if (t.includes('event')) return Celebration;
-  if (t.includes('sap') || t.includes('international')) return Globe;
-  if (t.includes('service')) return Build;
-  if (t.includes('hostel')) return Domain;
-  if (t.includes('feedback')) return Chat;
-  if (t.includes('library')) return LocalLibrary;
-  if (t.includes('placement')) return Work;
-  if (t.includes('research')) return Science;
-  if (t.includes('transport')) return DirectionsBus;
+  if (t.includes('academic')) return mtrlIconComponent('menu_book');
+  if (t.includes('admission')) return mtrlIconComponent('app_registration');
+  if (t.includes('examination')) return mtrlIconComponent('history_edu');
+  if (t.includes('finance')) return mtrlIconComponent('wallet');
+  if (t.includes('event')) return mtrlIconComponent('celebration');
+  if (t.includes('sap') || t.includes('international'))
+    return mtrlIconComponent('globe');
+  if (t.includes('service')) return mtrlIconComponent('build');
+  if (t.includes('hostel')) return mtrlIconComponent('domain');
+  if (t.includes('feedback')) return mtrlIconComponent('chat');
+  if (t.includes('library')) return mtrlIconComponent('local_library');
+  if (t.includes('placement')) return mtrlIconComponent('work');
+  if (t.includes('research')) return mtrlIconComponent('science');
+  if (t.includes('transport')) return mtrlIconComponent('directions_bus');
 
-  // Fallback
-  return Description;
+  return mtrlIconComponent('description');
 };

@@ -1,26 +1,73 @@
-import { VitEmblemLoader } from '../common/VitEmblemLoader';
+import React, { Suspense, lazy } from 'react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { HomeView } from '../../pages/home';
-import { TimetableContentView } from '../../pages/timetable';
-import { CurriculumPage } from '../../pages/curriculum';
-import { MarksPage } from '../../pages/marks';
-import { GradesPage } from '../../pages/grades';
-import { ProfilePage } from '../../pages/profile';
-import { SettingsPage } from '../../pages/settings';
-import { CoursePage } from '../../pages/course-page';
-import { CalendarPage } from '../../pages/calendar';
-import { AttendancePage } from '../../pages/attendance';
-import DigitalAssignments from '../../pages/digital-assignments';
-import { ExamSchedulePage } from '../../pages/exam-schedule';
-import { LateHourPage } from '../../pages/late-hour';
-import { BiometricPage } from '../../pages/biometric';
-import { LeaveRequestPage } from '../../pages/leave-request';
-import { ReceiptsPage } from '../../pages/receipts';
-import { FacultyPage } from '../../pages/faculty';
-import { EventsPage } from '../../pages/events';
-
+import { MtrlLoadingIndicator } from '../mtrl';
 import { useAppStore } from '../../store/appStore';
 import { useDataStore } from '../../store/dataStore';
+
+const TimetableContentView = lazy(() =>
+  import('../../pages/timetable').then((m) => ({
+    default: m.TimetableContentView,
+  })),
+);
+const CurriculumPage = lazy(() =>
+  import('../../pages/curriculum').then((m) => ({ default: m.CurriculumPage })),
+);
+const MarksPage = lazy(() =>
+  import('../../pages/marks').then((m) => ({ default: m.MarksPage })),
+);
+const GradesPage = lazy(() =>
+  import('../../pages/grades').then((m) => ({ default: m.GradesPage })),
+);
+const ProfilePage = lazy(() =>
+  import('../../pages/profile').then((m) => ({ default: m.ProfilePage })),
+);
+const SettingsPage = lazy(() =>
+  import('../../pages/settings').then((m) => ({ default: m.SettingsPage })),
+);
+const CoursePage = lazy(() =>
+  import('../../pages/course-page').then((m) => ({ default: m.CoursePage })),
+);
+const CalendarPage = lazy(() =>
+  import('../../pages/calendar').then((m) => ({ default: m.CalendarPage })),
+);
+const AttendancePage = lazy(() =>
+  import('../../pages/attendance').then((m) => ({ default: m.AttendancePage })),
+);
+const DigitalAssignments = lazy(
+  () => import('../../pages/digital-assignments'),
+);
+const ExamSchedulePage = lazy(() =>
+  import('../../pages/exam-schedule').then((m) => ({
+    default: m.ExamSchedulePage,
+  })),
+);
+const LateHourPage = lazy(() =>
+  import('../../pages/late-hour').then((m) => ({ default: m.LateHourPage })),
+);
+const BiometricPage = lazy(() =>
+  import('../../pages/biometric').then((m) => ({ default: m.BiometricPage })),
+);
+const LeaveRequestPage = lazy(() =>
+  import('../../pages/leave-request').then((m) => ({
+    default: m.LeaveRequestPage,
+  })),
+);
+const ReceiptsPage = lazy(() =>
+  import('../../pages/receipts').then((m) => ({ default: m.ReceiptsPage })),
+);
+const FacultyPage = lazy(() =>
+  import('../../pages/faculty').then((m) => ({ default: m.FacultyPage })),
+);
+const EventsPage = lazy(() =>
+  import('../../pages/events').then((m) => ({ default: m.EventsPage })),
+);
+
+const RouteFallback = () => (
+  <div className="flex h-full w-full items-center justify-center">
+    <MtrlLoadingIndicator size={36} ariaLabel="Loading view" />
+  </div>
+);
 
 export const ContentRouter = ({
   currentView,
@@ -56,7 +103,6 @@ export const ContentRouter = ({
             onNavigate={handleLinkClick}
             ttCourses={dataState.ttCourses}
             use24HourTime={settings.timeFormat ?? '12h'}
-
             calSemesters={
               dataState.calSemesters?.length
                 ? dataState.calSemesters
@@ -94,7 +140,7 @@ export const ContentRouter = ({
             selectedSem={appState.marksSelectedSem}
             setSelectedSem={appState.setMarksSelectedSem}
             searchQuery={appState.marksSearchQuery}
-            isModernView={appState.isMarksModernView}
+            onNavigate={handleLinkClick}
           />
         );
       case 'grades':
@@ -187,7 +233,7 @@ export const ContentRouter = ({
       name={currentView || 'View'}
       resetKey={currentView}
     >
-      {renderContent()}
+      <Suspense fallback={<RouteFallback />}>{renderContent()}</Suspense>
     </ErrorBoundary>
   );
 };

@@ -63,6 +63,29 @@ describe('parseCurriculumDashboard category ids', () => {
     expect(data.categories[0].credits).toBe('12');
     expect(data.categories[0].maxCredits).toBe('16');
   });
+
+  it('parses VTOP Credit / Max. Credit labels instead of defaulting to 0', () => {
+    const html = `
+      <div>Total Credits: 162</div>
+      <div onclick="viewCategory('FC')">
+        <div class="col-6"><span>Foundation Core</span></div>
+        <div>Credit: <span>53</span></div>
+        <div>Max. Credit: <span>53</span></div>
+      </div>
+      <div onclick="viewCategory('DLES')">
+        <div class="col-6"><span>Discipline-linked Engineering Sciences</span></div>
+        <div>Credit: 9.5 Max. Credit: 12</div>
+      </div>
+    `;
+    const data = parseCurriculumDashboard(html);
+    expect(data.totalCredits).toBe('162');
+    expect(data.categories[0].credits).toBe('53');
+    expect(data.categories[0].maxCredits).toBe('53');
+    expect(data.categories[0].isCompleted).toBe(true);
+    expect(data.categories[1].credits).toBe('9.5');
+    expect(data.categories[1].maxCredits).toBe('12');
+    expect(data.categories[1].isCompleted).toBe(false);
+  });
 });
 
 describe('parseCurriculumCategoryTable robustness', () => {

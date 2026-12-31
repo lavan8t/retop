@@ -7,8 +7,13 @@
 
 .material-symbols-rounded {
   font-family: 'Material Symbols Rounded' !important;
-  font-weight: normal !important;
+  font-weight: 700 !important;
   font-style: normal !important;
+  font-variation-settings:
+    'FILL' 1,
+    'wght' 700,
+    'GRAD' 0,
+    'opsz' 40;
   display: inline-block !important;
   line-height: 1 !important;
   text-transform: none !important;
@@ -84,5 +89,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('./fonts/times_new_roman_bold.ttf') format('truetype');
+  src:
+    url('./fonts/times_new_roman_bold.woff2') format('woff2'),
+    url('./fonts/times_new_roman_bold.ttf') format('truetype');
 }

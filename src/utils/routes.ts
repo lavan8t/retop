@@ -209,8 +209,8 @@ export const getDestinationView = (
 };
 
 /**
- * Primary destinations for the M3E nav rail.
- * `icon` is a Material Symbols name consumed by `<m3e-icon name=...>`.
+ * Primary destinations for the navigation rail.
+ * `icon` is a Material Symbols name consumed by `MtrlIcon`.
  */
 export interface NavDestination {
   view: ViewType;
@@ -226,15 +226,15 @@ export const isViewAvailableOnCampus = (
 
 export const NAV_DESTINATIONS: readonly NavDestination[] = [
   { view: 'dashboard', label: 'Home', icon: 'home' },
-  { view: 'timetable', label: 'Timetable', icon: 'calendar_month' },
-  { view: 'attendance', label: 'Attendance', icon: 'front_hand' },
+  { view: 'timetable', label: 'Timetable', icon: 'schedule' },
+  { view: 'attendance', label: 'Attendance', icon: 'person_raised_hand' },
   { view: 'digitalAssignments', label: 'Assignments', icon: 'assignment' },
-  { view: 'coursePage', label: 'Course Page', icon: 'description' },
-  { view: 'marks', label: 'Marks', icon: 'analytics' },
-  { view: 'grades', label: 'Grades', icon: 'workspace_premium' },
-  { view: 'calendar', label: 'Calendar', icon: 'event' },
-  { view: 'curriculum', label: 'Curriculum', icon: 'account_tree' },
-  { view: 'biometric', label: 'Biometric', icon: 'face' },
+  { view: 'coursePage', label: 'Course Page', icon: 'book_4' },
+  { view: 'marks', label: 'Marks', icon: 'grading' },
+  { view: 'grades', label: 'Grades', icon: 'bar_chart_4_bars' },
+  { view: 'calendar', label: 'Calendar', icon: 'calendar_month' },
+  { view: 'curriculum', label: 'Curriculum', icon: 'school' },
+  { view: 'biometric', label: 'Biometric', icon: 'fingerprint' },
   { view: 'profile', label: 'Profile', icon: 'person' },
 ] as const;
 

@@ -35,7 +35,7 @@ export const PARSER_SCHEMA_VERSIONS: Record<ParserModuleId, number> = {
   digitalAssignments: 2,
   examSchedule: 1,
   profile: 1,
-  curriculum: 1,
+  curriculum: 2,
   coursePage: 2,
   calendar: 1,
   dashboard: 1,

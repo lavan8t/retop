@@ -5,19 +5,8 @@ import React, {
   useEffect,
   useCallback,
 } from 'react';
-import {
-  Error,
-  Search,
-  Autorenew,
-  ChevronRight,
-  Home,
-  Sync,
-  Star,
-  ArrowBack,
-  Close,
-} from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { MtrlIcon, MtrlIconButton } from '../mtrl';
 import { QuickLink, MenuCategory } from '../../types/vtop';
-import { M3eIconButton } from '../attendance/m3eTags';
 import { useDataStore } from '../../store/dataStore';
 import { getCategoryIcon } from '../../utils/icons';
 import { toTitleCase } from '../../utils/formatting';
@@ -27,6 +16,7 @@ import {
   isViewAvailableOnCampus,
 } from '../../utils/routes';
 import { currentCampus } from '../../utils/campus';
+import { scoreFuzzyCandidate } from '../../utils/fuzzySearch';
 import { selectableRowProps } from '../ui/SelectableRow';
 
 /** Dispatched by the global hotkey handler so the search owns its own focus. */
@@ -286,6 +276,23 @@ export const ITEM_ALIASES: Record<string, string[]> = {
     'class material',
     'subject material',
     'course page (consolidated)',
+    'notes',
+    'syllabus',
+  ],
+  'late hour request': [
+    'late hour',
+    'late hour request',
+    'late permission',
+    'night permission',
+    'hostel late',
+  ],
+  'biometric log': [
+    'biometric',
+    'biometric log',
+    'biometric attendance',
+    'face',
+    'entry',
+    'exit',
   ],
   settings: ['settings', 'preferences', 'theme', 'appearance'],
 };
@@ -320,7 +327,6 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
   const [categoryIndex, setCategoryIndex] = useState(0);
   const [openCats, setOpenCats] = useState<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
-  const formFieldRef = useRef<HTMLElement | null>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [showLogoMenu, setShowLogoMenu] = useState(false);
@@ -399,7 +405,7 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
         const isDesktop =
           typeof window !== 'undefined' &&
           typeof window.matchMedia === 'function' &&
-          window.matchMedia('(min-width: 1024px)').matches;
+          window.matchMedia('(min-width: 768px)').matches;
         const primary = isDesktop ? inputRef : mobileInputRef;
         const fallback = isDesktop ? mobileInputRef : inputRef;
         const candidates = [primary.current, fallback.current].filter(
@@ -410,9 +416,10 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
         );
         const target = visible ?? candidates[0];
         if (target) {
-          target.focus();
-          // Re-assert if focus landed elsewhere (e.g. M3E moved it).
-          if (document.activeElement === target) {
+          target.focus({ preventScroll: true });
+          const rootNode = target.getRootNode() as Document | ShadowRoot;
+          // Inside a closed ShadowRoot, document.activeElement is #retop-host.
+          if (rootNode.activeElement === target) {
             focusRetryRef.current = null;
             return;
           }
@@ -440,27 +447,6 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
       focusRetryRef.current = null;
     };
   }, [focusSearchInput]);
-
-  // M3E owns the field's shadow DOM; force a pill shape on all four corners.
-  useEffect(() => {
-    const host = formFieldRef.current as any;
-    if (!host) return;
-    let style: HTMLStyleElement | null = null;
-    let tries = 0;
-    const attach = () => {
-      const sr = host.shadowRoot;
-      if (!sr) {
-        if (tries++ < 20) requestAnimationFrame(attach);
-        return;
-      }
-      if (style) return;
-      style = document.createElement('style');
-      style.textContent = `.outline{display:none!important}.base{border:1px solid var(--md-sys-color-outline,var(--border-dim))!important;border-radius:16px!important}.base:focus-within{border-color:var(--md-sys-color-primary,var(--accent-base))!important}`;
-      sr.appendChild(style);
-    };
-    attach();
-    return () => style?.remove();
-  }, []);
 
   useEffect(() => {
     if (isExpanded) {
@@ -532,68 +518,73 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
     return [madeForRetopCat, ...otherCats];
   }, [menuCategories, isOffline]);
 
-  const flattenedLinks = useMemo(() => {
+  const indexedLinks = useMemo(() => {
     const campus = currentCampus();
-    const allLinks = allCategories
-      .flatMap((c) => c.links)
-      .filter((link) =>
-        isViewAvailableOnCampus(getDestinationView(link), campus),
-      );
+    const seen = new Set<string>();
+    const result: {
+      link: QuickLink;
+      titleLower: string;
+      aliases: string[];
+      secondary: string[];
+      isRetop: boolean;
+    }[] = [];
+
+    for (const cat of allCategories) {
+      for (const link of cat.links) {
+        if (!isViewAvailableOnCampus(getDestinationView(link), campus)) {
+          continue;
+        }
+        const titleLower = link.title.toLowerCase().trim();
+        const key = `${titleLower}:${link.url.toLowerCase().trim()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push({
+          link,
+          titleLower,
+          aliases: ITEM_ALIASES[titleLower] || [],
+          secondary: [link.category || '', link.url],
+          isRetop: hasRetopPage(link),
+        });
+      }
+    }
+    return result;
+  }, [allCategories]);
+
+  const flattenedLinks = useMemo(() => {
     const lowerQ = query.toLowerCase().trim();
 
     if (!lowerQ) {
-      const seen = new Set<string>();
       const retopLinks: QuickLink[] = [];
       const otherLinks: QuickLink[] = [];
-
-      for (const link of allLinks) {
-        const key = `${link.title.toLowerCase()}:${link.url.toLowerCase()}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          if (hasRetopPage(link)) retopLinks.push(link);
-          else otherLinks.push(link);
-        }
+      for (const entry of indexedLinks) {
+        if (entry.isRetop) retopLinks.push(entry.link);
+        else otherLinks.push(entry.link);
       }
       return [...retopLinks, ...otherLinks];
     }
 
     const scored: { link: QuickLink; score: number }[] = [];
-    const seen = new Set<string>();
-
-    for (const link of allLinks) {
-      const key = `${link.title.toLowerCase().trim()}:${link.url.toLowerCase().trim()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      const titleLower = link.title.toLowerCase().trim();
-      const urlLower = link.url.toLowerCase().trim();
-      const aliases = ITEM_ALIASES[titleLower] || [];
-
-      let score = 0;
-      if (titleLower === lowerQ || aliases.includes(lowerQ)) score = 100;
-      else if (
-        titleLower.startsWith(lowerQ) ||
-        aliases.some((a) => a.startsWith(lowerQ))
-      )
-        score = 85;
-      else if (
-        titleLower.includes(lowerQ) ||
-        aliases.some((a) => a.includes(lowerQ)) ||
-        urlLower.includes(lowerQ)
-      )
-        score = 65;
-
+    for (const entry of indexedLinks) {
+      let score = scoreFuzzyCandidate(
+        query,
+        entry.link.title,
+        entry.aliases,
+        entry.secondary,
+      );
       if (score > 0) {
-        if (hasRetopPage(link)) score += 10;
-        scored.push({ link, score });
+        if (entry.isRetop) score += 10;
+        scored.push({ link: entry.link, score });
       }
     }
 
     return scored
-      .sort((a, b) => b.score - a.score)
+      .sort(
+        (a, b) =>
+          b.score - a.score || a.link.title.length - b.link.title.length,
+      )
       .map((s) => s.link)
       .slice(0, 15);
-  }, [query, allCategories]);
+  }, [query, indexedLinks]);
 
   const searchRetopLinks = useMemo(() => {
     const seen = new Set<string>();
@@ -720,54 +711,54 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
     }, 150);
   };
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const path = event.composedPath
-        ? event.composedPath()
-        : [event.target as Node];
-      if (
-        wrapperRef.current &&
-        !wrapperRef.current.contains(event.target as Node) &&
-        !path.includes(wrapperRef.current)
-      ) {
-        setIsOmniboxOpen(false);
-      }
-    };
-
-    if (isExpanded) {
-      document.addEventListener('mousedown', handleClickOutside, true);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside, true);
-    };
-  }, [isExpanded, setIsOmniboxOpen]);
+  // Click-outside is owned by the backdrop scrim inside app.tsx; attaching a
+  // document mousedown listener breaks inside a closed ShadowRoot because
+  // composedPath() hides wrapperRef and immediately closes the panel on click.
 
   return (
     <div
       ref={wrapperRef}
       inert={!isOmniboxOpen}
+      onMouseDown={(e) => {
+        if (!isOmniboxOpen) return;
+        const target = e.target as HTMLElement | null;
+        if (target && target.tagName !== 'INPUT') {
+          // Keep the search input focused while clicking rows, headers, or whitespace.
+          e.preventDefault();
+          focusSearchInput();
+        }
+      }}
       className="relative flex h-full flex-col z-50"
     >
-      {/* Material 3 text field */}
-      <div className="px-3 pt-3 pb-1">
-        <m3e-form-field
-          ref={formFieldRef as any}
-          className="w-full"
-          style={
-            {
-              '--m3e-form-field-container-shape': '16px',
-              '--m3e-outlined-form-field-container-shape': '16px',
-            } as React.CSSProperties
-          }
-        >
+      {/* Desktop header matching AppNavRail top row with close action */}
+      <div className="hidden md:flex items-center justify-between px-3 pt-2.5 pb-1 shrink-0 min-h-10">
+        <span className="flex items-end leading-none pl-1 select-none">
+          <span className="font-expanded font-black italic lowercase text-xl text-(--mtrl-sys-color-on-surface)">
+            re
+          </span>
+          <span className="mb-0.5 -ml-0.5 h-2 w-2 rounded-full bg-(--mtrl-sys-color-primary)" />
+        </span>
+        <MtrlIconButton
+          icon="close"
+          size="s"
+          variant="standard"
+          ariaLabel="Close search"
+          title="Close search"
+          onClick={() => setIsOmniboxOpen(false)}
+        />
+      </div>
+
+      {/* Material 3 outlined search text field */}
+      <div className="px-3 pt-2 pb-1">
+        <div className="retop-search-box relative flex items-center w-full rounded-2xl border border-(--mtrl-sys-color-outline) bg-(--mtrl-sys-color-surface-container-low) focus-within:border-(--mtrl-sys-color-primary) focus-within:ring-1 focus-within:ring-(--mtrl-sys-color-primary) px-3 h-11 transition-colors">
           <input
             ref={inputRef}
             type="text"
             value={query}
             placeholder="Search"
+            className="w-full min-w-0 bg-transparent text-sm text-(--mtrl-sys-color-on-surface) placeholder:text-(--mtrl-sys-color-on-surface-variant) outline-none"
             onChange={(e) => {
-              const sanitized = e.target.value.replace(/[^a-zA-Z\s]/g, '');
+              const sanitized = e.target.value.replace(/[^a-zA-Z0-9\s]/g, '');
               if (sanitized.toLowerCase() === 'demo') {
                 useDataStore.getState().enableDemoMode();
                 setQuery('');
@@ -779,27 +770,45 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
               if (!isExpanded) setIsOmniboxOpen(true);
             }}
             onFocus={() => setIsOmniboxOpen(true)}
+            onBlur={() => {
+              if (!isExpandedRef.current) return;
+              // Never steal focus from modal/alert dialogs opened while search is open.
+              requestAnimationFrame(() => {
+                if (!isExpandedRef.current) return;
+                const rootNode = inputRef.current?.getRootNode?.();
+                const container =
+                  rootNode instanceof ShadowRoot ? rootNode : document;
+                if (
+                  container.querySelector?.(
+                    '[role="dialog"], [role="alertdialog"], .mtrl-dialog--open',
+                  )
+                ) {
+                  return;
+                }
+                focusSearchInput();
+              });
+            }}
           />
           {query.trim() && (
-            <M3eIconButton
-              slot="suffix"
-              aria-label="Clear search"
+            <MtrlIconButton
+              icon="close"
+              size="xs"
+              variant="standard"
+              ariaLabel="Clear search"
               onClick={() => {
                 setQuery('');
                 setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
-            >
-              <Close />
-            </M3eIconButton>
+            />
           )}
-        </m3e-form-field>
+        </div>
       </div>
 
-      {/* Mobile Full-Screen Overlay (< lg): 150ms slide up/down animation */}
+      {/* Mobile Full-Screen Overlay (< md): 150ms slide up/down animation */}
       {isSearchActive && (
         <div
-          className={`fixed inset-0 z-999999 bg-(--bg-main) flex flex-col p-0 lg:hidden overflow-hidden w-screen h-screen ${
+          className={`fixed inset-0 z-999999 bg-(--bg-main) flex flex-col p-0 md:hidden overflow-hidden w-screen h-screen ${
             isMobileSearchClosing ? 'animate-sheet-down' : 'animate-sheet-up'
           }`}
         >
@@ -815,14 +824,14 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                   re
                 </span>
                 <div className="relative ml-[-1px] mb-0.5 flex items-center justify-center transition-all duration-300 origin-bottom-left w-2.5 h-2.5 bg-(--accent-base) rounded-full">
-                  <Search
-                    className="w-1.5 h-1.5 text-(--text-inverse) transition-opacity absolute opacity-100"
-                    strokeWidth={4}
+                  <MtrlIcon
+                    name="search"
+                    className="text-[10px] text-(--mtrl-sys-color-on-primary) transition-opacity absolute opacity-100"
                   />
                 </div>
               </div>
             </button>
-            <div className="flex-1 relative flex items-center bg-(--md-sys-color-surface-container-high) rounded-full px-5 py-3 border-2 border-(--md-sys-color-outline-variant)/50 focus-within:border-(--accent-base)">
+            <div className="flex-1 relative flex items-center bg-(--mtrl-sys-color-surface-container-high) rounded-full px-5 py-3 border-2 border-(--mtrl-sys-color-outline-variant)/50 focus-within:border-(--accent-base)">
               <input
                 ref={mobileInputRef}
                 type="text"
@@ -846,7 +855,7 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                   onClick={() => setQuery('')}
                   className="p-1 rounded-full hover:bg-(--bg-highlight) text-(--text-muted) hover:text-(--text-main) shrink-0 cursor-pointer"
                 >
-                  <Close className="w-5 h-5" />
+                  <MtrlIcon name="close" className="text-[20px]" />
                 </button>
               )}
             </div>
@@ -895,7 +904,11 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                           }}
                           className="min-w-12 min-h-12 flex items-center justify-center text-(--accent-base) hover:text-(--text-muted) shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-(--accent-base) rounded-full"
                         >
-                          <Star className="w-4 h-4 fill-current" />
+                          <MtrlIcon
+                            name="star"
+                            filled
+                            className="text-[16px]"
+                          />
                         </button>
                       </div>
                     ))}
@@ -969,10 +982,12 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                                   }
                                   aria-pressed={isPinned}
                                 >
-                                  <Star
-                                    className={`w-4 h-4 transition-all ${
+                                  <MtrlIcon
+                                    name="star"
+                                    filled={isPinned}
+                                    className={`text-[16px] transition-all ${
                                       isPinned
-                                        ? 'text-(--accent-base) fill-current'
+                                        ? 'text-(--mtrl-sys-color-primary)'
                                         : 'opacity-50 hover:opacity-100'
                                     }`}
                                   />
@@ -991,7 +1006,10 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
               <div className="flex flex-col gap-1">
                 {flattenedLinks.length === 0 ? (
                   <div className="flex flex-col items-center justify-center p-8 text-(--text-dim) space-y-2">
-                    <Error className="w-10 h-10 opacity-50 text-(--accent-base)" />
+                    <MtrlIcon
+                      name="error"
+                      className="text-[40px] opacity-50 text-(--mtrl-sys-color-primary)"
+                    />
                     <span className="font-expanded text-sm font-medium text-(--text-muted)">
                       No Matches
                     </span>
@@ -1057,10 +1075,12 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                           }
                           aria-pressed={isPinned}
                         >
-                          <Star
-                            className={`w-4 h-4 transition-all ${
+                          <MtrlIcon
+                            name="star"
+                            filled={isPinned}
+                            className={`text-[16px] transition-all ${
                               isPinned
-                                ? 'text-(--accent-base) fill-current'
+                                ? 'text-(--mtrl-sys-color-primary)'
                                 : 'opacity-50 hover:opacity-100'
                             }`}
                           />
@@ -1075,12 +1095,12 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
         </div>
       )}
 
-      {/* Desktop Search Dropdown (lg:flex) */}
+      {/* Desktop Search Dropdown (md:flex) */}
       {isSearchActive && (
         <div
           ref={dropdownRef}
           key="search-dropdown"
-          className="hidden lg:flex relative mt-1 min-h-0 w-full flex-1 flex-col overflow-hidden bg-transparent px-2 pb-3"
+          className="hidden md:flex relative mt-1 min-h-0 w-full flex-1 flex-col overflow-hidden bg-transparent px-1.5 pb-2"
         >
           <div
             className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto search-scrollbar px-1.5 py-1.5"
@@ -1093,7 +1113,10 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
           >
             {flattenedLinks.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-6 text-(--text-dim)">
-                <Error className="w-8 h-8 mb-2 opacity-50" />
+                <MtrlIcon
+                  name="error"
+                  className="text-[32px] mb-2 opacity-50"
+                />
                 <span className="font-expanded text-sm font-medium text-(--text-muted)">
                   No Matches
                 </span>
@@ -1111,20 +1134,19 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                           key={`retop-${link.url}`}
                           data-search-index={idx}
                           type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault();
+                          onClick={(e) => {
                             onNavigate(link, forceLegacyFor(e.shiftKey, link));
                             setIsOmniboxOpen(false);
                             setQuery('');
                           }}
                           className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-colors cursor-pointer border-0 ${
                             active
-                              ? 'bg-(--accent-base) text-(--text-inverse)'
-                              : 'bg-transparent text-(--text-main) hover:bg-(--bg-highlight)'
+                              ? 'bg-(--mtrl-sys-color-primary) text-(--mtrl-sys-color-on-primary)'
+                              : 'bg-transparent text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest)'
                           }`}
                         >
                           <CatIcon
-                            className={`w-4 h-4 shrink-0 ${active ? 'text-(--text-inverse)' : 'text-(--accent-base)'}`}
+                            className={`w-4 h-4 shrink-0 ${active ? 'text-(--mtrl-sys-color-on-primary)' : 'text-(--mtrl-sys-color-primary)'}`}
                           />
                           <span className="truncate text-xs font-medium">
                             {toTitleCase(link.title)}
@@ -1154,13 +1176,14 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                             return next;
                           })
                         }
-                        className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors hover:text-(--accent-base) cursor-pointer border-0 bg-transparent"
+                        className="flex w-full items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors hover:bg-(--mtrl-sys-color-surface-container-highest) hover:text-(--mtrl-sys-color-primary) cursor-pointer border-0 bg-transparent"
                       >
-                        <span className="text-xs font-medium text-(--text-main)">
+                        <span className="text-xs font-medium text-(--mtrl-sys-color-on-surface)">
                           {renderCategoryTitle(category)}
                         </span>
-                        <ChevronRight
-                          className={`w-4 h-4 text-(--text-muted) transition-transform ${open ? 'rotate-90' : ''}`}
+                        <MtrlIcon
+                          name="chevron_right"
+                          className={`text-[16px] text-(--mtrl-sys-color-on-surface-variant) transition-transform ${open ? 'rotate-90' : ''}`}
                         />
                       </button>
                       {open &&
@@ -1176,20 +1199,19 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
                               key={`vtop-${link.url}`}
                               data-search-index={idx}
                               type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
+                              onClick={() => {
                                 onNavigate(link, true, true);
                                 setIsOmniboxOpen(false);
                                 setQuery('');
                               }}
-                              className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-colors cursor-pointer border-0 ${
+                              className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 pl-5 text-left transition-colors cursor-pointer border-0 ${
                                 active
-                                  ? 'bg-(--accent-base) text-(--text-inverse)'
-                                  : 'bg-transparent text-(--text-main) hover:bg-(--bg-highlight)'
+                                  ? 'bg-(--mtrl-sys-color-primary) text-(--mtrl-sys-color-on-primary)'
+                                  : 'bg-transparent text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-surface-container-highest)'
                               }`}
                             >
                               <ItemIcon
-                                className={`w-4 h-4 shrink-0 ${active ? 'text-(--text-inverse)' : 'text-(--text-main)'}`}
+                                className={`w-4 h-4 shrink-0 ${active ? 'text-(--mtrl-sys-color-on-primary)' : 'text-(--mtrl-sys-color-on-surface-variant)'}`}
                               />
                               <span className="truncate text-xs font-medium">
                                 {toTitleCase(link.title)}
@@ -1203,35 +1225,32 @@ export const TopBarSearch: React.FC<TopBarSearchProps> = ({
               </>
             )}
           </div>
-          <div className="w-full shrink-0 px-3 py-2 text-center text-[13px] font-medium text-(--text-muted) bg-transparent">
+          <div className="w-full shrink-0 px-2.5 py-2 text-center text-[13px] leading-snug font-medium text-(--mtrl-sys-color-on-surface-variant) bg-transparent border-t border-(--mtrl-sys-color-outline-variant)/25">
             {isOffline ? (
               <span>
-                <span className="font-mono font-medium text-(--accent-base)">
+                <span className="font-mono font-medium text-(--mtrl-sys-color-primary)">
                   Enter
                 </span>{' '}
-                to open &nbsp;•&nbsp;{' '}
-                <span className="font-mono font-medium text-(--text-muted)">
-                  Esc
-                </span>{' '}
-                to close
+                open · <span className="font-mono font-medium">Esc</span> close
               </span>
             ) : (
-              <span>
-                <span className="font-mono font-medium text-(--accent-base)">
-                  Shift + Enter
-                </span>{' '}
-                for <span className="font-vtop font-medium">VTOP</span>
-                &nbsp;•&nbsp;{' '}
-                <span className="font-mono font-medium text-(--text-muted)">
-                  Enter
-                </span>{' '}
-                for{' '}
-                {hasRetopPage(searchResults[selectedIndex] ?? {}) ? (
-                  'retop'
-                ) : (
+              <div className="flex flex-col gap-0.5">
+                <span>
+                  <span className="font-mono font-medium text-(--mtrl-sys-color-primary)">
+                    Enter
+                  </span>{' '}
+                  for{' '}
+                  {hasRetopPage(searchResults[selectedIndex] ?? {}) ? (
+                    'retop'
+                  ) : (
+                    <span className="font-vtop font-medium">VTOP</span>
+                  )}
+                </span>
+                <span className="text-[11px] opacity-80">
+                  <span className="font-mono font-medium">Shift+Enter</span> for{' '}
                   <span className="font-vtop font-medium">VTOP</span>
-                )}
-              </span>
+                </span>
+              </div>
             )}
           </div>
         </div>

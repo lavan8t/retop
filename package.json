@@ -24,12 +24,10 @@
     "css:watch": "bun ./node_modules/@tailwindcss/cli/dist/index.mjs -i src/input.css -o dist/style.css --watch"
   },
   "dependencies": {
-    "@m3e/web": "^2.13.2",
-    "@material/material-color-utilities": "^0.4.0",
-    "@material/web": "2.5.0",
-    "@nine-thirty-five/material-symbols-react": "^2.1.2",
-    "@quicktoolsone/pdf-compress": "^2.0.0",
     "idb-keyval": "^6.3.0",
+    "material": "^3.23.20",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "4.10.38",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "tslib": "2.8.1",

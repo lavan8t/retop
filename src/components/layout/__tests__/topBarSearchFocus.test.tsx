@@ -85,6 +85,7 @@ describe('omnibox focus on open', () => {
       document.body.dispatchEvent(
         new MouseEvent('mousedown', { bubbles: true, composed: true }),
       );
+      setOpen(false);
       input.blur();
     });
     expect(document.activeElement).not.toBe(input);

@@ -2,27 +2,73 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { VTOPNetwork } from '../utils/network';
 import { refreshEventFor } from '../utils/routes';
 import { parseMarksSemesters, parseStudentMarks } from '../parsers/marks';
-import { CourseMarks } from '../types/vtop';
-import { groupMarksByCourse } from '../utils/marksSummary';
-import { QueryStats } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import { CourseMarks, QuickLink } from '../types/vtop';
+import {
+  groupMarksByCourse,
+  type MarksCourseGroup,
+} from '../utils/marksSummary';
 import { EmptyState } from '../components/EmptyState';
 import { MarksCourseCard } from '../components/marks/MarksCourseCard';
-import { ensureM3eComponents } from '../utils/m3e';
+import { MtrlIcon } from '../components/mtrl';
+import { RelatedPagesFooter } from '../components/ui/RelatedPagesFooter';
 
-import { useAppStore } from '../store/appStore';
 import { useDataStore } from '../store/dataStore';
 import { OfflineNotSynced } from '../components/ui/OfflineNotSynced';
-import { MaterialSwitch } from '../components/MaterialSwitch';
 
 interface MarksPageProps {
   network: VTOPNetwork;
-  semesters: { id: string; label: string }[];
-  setSemesters: (sems: { id: string; label: string }[]) => void;
+  semesters: { id: string; label: string; isLatest?: boolean }[];
+  setSemesters: (
+    sems: { id: string; label: string; isLatest?: boolean }[],
+  ) => void;
   selectedSem: string;
   setSelectedSem: (sem: string) => void;
   searchQuery: string;
-  isModernView: boolean;
+  onNavigate?: (link: QuickLink) => void;
 }
+
+const RELATED_MARKS_LINKS: { label: string; icon: string; link: QuickLink }[] =
+  [
+    {
+      label: 'Grades',
+      icon: 'bar_chart_4_bars',
+      link: {
+        title: 'Grades View',
+        url: 'studentGradeView',
+        category: 'Examinations',
+      },
+    },
+    {
+      label: 'Exam Schedule',
+      icon: 'history_edu',
+      link: {
+        title: 'Exam Schedule',
+        url: 'studExamSchedule',
+        category: 'Examinations',
+      },
+    },
+    {
+      label: 'Assignments',
+      icon: 'assignment',
+      link: {
+        title: 'Digital Assignments',
+        url: 'studentDA',
+        category: 'Academics',
+      },
+    },
+    {
+      label: 'Course Page',
+      icon: 'book_4',
+      link: {
+        title: 'Course Page Consolidated',
+        url: 'studentCoursePage',
+        category: 'Academics',
+      },
+    },
+  ];
+
+const latestSemId = (sems: { id: string; isLatest?: boolean }[]): string =>
+  sems.find((s) => s.isLatest)?.id ?? sems[0]?.id ?? '';
 
 export const MarksPage: React.FC<MarksPageProps> = ({
   network,
@@ -31,22 +77,29 @@ export const MarksPage: React.FC<MarksPageProps> = ({
   selectedSem,
   setSelectedSem,
   searchQuery,
-  isModernView,
+  onNavigate,
 }) => {
   const [loading, setLoading] = useState(true);
   const [marksData, setMarksData] = useState<CourseMarks[]>([]);
   const [fetchingMarks, setFetchingMarks] = useState(false);
   const [offlineMiss, setOfflineMiss] = useState(false);
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   useEffect(() => {
     const init = async () => {
       if (semesters.length > 0) {
-        if (!selectedSem) setSelectedSem(semesters[0].id);
+        if (!selectedSem || !semesters.some((s) => s.id === selectedSem)) {
+          setSelectedSem(latestSemId(semesters));
+        }
         setLoading(false);
         return;
       }
       if (useDataStore.getState().status === 'Demo Mode Active') {
-        setSemesters([{ id: 'demo', label: 'Fall Semester 2026-27' }]);
+        setSemesters([
+          { id: 'demo', label: 'Fall Semester 2026-27', isLatest: true },
+        ]);
         setSelectedSem('demo');
         setLoading(false);
         return;
@@ -70,8 +123,11 @@ export const MarksPage: React.FC<MarksPageProps> = ({
         }
 
         setSemesters(dropdownSems);
-        if (dropdownSems.length > 0 && !selectedSem) {
-          setSelectedSem(dropdownSems[0].id);
+        if (
+          dropdownSems.length > 0 &&
+          (!selectedSem || !dropdownSems.some((s) => s.id === selectedSem))
+        ) {
+          setSelectedSem(latestSemId(dropdownSems));
         }
       } catch (e) {
         if (
@@ -87,14 +143,23 @@ export const MarksPage: React.FC<MarksPageProps> = ({
       }
     };
     init();
-  }, [network, semesters.length]);
+  }, [network, semesters, selectedSem, setSelectedSem, setSemesters]);
 
   useEffect(() => {
     if (!selectedSem) return;
+    if (semesters.length > 0 && !semesters.some((s) => s.id === selectedSem)) {
+      return;
+    }
+    let cancelled = false;
+    let requestId = 0;
     const fetchMarks = async () => {
+      const currentRequest = ++requestId;
+      const isCurrent = () => !cancelled && currentRequest === requestId;
       setFetchingMarks(true);
+      setMarksData([]);
 
       if (useDataStore.getState().status === 'Demo Mode Active') {
+        if (!isCurrent()) return;
         setMarksData([
           {
             classNumber: '123',
@@ -121,8 +186,8 @@ export const MarksPage: React.FC<MarksPageProps> = ({
       }
 
       try {
-        const isPastSemester =
-          semesters.length > 0 && selectedSem !== semesters[0].id;
+        const latestId = latestSemId(semesters);
+        const isPastSemester = Boolean(latestId && selectedSem !== latestId);
         const html = await network.getStudentMarks(
           selectedSem,
           false,
@@ -130,9 +195,11 @@ export const MarksPage: React.FC<MarksPageProps> = ({
         );
         const parsedMarks =
           typeof html === 'string' ? parseStudentMarks(html) : html;
-        setMarksData(parsedMarks);
+        if (!isCurrent()) return;
+        setMarksData(Array.isArray(parsedMarks) ? parsedMarks : []);
         setOfflineMiss(false);
       } catch (e) {
+        if (!isCurrent()) return;
         if (
           e instanceof globalThis.Error &&
           e.message === 'OFFLINE_CACHE_MISS'
@@ -142,7 +209,7 @@ export const MarksPage: React.FC<MarksPageProps> = ({
           console.error(e);
         }
       } finally {
-        setFetchingMarks(false);
+        if (isCurrent()) setFetchingMarks(false);
       }
     };
     fetchMarks();
@@ -152,14 +219,13 @@ export const MarksPage: React.FC<MarksPageProps> = ({
     };
     const event = refreshEventFor('marks');
     window.addEventListener(event, handleRefresh);
-    return () => window.removeEventListener(event, handleRefresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(event, handleRefresh);
+    };
   }, [selectedSem, network, semesters]);
 
-  useEffect(() => {
-    void ensureM3eComponents();
-  }, []);
-
-  const groupedMarks = useMemo(() => {
+  const courseGroups = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const filtered = query
       ? marksData.filter(
@@ -171,6 +237,10 @@ export const MarksPage: React.FC<MarksPageProps> = ({
     return groupMarksByCourse(filtered);
   }, [marksData, searchQuery]);
 
+  useEffect(() => {
+    setExpandedKeys(new Set());
+  }, [selectedSem]);
+
   if (offlineMiss) {
     return (
       <div className="h-full pb-32 md:pb-12">
@@ -179,84 +249,108 @@ export const MarksPage: React.FC<MarksPageProps> = ({
     );
   }
 
-  const setIsMarksModernView = useAppStore((s) => s.setIsMarksModernView);
+  const toggleCourse = (key: string) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const renderGroupColumn = (groups: MarksCourseGroup[]) => (
+    <div className="flex flex-col gap-2.5 min-w-0">
+      {groups.map((group) => (
+        <div key={group.code} className="flex flex-col gap-[2px] min-w-0">
+          {group.courses.map((course, idx) => {
+            const key = `${course.code}-${course.type}`;
+            return (
+              <MarksCourseCard
+                key={key}
+                course={course}
+                isExpanded={expandedKeys.has(key)}
+                isFirst={idx === 0}
+                isLast={idx === group.courses.length - 1}
+                onToggle={() => toggleCourse(key)}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+
+  // Split whole theory/lab groups into two columns balanced by course count.
+  const totalCourses = courseGroups.reduce(
+    (sum, g) => sum + g.courses.length,
+    0,
+  );
+  let running = 0;
+  let splitGroupIdx = courseGroups.length;
+  let bestDiff = Infinity;
+  for (let i = 0; i < courseGroups.length; i++) {
+    running += courseGroups[i].courses.length;
+    const diff = Math.abs(totalCourses - 2 * running);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      splitGroupIdx = i + 1;
+    }
+  }
+  const leftGroups = courseGroups.slice(0, splitGroupIdx);
+  const rightGroups = courseGroups.slice(splitGroupIdx);
+
   const isLoading = (loading || fetchingMarks) && marksData.length === 0;
+  const relatedLinks = onNavigate
+    ? RELATED_MARKS_LINKS.map((item) => ({
+        label: item.label,
+        icon: item.icon,
+        onClick: () => onNavigate(item.link),
+      }))
+    : [];
 
   return (
-    <div className="h-full flex flex-col bg-transparent text-(--text-main) overflow-hidden">
-      <div className="flex-1 overflow-y-auto custom-scrollbar px-5 pt-3 pb-32 md:pb-12">
-        <div className="mx-auto w-full max-w-7xl pt-2">
-          <div className="mb-3 flex items-center justify-end gap-2">
-            <span className="text-xs font-bold text-(--text-muted)">
-              Modern View
-            </span>
-            <MaterialSwitch
-              label="Modern view"
-              selected={isModernView}
-              onChange={setIsMarksModernView}
-            />
-          </div>
+    <div className="h-full flex flex-col bg-transparent text-(--mtrl-sys-color-on-surface) overflow-hidden">
+      <div className="flex-1 overflow-y-auto custom-scrollbar px-6 lg:px-8 pt-4 pb-16">
+        <div
+          className={`mx-auto w-full ${courseGroups.length === 1 ? 'max-w-2xl' : 'max-w-5xl'}`}
+        >
           {isLoading ? (
             <div
-              className="grid gap-3 animate-pulse"
-              style={{
-                gridTemplateColumns:
-                  'repeat(auto-fit, minmax(min(100%, 34rem), 1fr))',
-              }}
+              className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start animate-pulse"
               role="status"
               aria-busy="true"
               aria-label="Loading marks"
             >
-              {[...Array(4)].map((_, i) => (
-                <div key={i} className="h-28 rounded-2xl bg-(--bg-highlight)" />
+              {[0, 1].map((col) => (
+                <div key={col} className="flex flex-col gap-2.5">
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="h-[58px] rounded-[18px] bg-(--mtrl-sys-color-surface-container-high)"
+                    />
+                  ))}
+                </div>
               ))}
             </div>
-          ) : groupedMarks.length === 0 ? (
+          ) : courseGroups.length === 0 ? (
             <EmptyState
               msg="No marks found"
               subMsg="Marks for the selected semester are not available yet."
-              icon={QueryStats}
+              icon={() => (
+                <MtrlIcon name="query_stats" className="text-[40px]" />
+              )}
             />
+          ) : rightGroups.length === 0 ? (
+            renderGroupColumn(leftGroups)
           ) : (
-            <div
-              className="grid items-start gap-3"
-              style={{
-                gridTemplateColumns:
-                  'repeat(auto-fit, minmax(min(100%, 34rem), 1fr))',
-              }}
-            >
-              {groupedMarks.map((group) => (
-                <section
-                  key={group.code}
-                  aria-labelledby={`marks-group-${group.code}`}
-                  className="min-w-0 rounded-2xl bg-(--bg-highlight)/45 p-2"
-                >
-                  <div className="mb-1.5 flex items-baseline gap-2 px-1">
-                    <span
-                      id={`marks-group-${group.code}`}
-                      className="text-xs font-semibold tracking-wide text-(--text-main)"
-                    >
-                      {group.code}
-                    </span>
-                    <span className="text-[10px] font-medium text-(--text-muted)">
-                      {group.courses
-                        .map((course) => course.type || course.code.slice(-1))
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
-                    {group.courses.map((course) => (
-                      <MarksCourseCard
-                        key={`${course.code}-${course.type}`}
-                        course={course}
-                        isModernView={isModernView}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {renderGroupColumn(leftGroups)}
+              {renderGroupColumn(rightGroups)}
             </div>
+          )}
+
+          {relatedLinks.length > 0 && (
+            <RelatedPagesFooter links={relatedLinks} />
           )}
         </div>
       </div>

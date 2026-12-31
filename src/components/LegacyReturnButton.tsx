@@ -1,17 +1,21 @@
-import React from 'react';
-import { SubdirectoryArrowLeft } from '@nine-thirty-five/material-symbols-react/rounded/700/filled';
+import React, { useRef } from 'react';
 
 interface LegacyReturnButtonProps {
+  mode?: 'to-retop' | 'to-vtop';
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }
 
 export const LegacyReturnButton: React.FC<LegacyReturnButtonProps> = ({
+  mode = 'to-retop',
   onClick,
   onMouseEnter,
   onMouseLeave,
 }) => {
+  const lockedRef = useRef(false);
+  const suppressHoverRef = useRef(false);
+
   const handleRelease = (e: React.SyntheticEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     if (
@@ -22,31 +26,62 @@ export const LegacyReturnButton: React.FC<LegacyReturnButtonProps> = ({
     }
   };
 
+  const isToVtop = mode === 'to-vtop';
+  const label = isToVtop ? 'Switch to VTOP' : 'Return to retop';
+
   return (
     <button
       type="button"
+      aria-label={label}
+      title={label}
+      data-corner-switch={mode}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+      }}
+      onMouseDown={(e) => {
+        e.stopPropagation();
+      }}
       onClick={(e) => {
+        e.stopPropagation();
         handleRelease(e);
+        if (lockedRef.current) return;
+        lockedRef.current = true;
+        // Switching modes leaves the cursor over this same corner button;
+        // suppress hover-peek until the pointer deliberately leaves and re-enters.
+        suppressHoverRef.current = true;
+        onMouseLeave?.();
         onClick(e);
+        window.setTimeout(() => {
+          lockedRef.current = false;
+        }, 300);
       }}
-      onMouseUp={handleRelease}
-      onPointerUp={handleRelease}
-      onMouseEnter={onMouseEnter}
+      onMouseEnter={() => {
+        if (suppressHoverRef.current) return;
+        onMouseEnter?.();
+      }}
       onMouseLeave={(e) => {
+        suppressHoverRef.current = false;
         handleRelease(e);
-        if (onMouseLeave) onMouseLeave();
+        onMouseLeave?.();
       }}
-      className="fixed bottom-4 right-4 sm:bottom-8 sm:right-8 z-99999 pointer-events-auto flex items-center justify-center gap-1.5 sm:gap-2 bg-(--md-sys-color-primary-container) text-(--md-sys-color-on-primary-container) px-3 py-2 sm:px-5 sm:py-4 rounded-full sm:rounded-2xl shadow-lg border-2 border-(--border-main) transition-all duration-300 hover:scale-105 hover:shadow-xl active:scale-95 cursor-pointer outline-none focus:outline-none focus:ring-0 select-none animate-in fade-in slide-in-from-bottom-8"
+      className={`retop-corner-switch fixed right-0 w-[84px] h-[34px] rounded-tl-[100%] shadow-lg pointer-events-auto flex items-end justify-end cursor-pointer outline-none select-none border-0 ${
+        isToVtop
+          ? 'bottom-[72px] md:bottom-0 z-[9000] pr-3 pb-1.5 bg-(--mtrl-sys-color-surface-container-high) text-(--mtrl-sys-color-on-surface) hover:bg-(--mtrl-sys-color-primary-container) hover:text-(--mtrl-sys-color-on-primary-container)'
+          : 'bottom-0 z-99999 pr-3.5 pb-1.5 bg-(--mtrl-sys-color-primary-container) text-(--mtrl-sys-color-on-primary-container) hover:brightness-110'
+      }`}
     >
-      <SubdirectoryArrowLeft className="w-4 h-4 sm:w-6 sm:h-6" />
-      <span
-        className="font-expanded text-base sm:text-2xl leading-none mt-0.5 sm:mt-1 lowercase"
-        style={{
-          fontVariationSettings: '"slnt" -10, "wdth" 151, "wght" 700',
-        }}
-      >
-        re.
-      </span>
+      {isToVtop ? (
+        <span className="font-['IDCardTimes',Times,serif]! text-[11px] font-bold leading-none uppercase tracking-wide">
+          VTOP
+        </span>
+      ) : (
+        <span className="flex items-end leading-none">
+          <span className="font-expanded font-black italic lowercase text-[15px] text-(--mtrl-sys-color-on-primary-container)">
+            re
+          </span>
+          <span className="mb-[2px] -ml-0.5 h-1.5 w-1.5 rounded-full bg-(--mtrl-sys-color-primary)" />
+        </span>
+      )}
     </button>
   );
 };

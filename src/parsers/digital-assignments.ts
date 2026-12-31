@@ -37,15 +37,26 @@ export interface DAAssignment {
 
 export const parseDASemesters = (
   html: string,
-): { id: string; label: string }[] => {
-  return findSemesterOptions(parseHTMLFast(html)).map((opt) => {
-    const id =
-      opt.getAttribute('value') ||
-      (opt as HTMLOptionElement).value ||
-      opt.textContent?.trim() ||
-      '';
-    return { id, label: opt.textContent?.trim() || id };
-  });
+): { id: string; label: string; isLatest?: boolean }[] => {
+  const semesters = findSemesterOptions(parseHTMLFast(html))
+    .map((opt) => {
+      const id = (
+        opt.getAttribute('value') ||
+        (opt as HTMLOptionElement).value ||
+        opt.textContent?.trim() ||
+        ''
+      ).trim();
+      const isLatest =
+        opt.hasAttribute('selected') || (opt as HTMLOptionElement).selected;
+      return { id, label: opt.textContent?.trim() || id, isLatest };
+    })
+    .filter((s) => s.id !== '');
+
+  if (semesters.length > 0 && !semesters.some((s) => s.isLatest)) {
+    semesters[0].isLatest = true;
+  }
+
+  return semesters;
 };
 
 function findTableBy(

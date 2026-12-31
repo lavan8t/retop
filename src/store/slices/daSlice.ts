@@ -11,8 +11,9 @@ import {
 import { readRememberedSem, rememberSem } from '../../utils/semesterMemory';
 
 export interface DASlice {
-  daSemesters: { id: string; label: string }[];
+  daSemesters: { id: string; label: string; isLatest?: boolean }[];
   daSelectedSem: string;
+  daCoursesSem: string;
   daCourses: DACourse[];
   daCoursesGeneration: number;
   daAssignments: Record<string, DAAssignment[]>; // classId -> assignments
@@ -32,12 +33,17 @@ export interface DASlice {
   setDaSelectedSem: (semId: string) => void;
 }
 
+const latestDASemId = (
+  sems: { id: string; isLatest?: boolean }[],
+): string | undefined => sems.find((s) => s.isLatest)?.id ?? sems[0]?.id;
+
 export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
   set,
   get,
 ) => ({
   daSemesters: [],
   daSelectedSem: readRememberedSem('da'),
+  daCoursesSem: '',
   daCourses: [],
   daCoursesGeneration: 0,
   daAssignments: {},
@@ -49,6 +55,9 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
     set((state) => ({
       daSelectedSem: semId,
       daCoursesGeneration: state.daCoursesGeneration + 1,
+      ...(semId !== state.daSelectedSem
+        ? { daCourses: [], daCoursesSem: '', daError: null }
+        : {}),
     }));
   },
 
@@ -56,24 +65,39 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
     const { status } = get();
     if (status === 'Demo Mode Active') {
       set({
-        daSemesters: [{ id: 'demo', label: 'Fall Semester 2026-27' }],
+        daSemesters: [
+          { id: 'demo', label: 'Fall Semester 2026-27', isLatest: true },
+        ],
         daSelectedSem: 'demo',
       });
-      get().fetchDACourses(network, 'demo');
+      await get().fetchDACourses(network, 'demo');
       return;
     }
 
     set({ daLoading: true, daError: null });
+    let startedCoursesFetch = false;
     try {
       const html = await network.getDASemesters(force);
       const sems = typeof html === 'string' ? parseDASemesters(html) : html;
       set({ daSemesters: sems });
       if (sems.length > 0) {
         const remembered = get().daSelectedSem;
-        if (!remembered || !sems.some((sem) => sem.id === remembered)) {
+        const validRemembered =
+          Boolean(remembered) && sems.some((sem) => sem.id === remembered);
+        const targetSem = validRemembered
+          ? remembered
+          : latestDASemId(sems) || sems[0].id;
+        if (!validRemembered) {
           // A remembered id from a past VTOP term has no courses to fetch.
-          get().setDaSelectedSem(sems[0].id);
-          get().fetchDACourses(network, sems[0].id, force);
+          get().setDaSelectedSem(targetSem);
+        }
+        if (
+          !validRemembered ||
+          get().daCoursesSem !== targetSem ||
+          get().daCourses.length === 0
+        ) {
+          startedCoursesFetch = true;
+          await get().fetchDACourses(network, targetSem, force);
         }
       }
     } catch (e: any) {
@@ -83,7 +107,7 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
         set({ status: 'Offline - Not Synced' });
       }
     } finally {
-      set({ daLoading: false });
+      if (!startedCoursesFetch) set({ daLoading: false });
     }
   },
 
@@ -95,6 +119,7 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
     const { status } = get();
     if (status === 'Demo Mode Active') {
       set({
+        daCoursesSem: semesterId,
         daCourses: [
           {
             classId: '123',
@@ -112,8 +137,8 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
     const generation = get().daCoursesGeneration + 1;
     set({ daLoading: true, daError: null, daCoursesGeneration: generation });
     try {
-      const isPastSemester =
-        get().daSemesters.length > 0 && semesterId !== get().daSemesters[0].id;
+      const latestId = latestDASemId(get().daSemesters);
+      const isPastSemester = Boolean(latestId && semesterId !== latestId);
       const html = await network.getDACourses(
         semesterId,
         force,
@@ -121,7 +146,7 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
       );
       const courses = typeof html === 'string' ? parseDACourses(html) : html;
       if (get().daCoursesGeneration !== generation) return;
-      set({ daCourses: courses });
+      set({ daCourses: courses, daCoursesSem: semesterId });
     } catch (e: any) {
       if (get().daCoursesGeneration !== generation) return;
       if (e.message !== 'OFFLINE_CACHE_MISS') {
@@ -147,10 +172,10 @@ export const createDASlice: StateCreator<DataState, [], [], DASlice> = (
     set({ daLoading: true, daError: null });
     try {
       // Find which semester this course belongs to
-      const course = get().daCourses.find((c) => c.classId === classId);
-      const isPastSemester =
-        get().daSemesters.length > 0 &&
-        get().daSelectedSem !== get().daSemesters[0].id;
+      const latestId = latestDASemId(get().daSemesters);
+      const isPastSemester = Boolean(
+        latestId && get().daSelectedSem !== latestId,
+      );
 
       const html = await network.getDAForCourse(classId, force, isPastSemester);
       const assignments =

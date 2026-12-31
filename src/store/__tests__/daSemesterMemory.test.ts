@@ -43,11 +43,35 @@ describe('DA remembered semester', () => {
     expect(localStorage.getItem('retop-da-selected-sem')).toBe(NEW_SEM);
   });
 
-  it('keeps a remembered id that is still offered by VTOP', async () => {
+  it('keeps a remembered id that is still offered and loads courses when none are cached in state', async () => {
     localStorage.setItem('retop-da-selected-sem', NEW_SEM);
     const { getState, setState } = makeSlice();
     const fetchDACourses = mock(async () => {});
     setState({ fetchDACourses });
+
+    await getState().fetchDASemesters(network);
+
+    expect(fetchDACourses).toHaveBeenCalledWith(network, NEW_SEM, false);
+    expect(getState().daSelectedSem).toBe(NEW_SEM);
+  });
+
+  it('keeps a remembered id without refetching when courses for it are already loaded', async () => {
+    localStorage.setItem('retop-da-selected-sem', NEW_SEM);
+    const { getState, setState } = makeSlice();
+    const fetchDACourses = mock(async () => {});
+    setState({
+      fetchDACourses,
+      daCoursesSem: NEW_SEM,
+      daCourses: [
+        {
+          classId: 'c1',
+          code: 'CSE1001',
+          title: 'Loaded Course',
+          type: 'TH',
+          faculty: 'Dr. A',
+        },
+      ],
+    });
 
     await getState().fetchDASemesters(network);
 

@@ -32,7 +32,7 @@ const assignments: Record<string, DAAssignment[]> = {
       title: 'Design a schema',
       maxMark: '10',
       weightage: '5',
-      dueDate: '24-11-2026',
+      dueDate: '24-11-2027',
       lastUpdated: '',
       code: 'AST01',
       hasQP: true,
@@ -129,8 +129,8 @@ describe('digital assignments page presentation', () => {
     await mount();
     const text = host.textContent || '';
     for (const label of [
-      'Courses (2)',
-      'Assignments (2)',
+      'Courses',
+      'Assignments',
       'Syncing',
       'Submitted',
       'Pending',
@@ -146,8 +146,22 @@ describe('digital assignments page presentation', () => {
   it('uses semantic tokens on the page and keeps the shell loaded with valid styles', async () => {
     await mount();
     const html = host.innerHTML;
-    expect(html).toContain('--md-sys-color-on-surface-variant');
+    expect(html).toContain('--mtrl-sys-color-on-surface-variant');
     expect(html).not.toMatch(/uppercase|\.h-20|\.h-24/);
+  });
+
+  it('shows a loading state instead of an empty state while courses are fetching', async () => {
+    useDataStore.setState({
+      daCourses: [],
+      daSelectedSem: 'FALL26',
+      daLoading: true,
+    });
+    await mount();
+
+    expect(host.querySelector('[aria-label="Loading courses"]')).not.toBeNull();
+    expect(host.textContent || '').not.toContain(
+      'No courses for this semester',
+    );
   });
 
   it('shows one actionable empty state when the semester has no courses', async () => {
@@ -155,6 +169,7 @@ describe('digital assignments page presentation', () => {
     useDataStore.setState({
       daCourses: [],
       daSelectedSem: 'FALL26',
+      daLoading: false,
       fetchDACourses: fetchCourses,
     });
     await mount();

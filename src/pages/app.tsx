@@ -44,7 +44,7 @@ import {
   OMNIBOX_FOCUS_EVENT,
 } from '../components/layout/TopBarSearch';
 import { AppNavRail } from '../components/layout/AppNavRail';
-import { ensureM3eComponents } from '../utils/m3e';
+import { ensureMtrlSetup } from '../utils/mtrlSetup';
 import { ContentRouter } from '../components/layout/ContentRouter';
 import { getPageTitle } from '../components/layout/appShell';
 import { GlobalDADropZone } from '../components/ui/GlobalDADropZone';
@@ -140,9 +140,7 @@ export function renderDashboard() {
 export const DashboardApp = () => {
   useEffect(() => {
     removeSplashScreen();
-    // The nav rail renders m3e-* elements on every view, so registration must
-    // happen at the shell, not only inside attendance/grades/biometric pages.
-    void ensureM3eComponents();
+    ensureMtrlSetup();
   }, []);
 
   const [menu, setMenu] = useState<MenuCategory[]>([]);
@@ -242,9 +240,10 @@ export const DashboardApp = () => {
       if (view === 'marks') {
         const sem = appState.marksSelectedSem || dataState.ttSelectedSem;
         if (sem) {
-          const isPast =
-            appState.marksSemesters.length > 0 &&
-            sem !== appState.marksSemesters[0].id;
+          const latestMarks =
+            appState.marksSemesters.find((s) => s.isLatest)?.id ??
+            appState.marksSemesters[0]?.id;
+          const isPast = Boolean(latestMarks && sem !== latestMarks);
           await net.getStudentMarks(sem, true, isPast);
           dispatchPageRefresh('marks', { sem });
         } else {
@@ -549,10 +548,17 @@ export const DashboardApp = () => {
             regNo: authId,
             username: authId,
             name:
-              cachedProfile?.name ||
-              foundUser?.name ||
-              localStorage.getItem('retop_lastName') ||
-              'Student',
+              [
+                cachedProfile?.name,
+                foundUser?.name,
+                localStorage.getItem('retop_lastName'),
+              ].find(
+                (n) =>
+                  typeof n === 'string' &&
+                  n.trim() !== '' &&
+                  n.trim().toLowerCase() !== 'student' &&
+                  n.trim().toUpperCase() !== authId.toUpperCase(),
+              ) || 'Student',
             profileImgBase64: cachedImg,
             campus,
           };
@@ -598,14 +604,25 @@ export const DashboardApp = () => {
             userProfile.profileImgBase64 || storedImg || '',
           );
 
+          const isRealName = (n?: string | null) => {
+            const trimmed = (n || '').trim();
+            return (
+              trimmed !== '' &&
+              trimmed.toLowerCase() !== 'student' &&
+              trimmed.toUpperCase() !== currentReg.toUpperCase()
+            );
+          };
+
           const updatedUser = {
             regNo: currentReg,
             username: currentReg,
             name:
-              cleanReg(userProfile.name) ||
-              existingUser?.name ||
-              res[`${currentReg}_user_basic_profile`]?.name ||
-              'Student',
+              [
+                cleanReg(userProfile.name),
+                existingUser?.name,
+                res[`${currentReg}_user_basic_profile`]?.name,
+                localStorage.getItem('retop_lastName'),
+              ].find(isRealName) || 'Student',
             profileImgBase64: profileImg || '',
             lastActive: Date.now(),
             campus,
@@ -979,6 +996,8 @@ export const DashboardApp = () => {
   };
 
   const handleLogout = async () => {
+    useAppStore.getState().clearLeaveDraft();
+    useAppStore.getState().clearLateHourDraft();
     if (isStandalone) {
       try {
         localStorage.removeItem('retop_lastAuthId');
@@ -1014,20 +1033,6 @@ export const DashboardApp = () => {
 
   return (
     <>
-      {isPeeking && (
-        <style>{`
-          body:not(.show-legacy-ui) #page-wrapper, 
-          body:not(.show-legacy-ui) .container-fluid, 
-          body:not(.show-legacy-ui) .wrapper, 
-          body:not(.show-legacy-ui) body> table, 
-          body:not(.show-legacy-ui) body> form {
-            opacity: 1 !important;
-            pointer-events: auto !important;
-            transition: all 500ms cubic-bezier(0.32, 0.72, 0, 1) !important;
-          }
-        `}</style>
-      )}
-
       {/* Main Modern UI - Always rendered to preserve state, just animated off-screen when hidden */}
       <div
         style={{
@@ -1039,9 +1044,7 @@ export const DashboardApp = () => {
           transition: 'transform 500ms cubic-bezier(0.32, 0.72, 0, 1)',
         }}
         className={`fixed inset-0 h-screen font-mono selection:bg-(--accent-base)/35 selection:text-(--text-main) flex flex-col overflow-hidden bg-(--bg-main) z-100 shadow-[0px_-20px_60px_rgba(0,0,0,0.6)] ${
-          !isModernUI && !isPeeking
-            ? 'pointer-events-none'
-            : 'pointer-events-auto'
+          !isModernUI ? 'pointer-events-none' : 'pointer-events-auto'
         }`}
       >
         <AppNavRail
@@ -1052,11 +1055,6 @@ export const DashboardApp = () => {
             else {
               setOmniboxInitial('');
               setIsOmniboxOpen(true);
-            }
-          }}
-          onVtop={() => {
-            if (!isStandalone && !(window as any).__RETOP_OFFLINE__) {
-              setIsModernUI(false);
             }
           }}
           menuCategories={menu}
@@ -1083,6 +1081,12 @@ export const DashboardApp = () => {
             onSync={() => {
               handleSyncCurrentView().catch(console.warn);
             }}
+            onSearch={() => {
+              setOmniboxInitial('');
+              setIsOmniboxOpen((v) => !v);
+            }}
+            network={networkRef.current}
+            onTimetableSemChange={handleTimetableSemChange}
           />
           <main className="flex-1 overflow-hidden relative">
             <div
@@ -1123,10 +1127,6 @@ export const DashboardApp = () => {
             userProfileImg={user.profileImgBase64}
             onNavigate={handleLinkClick}
             onLogout={handleLogout}
-            onLegacyToggle={() => {
-              setIsPeeking(false);
-              setIsModernUI(false);
-            }}
             onClose={() => setShowProfileMenu(false)}
           />
         )}
@@ -1136,14 +1136,14 @@ export const DashboardApp = () => {
         <GlobalDADropZone network={networkRef.current!} />
       </div>
 
-      {/* Search panel stays inside retop's shadow DOM so its CSS applies. */}
+      {/* Search panel merges into the left nav rail in retop and opens as a floating drawer in VTOP. */}
       {isOmniboxOpen && (
         <div
           className={`fixed inset-0 z-[999989] bg-black/40 ${
             isModernUI
               ? isRailExpanded
                 ? 'md:left-[220px]'
-                : 'md:left-[88px]'
+                : 'md:left-[260px]'
               : ''
           }`}
           onMouseDown={() => setIsOmniboxOpen(false)}
@@ -1151,13 +1151,13 @@ export const DashboardApp = () => {
       )}
       <aside
         aria-hidden={!isOmniboxOpen}
-        className={`retop-search-panel fixed inset-y-0 left-0 z-[999990] flex w-full flex-col overflow-hidden bg-(--md-sys-color-surface-container) ${
+        className={`retop-search-panel fixed inset-y-0 left-0 z-[999990] flex w-full flex-col overflow-hidden bg-(--mtrl-sys-color-surface-container) text-(--mtrl-sys-color-on-surface) ${
           isModernUI
-            ? isRailExpanded
-              ? 'md:left-[220px]'
-              : 'md:left-[88px]'
-            : ''
-        } md:w-[320px] ${isOmniboxOpen ? 'retop-search-panel-open' : ''}`}
+            ? `retop-search-panel-rail md:border-r md:border-(--mtrl-sys-color-outline-variant)/40 ${
+                isRailExpanded ? 'md:w-[220px]' : 'md:w-[260px]'
+              }`
+            : 'md:w-[300px] md:rounded-r-3xl md:border-r md:border-(--mtrl-sys-color-outline-variant)/50 md:shadow-2xl'
+        } ${isOmniboxOpen ? 'retop-search-panel-open' : ''}`}
       >
         <TopBarSearch
           currentView={currentView}
@@ -1173,13 +1173,28 @@ export const DashboardApp = () => {
         />
       </aside>
 
-      {!isModernUI && (
+      {(!isModernUI ||
+        (!isStandalone && !(window as any).__RETOP_OFFLINE__)) && (
         <LegacyReturnButton
-          onClick={() => {
-            setIsPeeking(false);
-            setIsModernUI(true);
+          key="corner-switch"
+          mode={isModernUI ? 'to-vtop' : 'to-retop'}
+          onClick={async () => {
+            if (isModernUI) {
+              const canProceed = await confirmNavigation();
+              if (!canProceed) return;
+              setShowProfileMenu(false);
+              setIsOmniboxOpen(false);
+              setIsPeeking(false);
+              revealLegacyUI();
+              setIsModernUI(false);
+            } else {
+              setIsPeeking(false);
+              setIsModernUI(true);
+            }
           }}
-          onMouseEnter={() => setIsPeeking(true)}
+          onMouseEnter={() => {
+            if (!isModernUI) setIsPeeking(true);
+          }}
           onMouseLeave={() => setIsPeeking(false)}
         />
       )}

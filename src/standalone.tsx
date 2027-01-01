@@ -12,6 +12,7 @@ import { createSessionFacts } from './utils/sessionFacts';
 import { currentCampus } from './utils/campus';
 import { get as idbGet } from 'idb-keyval';
 import { ensureMtrlSetup } from './utils/mtrlSetup';
+import { MtrlLoadingIndicator } from './components/mtrl';
 
 ensureMtrlSetup();
 
@@ -120,8 +121,8 @@ const StandaloneRoot: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen w-screen bg-(--bg-main) flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-(--accent-base) border-t-transparent animate-spin" />
+      <div className="min-h-screen w-screen bg-(--mtrl-sys-color-surface) flex items-center justify-center">
+        <MtrlLoadingIndicator size={48} ariaLabel="Loading retop" />
       </div>
     );
   }

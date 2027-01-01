@@ -71,6 +71,7 @@
   --shadow-main: rgba(0, 0, 0, 0.3);
 }
 [data-theme='amoled'] {
+  --vit-logo-invert: 1;
   --accent-base: #3b82f6;
   --bg-main: #000000;
   --bg-card: #000000;
@@ -942,4 +943,113 @@ input.retop-input-invalid {
   text-transform: uppercase !important;
   letter-spacing: 0 !important;
   font-size: 1.075rem !important;
+}
+
+/* ── Material 3 Expressive Login Surface (all campuses) ────────────────── */
+.retop-login-m3 {
+  background-color: var(--mtrl-sys-color-surface) !important;
+  color: var(--mtrl-sys-color-on-surface) !important;
+}
+
+.retop-login-m3 #loginBox {
+  max-width: 100% !important;
+  margin: 0 !important;
+}
+
+.retop-login-m3 .card-header.loginBoxBorder {
+  border: none !important;
+  margin-bottom: 1.5rem !important;
+  padding-bottom: 0 !important;
+}
+
+.retop-login-m3 .card-header h4 .retop-campus-text {
+  letter-spacing: 0 !important;
+  font-size: 1.075rem !important;
+  color: var(--mtrl-sys-color-on-surface) !important;
+}
+
+.retop-login-m3 #retop-welcome-text {
+  text-align: center !important;
+  font-size: 0.875rem !important;
+  color: var(--mtrl-sys-color-on-surface-variant) !important;
+  margin: 0.35rem 0 0 !important;
+  font-variation-settings:
+    'wght' 450,
+    'wdth' 100 !important;
+}
+
+.retop-login-m3 #retop-captcha-container {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 0.75rem !important;
+  margin: 0 !important;
+  width: 100% !important;
+}
+
+.retop-login-m3 #retop-captcha-container #captchaBlock {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  margin: 0 !important;
+  padding-top: 4px;
+}
+
+.retop-login-m3 #retop-captcha-container #captchaBlock > img {
+  margin: 0 !important;
+  border-radius: var(--mtrl-sys-shape-corner-medium, 12px) !important;
+}
+
+.retop-login-m3 .mtrl-text-field {
+  width: 100% !important;
+  max-width: none !important;
+  --mtrl-text-field-container-corner: var(--mtrl-sys-shape-corner-full, 9999px);
+  --mtrl-text-field-padding-inline: 24px;
+  --mtrl-text-field-outlined-floated-start: 24px;
+  --mtrl-text-field-support-inset: 24px;
+}
+
+.retop-login-m3 .mtrl-text-field__trailing-icon {
+  inset-inline-end: 18px;
+}
+
+.retop-login-m3 .mtrl-text-field--error .mtrl-text-field__helper--error {
+  color: var(--mtrl-sys-color-error) !important;
+}
+
+[data-theme='amoled'] .retop-login-m3 .mtrl-text-field {
+  --mtrl-text-field-rest-outline: #3f3f46;
+  --mtrl-text-field-outline-hover-color: #71717a;
+}
+
+[data-theme='amoled'] .retop-login-m3 .mtrl-list--segmented {
+  --mtrl-list-item-container-color: #16161a;
+}
+
+/* Filled surreal monument visibility across all 4 campuses (flat tonal tint) */
+.retop-login-m3 #retop-ascii-art {
+  color: color-mix(
+    in srgb,
+    var(--mtrl-sys-color-on-surface) 72%,
+    transparent
+  ) !important;
+  text-shadow: none !important;
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
+}
+
+[data-theme='amoled'] .retop-login-m3 #retop-ascii-art {
+  color: color-mix(
+    in srgb,
+    var(--mtrl-sys-color-on-surface) 78%,
+    transparent
+  ) !important;
+}
+
+[data-theme='light'] .retop-login-m3 #retop-ascii-art {
+  color: color-mix(
+    in srgb,
+    var(--mtrl-sys-color-on-surface) 78%,
+    transparent
+  ) !important;
+  text-shadow: none !important;
 }

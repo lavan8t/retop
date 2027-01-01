@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MtrlCheckbox, MtrlIcon } from '../mtrl';
+import {
+  MtrlButton,
+  MtrlCheckbox,
+  MtrlIconButton,
+  MtrlLoadingIndicator,
+  MtrlProgress,
+  MtrlTextField,
+} from '../mtrl';
 import {
   VtopClient,
   VtopCampus,
@@ -207,21 +214,8 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
 
   const isFieldError = (field: DisplayField) => errorFields.includes(field);
   const firstErrorField = displayFields(errorFields)[0] ?? null;
-
-  const fieldErrorText = (field: DisplayField) =>
-    errorMessage && firstErrorField === field ? (
-      <p
-        role="alert"
-        className="text-xs text-left"
-        style={{
-          color: 'var(--color-error, #ef4444)',
-          marginTop: '-0.5rem',
-          marginBottom: '0.75rem',
-        }}
-      >
-        {errorMessage}
-      </p>
-    ) : null;
+  const fieldErrorMessage = (field: DisplayField) =>
+    errorMessage && firstErrorField === field ? errorMessage : '';
 
   // Fetch initial session & captcha
   const fetchInitialCaptcha = async (targetCampus: VtopCampus) => {
@@ -516,123 +510,107 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
 
       {otpContext ? (
         <form onSubmit={handleOtpSubmit} className="space-y-4">
-          <div className="input-group">
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              className="form-control"
-              placeholder=" "
-              autoFocus
+          <MtrlTextField
+            type="text"
+            variant="outlined"
+            label="Verification code"
+            inputMode="numeric"
+            autocomplete="one-time-code"
+            maxLength={6}
+            autoFocus
+            disabled={isSubmitting}
+            error={Boolean(errorMessage)}
+            supportingText={errorMessage}
+            value={otpCode}
+            onChange={(val) => {
+              setOtpCode(val.replace(/\D/g, '').slice(0, 6));
+              clearErrors();
+            }}
+          />
+          <MtrlButton
+            type="submit"
+            variant="filled"
+            size="m"
+            shape="round"
+            fullWidth
+            loading={isSubmitting}
+            disabled={isSubmitting || otpCode.length !== 6}
+            text={isSubmitting ? 'Verifying...' : 'Verify code'}
+          />
+          <div className="flex justify-center">
+            <MtrlButton
+              type="button"
+              variant="text"
+              size="s"
               disabled={isSubmitting}
-              value={otpCode}
-              onChange={(e) => {
-                setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+              text="Back to sign in"
+              onClick={() => {
+                setOtpContext(null);
+                setOtpCode('');
                 clearErrors();
+                handleRefreshCaptcha();
               }}
             />
-            <label>Verification code</label>
           </div>
-          <div className="min-h-8 flex items-start" aria-live="polite">
-            {errorMessage && (
-              <p
-                role="alert"
-                className="text-xs leading-4 text-(--mtrl-sys-color-error)"
-              >
-                {errorMessage}
-              </p>
-            )}
-          </div>
-          <button
-            type="submit"
-            disabled={isSubmitting || otpCode.length !== 6}
-            className="btn btn-primary w-full"
-          >
-            {isSubmitting ? 'Verifying...' : 'Verify code'}
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => {
-              setOtpContext(null);
-              setOtpCode('');
-              clearErrors();
-              handleRefreshCaptcha();
-            }}
-            className="w-full text-xs text-(--text-muted) hover:text-(--text-main) font-medium cursor-pointer transition-colors"
-          >
-            Back to sign in
-          </button>
         </form>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Username Input Group with Native Floating Label */}
-          <div
-            className={`input-group ${usernameWiggle ? 'retop-wiggle' : ''}`}
-          >
-            <input
-              type="text"
+          {/* Standalone M3 Expressive outlined text fields */}
+          <div className={usernameWiggle ? 'retop-wiggle' : ''}>
+            <MtrlTextField
               id="username"
-              className="form-control"
-              placeholder=" "
+              type="text"
+              variant="outlined"
+              label="Username"
               disabled={isSubmitting}
               autoCapitalize="characters"
-              autoComplete="username"
+              autocomplete="username"
               spellCheck={false}
               autoCorrect="off"
+              enterKeyHint="next"
+              error={isFieldError('username')}
+              supportingText={fieldErrorMessage('username')}
               value={username}
-              onChange={(e) => {
-                setUsername(normalizeUsername(e.target.value));
+              onChange={(val) => {
+                setUsername(normalizeUsername(val));
                 clearFieldError('username');
               }}
             />
-            <label htmlFor="username" className="retop-floating-label">
-              Username
-            </label>
           </div>
-          {fieldErrorText('username')}
 
-          {/* Password Input Group with Native Floating Label & Visibility Toggle */}
-          <div
-            className={`input-group ${passwordWiggle ? 'retop-wiggle' : ''}`}
-          >
-            <input
-              type={showPassword ? 'text' : 'password'}
+          <div className={passwordWiggle ? 'retop-wiggle' : ''}>
+            <MtrlTextField
               id="password"
-              className="form-control"
-              placeholder=" "
+              type={showPassword ? 'text' : 'password'}
+              variant="outlined"
+              label="Password"
               disabled={isSubmitting}
-              autoComplete="current-password"
+              autocomplete="current-password"
               spellCheck={false}
               autoCorrect="off"
+              enterKeyHint="done"
+              trailingIcon={showPassword ? 'visibility_off' : 'visibility'}
+              trailingIconLabel={
+                showPassword ? 'Hide password' : 'Show password'
+              }
+              onTrailingClick={() => setShowPassword((s) => !s)}
+              error={
+                isFieldError('password') ||
+                Boolean(fieldErrorMessage('password'))
+              }
+              supportingText={fieldErrorMessage('password')}
               value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
+              onChange={(val) => {
+                setPassword(val);
                 clearFieldError('password');
               }}
             />
-            <label htmlFor="password" className="retop-floating-label">
-              Password
-            </label>
-            <button
-              type="button"
-              id="passwordIcon"
-              className="btn btn-light"
-              onClick={() => setShowPassword((s) => !s)}
-              tabIndex={-1}
-            >
-              <MtrlIcon
-                name={showPassword ? 'visibility_off' : 'visibility'}
-                className="text-[20px]"
-              />
-            </button>
           </div>
-          {fieldErrorText('password')}
 
           {/* Save password */}
-          <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
+          <div className="flex items-center gap-2 select-none w-fit">
             <MtrlCheckbox
+              label="Save password"
               checked={savePassword}
               disabled={isSubmitting}
               onChange={(checked) => {
@@ -645,22 +623,15 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
                 }
               }}
             />
-            <span
-              className="text-xs text-(--text-muted)"
-              style={{ fontVariationSettings: '"wght" 400, "wdth" 100' }}
-            >
-              Save password
-            </span>
-          </label>
+          </div>
 
-          {/* CAPTCHA Container Matching login-theme.css #retop-captcha-container */}
+          {/* CAPTCHA Row */}
           <div
             id="retop-captcha-container"
             aria-hidden={!showCaptchaSection}
             className={`${captchaWiggle ? 'retop-wiggle' : ''} transition-all duration-300 ease-in-out overflow-hidden ${showCaptchaSection ? 'max-h-40 opacity-100' : 'retop-captcha-hidden max-h-0 opacity-0'}`}
           >
-            {/* Captcha Image and Refresh Button */}
-            <div id="captchaBlock">
+            <div id="captchaBlock" className="flex items-center gap-2 shrink-0">
               {captchaData?.captchaImage ? (
                 <img
                   id="captchaImage"
@@ -671,123 +642,129 @@ export const VtopLoginCard: React.FC<VtopLoginCardProps> = ({
                 />
               ) : (
                 <div
-                  className="h-12 w-28 bg-(--bg-card) border border-(--border-main) rounded flex items-center justify-center text-xs text-(--text-muted) font-semibold"
+                  className="h-12 w-28 rounded-xl bg-(--mtrl-sys-color-surface-container-highest) flex items-center justify-center"
                   style={{ height: '48px' }}
                 >
-                  {loadingCaptcha ? 'Loading...' : 'No Captcha'}
+                  {loadingCaptcha ? (
+                    <MtrlLoadingIndicator
+                      size={32}
+                      ariaLabel="Loading captcha"
+                    />
+                  ) : (
+                    <span className="text-xs text-(--mtrl-sys-color-on-surface-variant) font-medium">
+                      No captcha
+                    </span>
+                  )}
                 </div>
               )}
-              <button
-                type="button"
+              <MtrlIconButton
                 id="captchaRefresh"
-                className="retop-reload-btn"
+                variant="tonal"
+                size="s"
+                icon="refresh"
+                ariaLabel="Refresh captcha"
+                title="Refresh captcha"
                 disabled={loadingCaptcha || isSubmitting || isSolvingCaptcha}
                 onClick={() => handleRefreshCaptcha()}
-                title="Refresh Captcha"
-              >
-                <MtrlIcon
-                  name="refresh"
-                  className={`text-[20px] ${loadingCaptcha ? 'animate-spin' : ''}`}
-                />
-              </button>
+              />
             </div>
 
-            {/* Captcha Input with Floating Label */}
-            <div className="relative flex-1">
-              <input
-                type="text"
+            <div className="flex-1 min-w-0">
+              <MtrlTextField
                 id="captchaStr"
-                className="form-control"
-                placeholder=" "
+                type="text"
+                variant="outlined"
+                label="Captcha"
                 disabled={isSubmitting}
                 maxLength={6}
-                autoComplete="off"
+                autocomplete="off"
                 spellCheck={false}
                 autoCorrect="off"
+                error={isFieldError('captcha')}
+                supportingText={fieldErrorMessage('captcha')}
                 value={captchaInput}
-                onChange={(e) => {
-                  const next = normalizeCaptcha(e.target.value);
+                onChange={(val) => {
+                  const next = normalizeCaptcha(val);
                   captchaInputRef.current = next;
                   setCaptchaInput(next);
                   clearFieldError('captcha');
                 }}
               />
-              <label htmlFor="captchaStr" className="retop-floating-label">
-                Captcha
-              </label>
             </div>
           </div>
-          {/* Fixed-height status/error slot so appearing/changing messages never shift the form. */}
-          <div
-            className="min-h-10 flex items-start"
-            style={{ marginTop: '-0.25rem' }}
-            aria-live="polite"
-          >
-            {errorMessage && firstErrorField === 'captcha' && (
-              <p
-                role="alert"
-                className="text-xs leading-4 text-left m-0"
-                style={{ color: 'var(--color-error, #ef4444)' }}
-              >
-                {errorMessage}
-              </p>
+
+          {/* Captcha loading / auto-solve status slot (M3 Expressive Loading Indicator) */}
+          <div className="min-h-8 flex items-center gap-2" aria-live="polite">
+            {(loadingCaptcha || isSolvingCaptcha) && !isSubmitting && (
+              <>
+                <MtrlLoadingIndicator
+                  size={24}
+                  ariaLabel={
+                    loadingCaptcha ? 'Loading captcha' : 'Solving captcha'
+                  }
+                />
+                <span className="text-xs text-(--mtrl-sys-color-on-surface-variant)">
+                  {loadingCaptcha ? 'Loading captcha...' : 'Solving captcha...'}
+                </span>
+              </>
             )}
           </div>
 
-          {/* Sync Progress Indicator */}
+          {/* Sync Progress Indicator (M3 Expressive wavy determinate progress) */}
           {syncProgress && (
-            <div className="p-3 bg-(--bg-card) border border-(--border-main) rounded-2xl space-y-2 text-left animate-in fade-in duration-200">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-(--text-main) flex items-center gap-1.5">
-                  <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin text-(--accent-base)" />
+            <div className="mtrl-card mtrl-card--filled p-4 space-y-2.5 text-left rounded-[16px]">
+              <div className="flex items-center justify-between gap-2 text-xs font-medium">
+                <span className="text-(--mtrl-sys-color-on-surface) flex items-center gap-2">
+                  <MtrlLoadingIndicator
+                    size={24}
+                    ariaLabel={syncProgress.step}
+                  />
                   {syncProgress.step}
                 </span>
-                <span className="text-(--accent-base)">
+                <span className="text-(--mtrl-sys-color-primary) font-semibold tabular-nums">
                   {syncProgress.progressPercent}%
                 </span>
               </div>
-              <div className="w-full h-1.5 bg-(--bg-main) rounded-full overflow-hidden">
-                <div
-                  className="h-full transition-all duration-300 rounded-full"
-                  style={{
-                    width: `${syncProgress.progressPercent}%`,
-                    backgroundColor: 'var(--accent-base)',
-                  }}
-                />
-              </div>
+              <MtrlProgress
+                variant="linear"
+                shape="wavy"
+                value={syncProgress.progressPercent}
+                showStopIndicator
+                ariaLabel={syncProgress.step}
+              />
             </div>
           )}
 
-          {/* Submit Button matching .btn-primary in login-theme.css */}
-          <div className="pt-2">
-            <button
+          {/* Primary M3 Expressive filled pill button with shape morph & progress */}
+          <div className="pt-1">
+            <MtrlButton
               type="submit"
+              variant="filled"
+              size="m"
+              shape="round"
+              fullWidth
+              loading={isSubmitting}
               disabled={isSubmitting}
-              className="btn btn-primary cursor-pointer active:scale-98 transition-all disabled:opacity-50"
-            >
-              {isSubmitting ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="inline-block w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
-                  <span>
-                    {syncProgress ? 'SYNCHRONIZING...' : 'LOGGING IN...'}
-                  </span>
-                </span>
-              ) : (
-                <span>Log In</span>
-              )}
-            </button>
+              text={
+                isSubmitting
+                  ? syncProgress
+                    ? 'Synchronizing...'
+                    : 'Signing in...'
+                  : 'Log in'
+              }
+            />
           </div>
 
           {onCancel && (
-            <div className="text-center pt-1">
-              <button
+            <div className="flex justify-center pt-1">
+              <MtrlButton
                 type="button"
+                variant="text"
+                size="s"
                 disabled={isSubmitting}
+                text="Cancel"
                 onClick={onCancel}
-                className="text-xs text-(--text-muted) hover:text-(--text-main) font-medium cursor-pointer transition-colors"
-              >
-                Cancel
-              </button>
+              />
             </div>
           )}
         </form>

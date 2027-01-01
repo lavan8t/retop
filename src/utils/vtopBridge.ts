@@ -131,7 +131,7 @@ export async function executeVtopRequest(
   // actionable message instead of an opaque CORS "TypeError: Failed to fetch".
   if (isWebPageContext()) {
     throw new Error(
-      'Live VTOP is not available on this page. Sign in on vtop.vit.ac.in — cached data syncs here automatically.',
+      'Live VTOP is not available on this page. Sign in on vtop.vit.ac.in to sync your data.',
     );
   }
 

@@ -8,6 +8,10 @@ export {
   MtrlButtonGroup,
   MtrlActionButtonGroup,
   MtrlLoadingIndicator,
+  MtrlTextField,
+  MtrlProgress,
+  MtrlList,
+  MtrlDivider,
   type MtrlButtonProps,
   type MtrlIconButtonProps,
   type MtrlFabProps,
@@ -17,6 +21,10 @@ export {
   type MtrlButtonGroupOption,
   type MtrlActionButtonGroupItem,
   type MtrlLoadingIndicatorProps,
+  type MtrlTextFieldProps,
+  type MtrlProgressProps,
+  type MtrlListProps,
+  type MtrlDividerProps,
 } from './controls';
 export {
   ensureMtrlSetup,

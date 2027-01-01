@@ -10,6 +10,10 @@ import {
   createButtonGroup,
   createLoadingIndicator,
   createTooltip,
+  createTextField,
+  createProgress,
+  createList,
+  createDivider,
   type ButtonComponent,
   type ButtonVariant,
   type IconButtonComponent,
@@ -24,6 +28,14 @@ import {
   type ButtonGroupComponent,
   type LoadingIndicatorComponent,
   type TooltipComponent,
+  type TextFieldComponent,
+  type TextFieldVariant,
+  type ProgressComponent,
+  type ProgressShape,
+  type ProgressVariant,
+  type ListComponent,
+  type ListItem,
+  type ListVariant,
 } from 'material';
 import { ensureMtrlSetup, mtrlIconMarkup } from '../../utils/mtrlSetup';
 
@@ -54,12 +66,15 @@ const useMountHost = (
 
 export interface MtrlButtonProps {
   text?: string;
+  textNode?: Node;
   icon?: string;
   iconFilled?: boolean;
   variant?: ButtonVariant;
   size?: 'xs' | 's' | 'm' | 'l' | 'xl';
   shape?: 'round' | 'square';
   disabled?: boolean;
+  loading?: boolean;
+  fullWidth?: boolean;
   type?: 'button' | 'submit' | 'reset';
   ariaLabel?: string;
   title?: string;
@@ -70,12 +85,15 @@ export interface MtrlButtonProps {
 
 export const MtrlButton: React.FC<MtrlButtonProps> = ({
   text,
+  textNode,
   icon,
   iconFilled,
   variant = 'filled',
   size = 's',
   shape = 'round',
   disabled = false,
+  loading,
+  fullWidth = false,
   type = 'button',
   ariaLabel,
   title,
@@ -86,6 +104,7 @@ export const MtrlButton: React.FC<MtrlButtonProps> = ({
   const instRef = useRef<ButtonComponent | null>(null);
   const onClickRef = useRef(onClick);
   onClickRef.current = onClick;
+  const hasProgress = loading !== undefined;
 
   const hostRef = useMountHost(() => {
     const btn = createButton({
@@ -93,30 +112,56 @@ export const MtrlButton: React.FC<MtrlButtonProps> = ({
       size,
       shape,
       disabled,
-      text: text ?? '',
+      text: textNode ?? text ?? '',
       icon: icon ? mtrlIconMarkup(icon, iconFilled) : undefined,
       ariaLabel,
       type,
-      class: className,
+      progress: hasProgress
+        ? { variant: 'circular', indeterminate: true }
+        : undefined,
+      showProgress: Boolean(loading),
+      loading: Boolean(loading),
+      class: fullWidth ? `w-full ${className}`.trim() : className,
     });
+    if (fullWidth) btn.element.style.width = '100%';
     if (title) btn.element.title = title;
     btn.element.addEventListener('click', (e) => onClickRef.current?.(e));
     instRef.current = btn;
     return btn;
-  }, [variant, size, shape, type, icon, iconFilled, className]);
+  }, [
+    variant,
+    size,
+    shape,
+    type,
+    icon,
+    iconFilled,
+    fullWidth,
+    hasProgress,
+    className,
+  ]);
 
   useEffect(() => {
     const btn = instRef.current;
     if (!btn) return;
-    if (text !== undefined) btn.text.setText(text);
-    if (disabled) btn.disabled.disable();
+    if (hasProgress && typeof btn.setLoadingSync === 'function') {
+      btn.setLoadingSync(Boolean(loading), textNode ? undefined : text);
+    } else if (!textNode && text !== undefined) {
+      btn.text.setText(text);
+    }
+    if (disabled || loading) btn.disabled.disable();
     else btn.disabled.enable();
     if (ariaLabel) btn.element.setAttribute('aria-label', ariaLabel);
     if (title !== undefined) btn.element.title = title;
-  }, [text, disabled, ariaLabel, title]);
+  }, [text, disabled, loading, hasProgress, ariaLabel, title]);
 
   return (
-    <span ref={hostRef} className="inline-flex items-center" style={style} />
+    <span
+      ref={hostRef}
+      className={
+        fullWidth ? 'flex w-full items-center' : 'inline-flex items-center'
+      }
+      style={style}
+    />
   );
 };
 
@@ -715,4 +760,356 @@ export const MtrlLoadingIndicator: React.FC<MtrlLoadingIndicatorProps> = ({
       className={`inline-flex items-center justify-center ${className}`}
     />
   );
+};
+
+export interface MtrlTextFieldProps {
+  id?: string;
+  name?: string;
+  type?: 'text' | 'password' | 'email' | 'number' | 'tel' | 'url' | 'search';
+  variant?: TextFieldVariant;
+  density?: 'default' | 'compact';
+  label?: string;
+  ariaLabel?: string;
+  value: string;
+  disabled?: boolean;
+  error?: boolean;
+  supportingText?: string;
+  maxLength?: number;
+  autocomplete?: string;
+  inputMode?:
+    | 'none'
+    | 'text'
+    | 'decimal'
+    | 'numeric'
+    | 'tel'
+    | 'search'
+    | 'email'
+    | 'url';
+  enterKeyHint?:
+    'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
+  autoCapitalize?: string;
+  spellCheck?: boolean;
+  autoCorrect?: string;
+  autoFocus?: boolean;
+  leadingIcon?: string;
+  trailingIcon?: string;
+  trailingIconLabel?: string;
+  onTrailingClick?: () => void;
+  connected?: 'start' | 'middle' | 'end';
+  onChange: (value: string) => void;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
+  id,
+  name,
+  type = 'text',
+  variant = 'filled',
+  density = 'default',
+  label = '',
+  ariaLabel,
+  value,
+  disabled = false,
+  error = false,
+  supportingText = '',
+  maxLength,
+  autocomplete,
+  inputMode,
+  enterKeyHint,
+  autoCapitalize,
+  spellCheck,
+  autoCorrect,
+  autoFocus,
+  leadingIcon,
+  trailingIcon,
+  trailingIconLabel,
+  onTrailingClick,
+  connected,
+  onChange,
+  className = '',
+  style,
+}) => {
+  const instRef = useRef<TextFieldComponent | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const onTrailingRef = useRef(onTrailingClick);
+  onTrailingRef.current = onTrailingClick;
+  const initialValueRef = useRef(value);
+  const trailingReadyRef = useRef(false);
+
+  const hostRef = useMountHost(() => {
+    const tf = createTextField({
+      type,
+      variant,
+      density,
+      name,
+      label,
+      ariaLabel,
+      value: initialValueRef.current,
+      disabled,
+      error,
+      supportingText: supportingText || undefined,
+      maxLength,
+      autocomplete,
+      inputMode,
+      enterKeyHint,
+      leadingIcon: leadingIcon ? mtrlIconMarkup(leadingIcon, false) : undefined,
+      trailingIcon: trailingIcon
+        ? mtrlIconMarkup(trailingIcon, false)
+        : undefined,
+      trailingIconLabel,
+      onTrailingClick: () => onTrailingRef.current?.(),
+      class: className,
+    });
+    if (id) tf.input.id = id;
+    if (autoCapitalize) tf.input.setAttribute('autocapitalize', autoCapitalize);
+    if (spellCheck !== undefined) {
+      tf.input.setAttribute('spellcheck', String(spellCheck));
+    }
+    if (autoCorrect) tf.input.setAttribute('autocorrect', autoCorrect);
+    if (autoFocus) tf.input.setAttribute('autofocus', '');
+    tf.input.addEventListener('input', () => {
+      onChangeRef.current((tf.input as HTMLInputElement).value);
+    });
+    instRef.current = tf;
+    return {
+      element: tf.element,
+      destroy: () => {
+        tf.destroy();
+        instRef.current = null;
+      },
+    };
+  }, [
+    id,
+    name,
+    variant,
+    density,
+    label,
+    ariaLabel,
+    maxLength,
+    autocomplete,
+    inputMode,
+    enterKeyHint,
+    autoCapitalize,
+    spellCheck,
+    autoCorrect,
+    autoFocus,
+    leadingIcon,
+    className,
+  ]);
+
+  useEffect(() => {
+    const tf = instRef.current;
+    if (!tf) return;
+    if (tf.input.getAttribute('type') !== type) {
+      tf.input.setAttribute('type', type);
+    }
+  }, [type]);
+
+  useEffect(() => {
+    const tf = instRef.current;
+    if (!tf) return;
+    if (tf.getValue() !== value) {
+      tf.setValue(value);
+    }
+  }, [value]);
+
+  useEffect(() => {
+    const tf = instRef.current;
+    if (!tf) return;
+    if (disabled) tf.disable();
+    else tf.enable();
+  }, [disabled]);
+
+  useEffect(() => {
+    const tf = instRef.current;
+    if (!tf) return;
+    if (error && supportingText) {
+      tf.setError(true, supportingText);
+    } else if (error) {
+      tf.setError(true);
+    } else if (supportingText) {
+      tf.setError(false);
+      tf.setSupportingText(supportingText, false);
+    } else {
+      tf.setError(false);
+      tf.removeSupportingText();
+    }
+  }, [error, supportingText]);
+
+  useEffect(() => {
+    const tf = instRef.current;
+    if (!tf) return;
+    const corner = 'var(--mtrl-sys-shape-corner-extra-small, 4px)';
+    const reset = ['ss', 'se', 'es', 'ee'] as const;
+    for (const side of reset) {
+      tf.element.style.removeProperty(`--mtrl-text-field-corner-${side}`);
+    }
+    if (!error && connected === 'start') {
+      tf.element.style.setProperty('--mtrl-text-field-corner-es', corner);
+      tf.element.style.setProperty('--mtrl-text-field-corner-ee', corner);
+    } else if (!error && connected === 'end') {
+      tf.element.style.setProperty('--mtrl-text-field-corner-ss', corner);
+      tf.element.style.setProperty('--mtrl-text-field-corner-se', corner);
+    } else if (!error && connected === 'middle') {
+      for (const side of reset) {
+        tf.element.style.setProperty(
+          `--mtrl-text-field-corner-${side}`,
+          corner,
+        );
+      }
+    }
+  }, [connected, error]);
+
+  useEffect(() => {
+    const tf = instRef.current;
+    if (!tf) return;
+    if (!trailingReadyRef.current) {
+      trailingReadyRef.current = true;
+      return;
+    }
+    if (trailingIcon) {
+      tf.setTrailingIcon(
+        mtrlIconMarkup(trailingIcon, false),
+        trailingIconLabel,
+      );
+    } else {
+      tf.removeTrailingIcon();
+    }
+  }, [trailingIcon, trailingIconLabel]);
+
+  return (
+    <span ref={hostRef} className={`block w-full ${className}`} style={style} />
+  );
+};
+
+export interface MtrlProgressProps {
+  variant?: ProgressVariant;
+  shape?: ProgressShape;
+  value?: number;
+  max?: number;
+  indeterminate?: boolean;
+  showStopIndicator?: boolean;
+  thickness?: 'thin' | 'thick' | number;
+  size?: number;
+  ariaLabel?: string;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export const MtrlProgress: React.FC<MtrlProgressProps> = ({
+  variant = 'linear',
+  shape = 'wavy',
+  value = 0,
+  max = 100,
+  indeterminate = false,
+  showStopIndicator = true,
+  thickness = 'thin',
+  size,
+  ariaLabel = 'Progress',
+  className = '',
+  style,
+}) => {
+  const instRef = useRef<ProgressComponent | null>(null);
+
+  const hostRef = useMountHost(() => {
+    const p = createProgress({
+      variant,
+      shape,
+      value,
+      max,
+      indeterminate,
+      showStopIndicator,
+      thickness,
+      size,
+      ariaLabel,
+      class: className,
+    });
+    instRef.current = p;
+    return p;
+  }, [variant, shape, max, showStopIndicator, thickness, size, className]);
+
+  useEffect(() => {
+    const p = instRef.current;
+    if (!p) return;
+    p.setIndeterminate(indeterminate);
+    if (!indeterminate) p.setValue(value);
+  }, [value, indeterminate]);
+
+  return (
+    <span
+      ref={hostRef}
+      className={
+        variant === 'linear'
+          ? `block w-full ${className}`
+          : `inline-flex items-center justify-center ${className}`
+      }
+      style={style}
+    />
+  );
+};
+
+export interface MtrlListProps {
+  variant?: ListVariant;
+  tone?: 'surface' | 'surface-container';
+  items: ListItem[];
+  ariaLabel?: string;
+  onSelect?: (item: ListItem) => void;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export const MtrlList: React.FC<MtrlListProps> = ({
+  variant = 'segmented',
+  tone = 'surface',
+  items,
+  ariaLabel,
+  onSelect,
+  className = '',
+  style,
+}) => {
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const itemsKey = items
+    .map((i) => `${i.id ?? ''}:${i.headline ?? i.text ?? ''}`)
+    .join('\n');
+
+  const hostRef = useMountHost(() => {
+    const list: ListComponent<ListItem> = createList({
+      variant,
+      tone,
+      items,
+      trackSelection: false,
+      ariaLabel,
+      class: className,
+    });
+    list.on('select', (ev) => {
+      if (ev.item) onSelectRef.current?.(ev.item);
+    });
+    return list;
+  }, [variant, tone, ariaLabel, itemsKey, className]);
+
+  return (
+    <span ref={hostRef} className={`block w-full ${className}`} style={style} />
+  );
+};
+
+export interface MtrlDividerProps {
+  orientation?: 'horizontal' | 'vertical';
+  variant?: 'full-width' | 'inset' | 'middle-inset';
+  className?: string;
+}
+
+export const MtrlDivider: React.FC<MtrlDividerProps> = ({
+  orientation = 'horizontal',
+  variant = 'full-width',
+  className = '',
+}) => {
+  const hostRef = useMountHost(() => {
+    const div = createDivider({ orientation, variant, class: className });
+    return { element: div.element, destroy: () => div.element.remove() };
+  }, [orientation, variant, className]);
+
+  return <span ref={hostRef} className={`block w-full ${className}`} />;
 };

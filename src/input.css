@@ -208,11 +208,13 @@
   animation: backdropFadeOut var(--duration-fast, 100ms) ease-in forwards;
 }
 
-/* Fast Spring Press Interactions */
+/* Fast Spring Press Interactions (leave Material 3 Expressive buttons to their own spring curve) */
 .press-spring,
-button:not(:disabled):active,
+button:not(:disabled):not(.mtrl-button):not(.mtrl-icon-button):not(
+    .mtrl-button-group__button
+  ):not(.mtrl-fab):not(.mtrl-extended-fab):active,
 a:active,
-[role='button']:active {
+[role='button']:not(.mtrl-card):active {
   transition: transform var(--duration-instant, 50ms)
     cubic-bezier(0.16, 1, 0.3, 1);
 }

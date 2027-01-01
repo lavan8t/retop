@@ -11,7 +11,6 @@ export {
   MtrlTextField,
   MtrlProgress,
   MtrlList,
-  MtrlDivider,
   type MtrlButtonProps,
   type MtrlIconButtonProps,
   type MtrlFabProps,
@@ -24,7 +23,6 @@ export {
   type MtrlTextFieldProps,
   type MtrlProgressProps,
   type MtrlListProps,
-  type MtrlDividerProps,
 } from './controls';
 export {
   ensureMtrlSetup,

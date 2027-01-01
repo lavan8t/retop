@@ -6,59 +6,12 @@ import type { VtopCampus } from '../utils/vtopClient';
 export type AsciiArtType = 'TT' | 'SMV' | 'MGR' | 'CC' | 'AP' | 'BPL';
 
 export interface AsciiLayoutConfig {
-  charW: number;
-  charH: number;
-  fontSize: string;
   lineH: string;
-  marginRight: string;
 }
 
-export const getAsciiConfig = (type: AsciiArtType): AsciiLayoutConfig => {
-  switch (type) {
-    case 'BPL':
-      return {
-        charW: 6,
-        charH: 9.2,
-        fontSize: '10px',
-        lineH: '9.2px',
-        marginRight: '0px',
-      };
-    case 'CC':
-    case 'AP':
-      return {
-        charW: 2.5,
-        charH: 4,
-        fontSize: '4px',
-        lineH: '4px',
-        marginRight: '0px',
-      };
-    case 'SMV':
-      return {
-        charW: 2.5,
-        charH: 4,
-        fontSize: '4.2px',
-        lineH: '4px',
-        marginRight: '0px',
-      };
-    case 'MGR':
-      return {
-        charW: 2.9,
-        charH: 4.4,
-        fontSize: '4.8px',
-        lineH: '4.4px',
-        marginRight: '0px',
-      };
-    case 'TT':
-    default:
-      return {
-        charW: 4.2,
-        charH: 7,
-        fontSize: '7px',
-        lineH: '7px',
-        marginRight: '0px',
-      };
-  }
-};
+export const getAsciiConfig = (type: AsciiArtType): AsciiLayoutConfig => ({
+  lineH: type === 'BPL' ? '9.2px' : '10px',
+});
 
 export const asciiTypesForCampus = (campus?: VtopCampus): AsciiArtType[] => {
   if (campus === 'chennai') return ['CC'];
@@ -256,7 +209,7 @@ export const AsciiPanel: React.FC<{
     loadAsciiArt(newType).then(setArt);
   }, [campus]);
 
-  const { fontSize, lineH, marginRight } = getAsciiConfig(pickedType);
+  const { lineH } = getAsciiConfig(pickedType);
 
   useEffect(() => {
     const pre = preRef.current;
@@ -328,7 +281,7 @@ export const AsciiPanel: React.FC<{
       ro?.disconnect();
       window.removeEventListener('resize', apply);
     };
-  }, [art, fontSize, lineH, marginRight, scale, align]);
+  }, [art, lineH, scale, align]);
 
   useEffect(() => {
     const pre = preRef.current;

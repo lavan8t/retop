@@ -13,7 +13,6 @@ import {
   createTextField,
   createProgress,
   createList,
-  createDivider,
   type ButtonComponent,
   type ButtonVariant,
   type IconButtonComponent,
@@ -764,12 +763,9 @@ export const MtrlLoadingIndicator: React.FC<MtrlLoadingIndicatorProps> = ({
 
 export interface MtrlTextFieldProps {
   id?: string;
-  name?: string;
   type?: 'text' | 'password' | 'email' | 'number' | 'tel' | 'url' | 'search';
   variant?: TextFieldVariant;
-  density?: 'default' | 'compact';
   label?: string;
-  ariaLabel?: string;
   value: string;
   disabled?: boolean;
   error?: boolean;
@@ -791,11 +787,9 @@ export interface MtrlTextFieldProps {
   spellCheck?: boolean;
   autoCorrect?: string;
   autoFocus?: boolean;
-  leadingIcon?: string;
   trailingIcon?: string;
   trailingIconLabel?: string;
   onTrailingClick?: () => void;
-  connected?: 'start' | 'middle' | 'end';
   onChange: (value: string) => void;
   className?: string;
   style?: React.CSSProperties;
@@ -803,12 +797,9 @@ export interface MtrlTextFieldProps {
 
 export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
   id,
-  name,
   type = 'text',
   variant = 'filled',
-  density = 'default',
   label = '',
-  ariaLabel,
   value,
   disabled = false,
   error = false,
@@ -821,11 +812,9 @@ export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
   spellCheck,
   autoCorrect,
   autoFocus,
-  leadingIcon,
   trailingIcon,
   trailingIconLabel,
   onTrailingClick,
-  connected,
   onChange,
   className = '',
   style,
@@ -842,10 +831,7 @@ export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
     const tf = createTextField({
       type,
       variant,
-      density,
-      name,
       label,
-      ariaLabel,
       value: initialValueRef.current,
       disabled,
       error,
@@ -854,7 +840,6 @@ export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
       autocomplete,
       inputMode,
       enterKeyHint,
-      leadingIcon: leadingIcon ? mtrlIconMarkup(leadingIcon, false) : undefined,
       trailingIcon: trailingIcon
         ? mtrlIconMarkup(trailingIcon, false)
         : undefined,
@@ -882,11 +867,8 @@ export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
     };
   }, [
     id,
-    name,
     variant,
-    density,
     label,
-    ariaLabel,
     maxLength,
     autocomplete,
     inputMode,
@@ -895,7 +877,6 @@ export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
     spellCheck,
     autoCorrect,
     autoFocus,
-    leadingIcon,
     className,
   ]);
 
@@ -937,30 +918,6 @@ export const MtrlTextField: React.FC<MtrlTextFieldProps> = ({
       tf.removeSupportingText();
     }
   }, [error, supportingText]);
-
-  useEffect(() => {
-    const tf = instRef.current;
-    if (!tf) return;
-    const corner = 'var(--mtrl-sys-shape-corner-extra-small, 4px)';
-    const reset = ['ss', 'se', 'es', 'ee'] as const;
-    for (const side of reset) {
-      tf.element.style.removeProperty(`--mtrl-text-field-corner-${side}`);
-    }
-    if (!error && connected === 'start') {
-      tf.element.style.setProperty('--mtrl-text-field-corner-es', corner);
-      tf.element.style.setProperty('--mtrl-text-field-corner-ee', corner);
-    } else if (!error && connected === 'end') {
-      tf.element.style.setProperty('--mtrl-text-field-corner-ss', corner);
-      tf.element.style.setProperty('--mtrl-text-field-corner-se', corner);
-    } else if (!error && connected === 'middle') {
-      for (const side of reset) {
-        tf.element.style.setProperty(
-          `--mtrl-text-field-corner-${side}`,
-          corner,
-        );
-      }
-    }
-  }, [connected, error]);
 
   useEffect(() => {
     const tf = instRef.current;
@@ -1093,23 +1050,4 @@ export const MtrlList: React.FC<MtrlListProps> = ({
   return (
     <span ref={hostRef} className={`block w-full ${className}`} style={style} />
   );
-};
-
-export interface MtrlDividerProps {
-  orientation?: 'horizontal' | 'vertical';
-  variant?: 'full-width' | 'inset' | 'middle-inset';
-  className?: string;
-}
-
-export const MtrlDivider: React.FC<MtrlDividerProps> = ({
-  orientation = 'horizontal',
-  variant = 'full-width',
-  className = '',
-}) => {
-  const hostRef = useMountHost(() => {
-    const div = createDivider({ orientation, variant, class: className });
-    return { element: div.element, destroy: () => div.element.remove() };
-  }, [orientation, variant, className]);
-
-  return <span ref={hostRef} className={`block w-full ${className}`} />;
 };

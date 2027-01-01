@@ -271,18 +271,6 @@ body {
 #vtopOpenPageHeader * {
   color: var(--text-main) !important;
 }
-/* Footer on Right Side */
-#retop-custom-footer {
-  position: absolute !important;
-  bottom: 1rem !important;
-  left: 0 !important;
-  width: 100% !important;
-  text-align: center !important;
-  color: var(--text-muted) !important;
-  font-family: 'Google Sans Flex', system-ui, sans-serif !important;
-  font-size: 0.75rem !important;
-  z-index: 10;
-}
 /* Hide card styling to make it fully compact */
 #loginBox,
 .card,
@@ -378,9 +366,8 @@ body {
   align-items: center !important;
   justify-content: center !important;
 }
-/* Completely hide Username Icon & Lock Icon */
-#basic-addon1,
-#retop-lock-icon {
+/* Completely hide Username Icon */
+#basic-addon1 {
   display: none !important;
 }
 /* Input Styling */
@@ -489,63 +476,6 @@ input:not(:placeholder-shown) ~ .retop-floating-label {
 }
 #passwordIcon:hover {
   color: var(--accent-base) !important;
-}
-/* Toast Popup - Brutalist Snackbar */
-.retop-error-toast {
-  position: fixed;
-  bottom: 24px;
-  left: 25vw;
-  transform: translateX(-50%);
-  background: #ffcccc;
-  color: #dc3545;
-  border: 2px solid #dc3545;
-  box-shadow: none !important;
-  padding: 12px 20px;
-  border-radius: 6px;
-  z-index: 999999;
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-  animation: slideUpCenter var(--duration-slow) var(--easing-overshoot) forwards;
-}
-[data-theme='dark'] .retop-error-toast {
-  background: #3f1a1a;
-  color: #ffb3b3;
-  border: 2px solid #ffb3b3;
-  box-shadow: none !important;
-}
-/* Yellow warning toast for Captcha */
-.retop-error-toast.retop-warning-toast {
-  background: #fff3cd;
-  color: #856404;
-  border: 2px solid #856404;
-  box-shadow: none !important;
-}
-[data-theme='dark'] .retop-error-toast.retop-warning-toast {
-  background: #332701;
-  color: #ffda6a;
-  border: 2px solid #ffda6a;
-  box-shadow: none !important;
-}
-@keyframes slideUpCenter {
-  from {
-    bottom: -100px;
-    opacity: 0;
-  }
-  to {
-    bottom: 24px;
-    opacity: 1;
-  }
-}
-@keyframes slideDownCenter {
-  from {
-    bottom: 24px;
-    opacity: 1;
-  }
-  to {
-    bottom: -100px;
-    opacity: 0;
-  }
 }
 @keyframes retop-wiggle {
   0%,
@@ -724,7 +654,6 @@ input:not(:placeholder-shown) ~ .retop-floating-label {
   mix-blend-mode: multiply !important;
 }
 /* Captcha Reload Button */
-.retop-reload-btn,
 #button-addon2 {
   display: inline-flex !important;
   align-items: center !important;
@@ -747,8 +676,6 @@ input:not(:placeholder-shown) ~ .retop-floating-label {
   min-height: 0 !important;
   border-radius: 0 !important;
 }
-.retop-reload-btn i,
-.retop-reload-btn img,
 #button-addon2 i,
 #button-addon2 img {
   font-size: 1.5rem !important;
@@ -761,34 +688,26 @@ input:not(:placeholder-shown) ~ .retop-floating-label {
   margin: 0 !important;
 }
 /* Invert image icon for dark mode so it's visible */
-.retop-reload-btn img,
 #button-addon2 img {
   filter: invert(1) !important;
 }
-[data-theme='light'] .retop-reload-btn img,
 [data-theme='light'] #button-addon2 img {
   filter: none !important;
 }
 /* Unified Icon Hover Effects */
 #passwordIcon,
-.retop-reload-btn,
-#button-addon2,
-.retop-home-icon {
+#button-addon2 {
   transition: all var(--duration-normal) var(--easing-overshoot) !important;
 }
 #passwordIcon:hover,
-.retop-reload-btn:hover,
-#button-addon2:hover,
-.retop-home-icon:hover {
+#button-addon2:hover {
   transform: none !important;
   color: var(--accent-base) !important;
   background: transparent !important;
   box-shadow: none !important;
 }
 #passwordIcon:active,
-.retop-reload-btn:active,
-#button-addon2:active,
-.retop-home-icon:active {
+#button-addon2:active {
   transform: none !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -893,40 +812,6 @@ img[src*='spinner' i] {
   }
   100% {
     transform: translateY(0);
-  }
-}
-/* Home Icon */
-.retop-home-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem;
-  color: var(--text-muted) !important;
-  transition: all var(--duration-normal) var(--easing-overshoot);
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  text-decoration: none !important;
-}
-/* Invalid Input Validation State */
-.retop-input-invalid,
-input.retop-input-invalid {
-  border-color: #ef4444 !important;
-  outline: 2px solid #ef4444 !important;
-  animation: retop-shake 0.35s ease-in-out !important;
-}
-@keyframes retop-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20%,
-  60% {
-    transform: translateX(-4px);
-  }
-  40%,
-  80% {
-    transform: translateX(4px);
   }
 }
 .card-header h4 {

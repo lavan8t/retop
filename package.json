@@ -1,6 +1,6 @@
 {
   "name": "retop",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -30,7 +30,6 @@
     "pdfjs-dist": "4.10.38",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "tslib": "2.8.1",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

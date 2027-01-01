@@ -3,7 +3,7 @@ import { getExtUrl } from '../utils/url';
 import { campusFromHost, isVtopHost } from '../utils/campus';
 import type { VtopCampus } from '../utils/vtopClient';
 
-export type AsciiArtType = 'TT' | 'SMV' | 'MGR' | 'CC' | 'AP';
+export type AsciiArtType = 'TT' | 'SMV' | 'MGR' | 'CC' | 'AP' | 'BPL';
 
 export interface AsciiLayoutConfig {
   charW: number;
@@ -15,6 +15,14 @@ export interface AsciiLayoutConfig {
 
 export const getAsciiConfig = (type: AsciiArtType): AsciiLayoutConfig => {
   switch (type) {
+    case 'BPL':
+      return {
+        charW: 6,
+        charH: 9.2,
+        fontSize: '10px',
+        lineH: '9.2px',
+        marginRight: '0px',
+      };
     case 'CC':
     case 'AP':
       return {
@@ -55,6 +63,7 @@ export const getAsciiConfig = (type: AsciiArtType): AsciiLayoutConfig => {
 export const asciiTypesForCampus = (campus?: VtopCampus): AsciiArtType[] => {
   if (campus === 'chennai') return ['CC'];
   if (campus === 'vitap') return ['AP'];
+  if (campus === 'bhopal') return ['BPL'];
   return ['TT', 'SMV', 'MGR'];
 };
 
@@ -70,7 +79,7 @@ export const pickAsciiType = (campus?: VtopCampus): AsciiArtType => {
   const effective: VtopCampus | undefined =
     campus ||
     derived ||
-    (stored === 'chennai' || stored === 'vitap'
+    (stored === 'chennai' || stored === 'vitap' || stored === 'bhopal'
       ? (stored as VtopCampus)
       : undefined);
 
@@ -91,6 +100,22 @@ export const pickAsciiType = (campus?: VtopCampus): AsciiArtType => {
 };
 
 const asciiCache = new Map<AsciiArtType, string>();
+
+const trimAsciiArt = (raw: string): string => {
+  const lines = raw.replace(/\r/g, '').split('\n');
+  while (lines.length && !lines[0].trim()) lines.shift();
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  if (!lines.length) return '';
+
+  const minIndent = lines.reduce((min, line) => {
+    if (!line.trim()) return min;
+    const lead = line.length - line.trimStart().length;
+    return Math.min(min, lead);
+  }, Infinity);
+  const indent = Number.isFinite(minIndent) ? minIndent : 0;
+
+  return lines.map((line) => line.slice(indent).trimEnd()).join('\n');
+};
 
 export const loadAsciiArt = async (type: AsciiArtType): Promise<string> => {
   if (asciiCache.has(type)) {
@@ -115,7 +140,7 @@ export const loadAsciiArt = async (type: AsciiArtType): Promise<string> => {
       if (!res.ok) continue;
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('text/html')) continue;
-      const text = (await res.text()).replace(/\r/g, '');
+      const text = trimAsciiArt(await res.text());
       if (
         !text ||
         text.trim().startsWith('<!doctype') ||
@@ -217,7 +242,8 @@ export const runAsciiSparkAnimation = (
 export const AsciiPanel: React.FC<{
   campus?: VtopCampus;
   scale?: number;
-}> = ({ campus, scale = 1 }) => {
+  align?: 'right' | 'center';
+}> = ({ campus, scale = 1, align = 'right' }) => {
   const preRef = useRef<HTMLPreElement>(null);
   const [pickedType, setPickedType] = useState<AsciiArtType>(() =>
     pickAsciiType(campus),
@@ -230,38 +256,79 @@ export const AsciiPanel: React.FC<{
     loadAsciiArt(newType).then(setArt);
   }, [campus]);
 
-  const { fontSize, lineH, marginRight, charW } = getAsciiConfig(pickedType);
+  const { fontSize, lineH, marginRight } = getAsciiConfig(pickedType);
 
   useEffect(() => {
     const pre = preRef.current;
     const parent = pre?.parentElement;
-    if (!pre || !parent) return;
+    if (!pre || !parent || !art) return;
 
     const apply = () => {
-      // Shrink to the container when the art is wider, so it never runs off the right edge.
-      const maxLen = Math.max(
-        1,
-        ...art.split('\n').map((line) => line.trimEnd().length),
-      );
-      const ratio = charW / parseFloat(fontSize) || 0.6;
-      const size = Math.min(
-        parseFloat(fontSize) * scale,
-        parent.clientWidth / (maxLen * ratio),
-      );
-      pre.style.setProperty('font-size', `${size}px`, 'important');
+      // Measure at a safe 10px base font with transform cleared so browser
+      // min-font-size rules (e.g. Linux Firefox) never distort the natural size
+      // or push the monument outside its container.
+      pre.style.setProperty('transform', 'none', 'important');
+      pre.style.setProperty('font-size', '10px', 'important');
       pre.style.setProperty(
         'line-height',
-        `${(parseFloat(lineH) / parseFloat(fontSize)) * size}px`,
+        lineH === '9.2px' ? '9.2px' : '10px',
         'important',
       );
       pre.style.setProperty('letter-spacing', '0px', 'important');
-      pre.style.setProperty('margin-right', '0px', 'important');
+      pre.style.setProperty('margin', '0px', 'important');
+      pre.style.setProperty('width', 'max-content', 'important');
+      pre.style.setProperty('max-width', 'none', 'important');
+      pre.style.setProperty('position', 'absolute', 'important');
+      pre.style.setProperty('bottom', '0px', 'important');
+
+      const rect = pre.getBoundingClientRect();
+      const natW = Math.max(1, pre.scrollWidth || rect.width);
+      const natH = Math.max(1, pre.scrollHeight || rect.height);
+      const maxW = Math.max(1, parent.clientWidth);
+      const rawMaxH = Math.max(
+        1,
+        parent.clientHeight || Math.round(window.innerHeight * 0.62),
+      );
+      // Keep tall square monuments balanced next to wide campus skylines.
+      const maxH =
+        window.innerWidth >= 1024
+          ? Math.min(rawMaxH, Math.round(maxW * 0.62))
+          : rawMaxH;
+      const fitScale = Math.min(maxW / natW, maxH / natH) * Math.min(1, scale);
+      const centered = align === 'center' || window.innerWidth < 1024;
+
+      if (centered) {
+        pre.style.setProperty('left', '50%', 'important');
+        pre.style.removeProperty('right');
+        pre.style.setProperty('transform-origin', 'center bottom', 'important');
+        pre.style.setProperty(
+          'transform',
+          `translateX(-50%) scale(${fitScale})`,
+          'important',
+        );
+      } else {
+        pre.style.setProperty('right', '0px', 'important');
+        pre.style.removeProperty('left');
+        pre.style.setProperty('transform-origin', 'right bottom', 'important');
+        pre.style.setProperty('transform', `scale(${fitScale})`, 'important');
+      }
     };
 
     apply();
+    const raf = requestAnimationFrame(apply);
+    const ro =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
+    ro?.observe(parent);
     window.addEventListener('resize', apply);
-    return () => window.removeEventListener('resize', apply);
-  }, [art, fontSize, lineH, marginRight, charW, scale]);
+    try {
+      (document as any).fonts?.ready?.then(apply);
+    } catch {}
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener('resize', apply);
+    };
+  }, [art, fontSize, lineH, marginRight, scale, align]);
 
   useEffect(() => {
     const pre = preRef.current;
@@ -290,17 +357,17 @@ export const AsciiPanel: React.FC<{
     ref: preRef,
     id: 'retop-ascii-art',
     style: {
-      fontFamily: 'monospace',
-      fontSize,
-      lineHeight: lineH,
+      fontFamily: "'Courier New', Courier, monospace",
+      fontSize: '10px',
+      lineHeight: '10px',
       letterSpacing: '0px',
-      textAlign: 'right',
+      textAlign: 'left',
       margin: 0,
-      marginRight,
+      marginRight: '0px',
       padding: 0,
       whiteSpace: 'pre',
-      overflow: 'hidden',
-      width: '100%',
+      overflow: 'visible',
+      width: 'max-content',
       userSelect: 'none',
       pointerEvents: 'none',
     },

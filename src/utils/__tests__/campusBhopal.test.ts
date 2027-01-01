@@ -21,6 +21,7 @@ import {
   getGridPositions,
 } from '../timetable-slots';
 import { parseStudentReceipts } from '../../parsers/receipts';
+import { asciiTypesForCampus, getAsciiConfig } from '../../components/asciiArt';
 
 const originalLocation = window.location;
 
@@ -47,6 +48,8 @@ describe('VIT Bhopal campus support', () => {
     expect(usesCoursePageCascade('vitap')).toBe(true);
     expect(usesCoursePageCascade('vellore')).toBe(false);
     expect(usesCoursePageCascade('chennai')).toBe(false);
+    expect(asciiTypesForCampus('bhopal')).toEqual(['BPL']);
+    expect(getAsciiConfig('BPL')).toBeDefined();
   });
 
   it('recognizes Bhopal in live context, downloads, offline redirects, and routes', () => {

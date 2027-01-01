@@ -63,15 +63,9 @@ describe('validateLogin', () => {
     });
   });
 
-  it('rejects a registration number with the dedicated message', () => {
-    expect(validateLogin({ ...valid, username: '22BCE12345' })).toEqual({
-      field: 'username',
-      message: 'Please enter your username, not your registration number',
-    });
-    expect(validateLogin({ ...valid, username: '22ABCD1234' })).toEqual({
-      field: 'username',
-      message: 'Please enter your username, not your registration number',
-    });
+  it('accepts a registration-number-shaped username', () => {
+    expect(validateLogin({ ...valid, username: '22BCE12345' })).toBeNull();
+    expect(validateLogin({ ...valid, username: '22ABCD1234' })).toBeNull();
   });
 
   it('rejects usernames with non-alphanumeric characters', () => {

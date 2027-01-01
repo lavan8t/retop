@@ -46,12 +46,6 @@ export function validateLogin(
   if (!username) {
     return { field: 'username', message: 'Please enter your username' };
   }
-  if (REG_NO_PATTERN.test(username)) {
-    return {
-      field: 'username',
-      message: 'Please enter your username, not your registration number',
-    };
-  }
   if (
     !ALPHANUMERIC_PATTERN.test(username) ||
     username.length < 10 ||

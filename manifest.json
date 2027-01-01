@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "retop",
   "description": "uni portal done better.",
-  "version": "0.8.0",
+  "version": "0.8.1",
 
   "permissions": [
     "unlimitedStorage",
@@ -14,7 +14,7 @@
   ],
 
   "oauth2": {
-    "client_id": "REPLACE-ME.apps.googleusercontent.com",
+    "client_id": "84382307249-tdkn5ovri8765f0qtue9m1f50hr53iqj.apps.googleusercontent.com",
     "scopes": ["https://www.googleapis.com/auth/calendar.events"]
   },
 
